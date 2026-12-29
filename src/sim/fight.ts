@@ -1,5 +1,5 @@
 /** Steel and arrows: who they reach, what they do, and what happens to the dead. */
-import { ahead, apart, lying, open, settle, shot, stops, towards, turnTo, walk } from './bodies';
+import { ahead, aloft, apart, lying, open, settle, shot, stops, towards, turnTo, walk } from './bodies';
 import { rally } from './bandits';
 import { quiet, wrong } from './crime';
 import { act, BODY, bury, dig, live, place, rouse } from './folk';
@@ -18,8 +18,8 @@ export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (w.
 
 export function makePlayer(id: number, look: number): Player {
   return {
-    id, look, x: START.x, z: START.z, px: START.x, pz: START.z, facing: START.facing, pf: START.facing, speed: 0, gone: 0, name: 'You', act: 'none', t: 0, grit: 5, stun: 0, horse: 0, said: '', sayT: 0,
-    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, held: 0, stocks: 0, heal: 0, arrows: QUIVER, pull: 0, ay: 0, ap: 0, swing: 0, more: false, cut: 0, warned: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
+    id, look, x: START.x, z: START.z, px: START.x, pz: START.z, facing: START.facing, pf: START.facing, speed: 0, gone: 0, up: 0, vy: 0, name: 'You', act: 'none', t: 0, grit: 5, stun: 0, horse: 0, said: '', sayT: 0,
+    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, arrows: QUIVER, pull: 0, ay: 0, ap: 0, swing: 0, more: false, cut: 0, warned: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
   };
 }
 
@@ -37,6 +37,8 @@ export function wound(w: World, o: Person, by: { id: number; x: number; z: numbe
     // Somebody in the middle of a swing finishes it, if it is you. That is what makes it feel quick.
     if (!(isPlayer(o) && (o.act === 'slash' || o.pull > 0))) { o.stun = Math.max(o.stun, stun); o.speed = 0; if (!wasDown) { o.act = 'hurt'; o.t = 0; } else act(o, 'down'); }
   }
+  // In the thick of a fight with bandits, one slip is an accident.
+  if (p && f && law && p.spared <= 0 && !w.cry.on && w.bandits.some((b) => !b.dead && b.mode === 'chase' && apart(b, p) < 15)) { p.spared = 480; f.wary = 120; say(w, f, 'Mind that thing! I am on your side!', true); note(w, 'note', p, 0, 'An accident, they decide. This once'); return; }
   if (p && f && law) { say(w, f, line(w, 'hurt'), true); if (wrong(w, p, 'blood', 2, noise)) w.cry.blood = Math.max(1, w.cry.blood); }
 }
 
@@ -72,7 +74,7 @@ export function sabre(w: World, p: Player, f: InputFrame) {
 export function sheathe(w: World, p: Player) { p.out = !p.out; note(w, 'steel', p, p.out ? 1 : 0.5); if (!p.horse) act(p, 'draw'); }
 
 const flight = (power: number) => 24 + 20 * power;
-const hand = (p: Person) => footing(p.x, p.z) + (p.horse ? 2.35 : 1.45);
+const hand = (p: Person) => footing(p.x, p.z) + p.up + (p.horse ? 2.35 : 1.45);
 /** Point at somebody, allowing for the drop and for where they are going. */
 function lead(from: Person, to: Person, v: number): [number, number] {
   const d0 = apart(from, to), t = d0 / v, x = to.x + Math.sin(to.facing) * to.speed * t, z = to.z + Math.cos(to.facing) * to.speed * t, d = Math.max(0.5, Math.hypot(x - from.x, z - from.z));
@@ -99,7 +101,7 @@ export function bow(w: World, p: Player, f: InputFrame): boolean {
 export function assail(w: World, f: Folk, p: Player, reach: number, harm: number, push: number): boolean {
   if (f.act === 'strike') {
     walk(f, 0, 0, 0); if (f.t < 0.34) turnTo(f, towards(f, p), 7); else if (f.t < 0.4 && apart(f, p) > 1.1) { f.x += Math.sin(f.facing) * STEP * 5; f.z += Math.cos(f.facing) * STEP * 5; settle(f); }
-    if (f.t >= 0.38 && f.t - STEP < 0.38) { note(w, 'slash', f); if (apart(f, p) < reach + 0.35 && ahead(f, p, 0.9) && open(f.x, f.z, p.x, p.z)) wound(w, p, f, harm, push, 0.16); }
+    if (f.t >= 0.38 && f.t - STEP < 0.38) { note(w, 'slash', f); if (!aloft(p) && apart(f, p) < reach + 0.35 && ahead(f, p, 0.9) && open(f.x, f.z, p.x, p.z)) wound(w, p, f, harm, push, 0.16); }
     if (f.t > 0.72) { act(f, 'none'); f.cool = range(w, 0.35, 0.95); } return true;
   }
   if (apart(f, p) > reach || p.dead) return false;
@@ -121,7 +123,7 @@ export function stepArrows(w: World) {
     const x = a.x + a.vx * STEP, y = a.y + a.vy * STEP, z = a.z + a.vz * STEP, dx = x - a.x, dz = z - a.z, l2 = dx * dx + dz * dz || 1e-9; a.vy -= 9.8 * STEP;
     let hit: Person | null = null, best = 2;
     for (const o of [...w.players.filter((q) => !q.dead && !q.stocks), ...others(w)]) {
-      if (o.id === a.by || (a.by >= 700 && o.id >= 700)) continue; const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(o.x, o.z), low = o.act === 'down';
+      if (o.id === a.by || (a.by >= 700 && o.id >= 700)) continue; const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(o.x, o.z) - o.up, low = o.act === 'down';
       if (t < best && Math.hypot(o.x - a.x - dx * t, o.z - a.z - dz * t) < (o.horse ? 0.6 : 0.42) && up > (o.horse ? 0.9 : 0) && up < (o.horse ? 2.9 : low ? 0.5 : 1.9)) { best = t; hit = o; }
     }
     if (hit && open(a.x, a.z, hit.x, hit.z)) { const from = { id: a.by, x: a.x - a.vx, z: a.z - a.vz, name: a.name }; wound(w, hit, from, a.harm, 0.25, 0.35, 5); a.x = hit.x + dx * 0.6; a.z = hit.z + dz * 0.6; a.y = footing(a.x, a.z) + 0.06; a.vy = -3; a.rest = nextRandom(w) < 0.6 ? 90 : -1; continue; }

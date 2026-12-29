@@ -30,9 +30,11 @@ export function lightAt(s: Sky): Light {
   const d: V = [Math.cos(t) * 0.86, Math.max(0.1, Math.sin(t)) * (up ? 0.95 : 0.8) + (up ? 0.04 : 0.25), -0.5], l = Math.hypot(...d);
   const dull = clamp(s.rain * 0.85 + s.fog * 0.9, 0, 1), night = clamp(1 - smooth(5.4, 7, h) + smooth(17.3, 18.9, h), 0, 1);
   const fog = grey(mix(a.fog, b.fog, k), dull * 0.85, 1 - dull * 0.38 * (1 - night * 0.6));
+  // On a clear night the air is clean and the moon is up, so rooftops and roads stand out a long way off.
+  const far = night * (1 - dull), moon = up ? 1 : 1 + far * 0.45;
   return {
-    sunDir: [d[0] / l, d[1] / l, d[2] / l], sunCol: grey(mix(a.sun, b.sun, k), dull * 0.7, 1 - dull * 0.86), skyCol: grey(mix(a.sky, b.sky, k), dull * 0.6, 1 + dull * 0.12), dirtCol: grey(mix(a.dirt, b.dirt, k), dull * 0.4),
-    fogCol: fog, topCol: mix(mix(a.top, b.top, k), fog, dull * 0.75), fogP: [30 - s.fog * 24 - s.rain * 14, 0.0055 + s.fog * 0.04 + s.rain * 0.009, 0.1 + s.fog * 0.55 + smooth(4, 6.5, h) * (1 - smooth(7.5, 9.5, h)) * 0.4 + night * 0.1, 2.4],
+    sunDir: [d[0] / l, d[1] / l, d[2] / l], sunCol: grey(mix(a.sun, b.sun, k), dull * 0.7, (1 - dull * 0.86) * moon), skyCol: grey(mix(a.sky, b.sky, k), dull * 0.6, 1 + dull * 0.12 + night * 0.3), dirtCol: grey(mix(a.dirt, b.dirt, k), dull * 0.4),
+    fogCol: fog, topCol: mix(mix(a.top, b.top, k), fog, dull * 0.75), fogP: [30 + far * 26 - s.fog * 24 - s.rain * 14, 0.0055 - far * 0.0026 + s.fog * 0.04 + s.rain * 0.009, 0.1 + s.fog * 0.55 + smooth(4, 6.5, h) * (1 - smooth(7.5, 9.5, h)) * 0.4, 2.4],
     night, dull, lift: night > 0.5 ? [0, 0.25, 1] : [0.35, 0.2, 0.4], gust: 0.6 + s.rain * 1.3 - s.fog * 0.4, expose: 0.92 + night * 0.62 + dull * 0.12,
   };
 }

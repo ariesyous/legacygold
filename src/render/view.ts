@@ -161,7 +161,7 @@ export class View {
 
   /** Where an arrow has to be pointed to land where the middle of the picture is. */
   aim(w: World): { yaw: number; pitch: number } {
-    const me = w.players[0], s = this.shot, from = footing(me.x, me.z) + (me.horse ? 2.35 : 1.45), list = [...w.folk, ...w.bandits].filter((f) => !f.inside && !f.dead); let d = 4, x = 0, y = 0, z = 0;
+    const me = w.players[0], s = this.shot, from = footing(me.x, me.z) + me.up + (me.horse ? 2.35 : 1.45), list = [...w.folk, ...w.bandits].filter((f) => !f.inside && !f.dead); let d = 4, x = 0, y = 0, z = 0;
     for (; d < 60; d += 0.4) { x = s.eye[0] + s.fwd[0] * d; y = s.eye[1] + s.fwd[1] * d; z = s.eye[2] + s.fwd[2] * d; if (y < footing(x, z) + 0.05 || list.some((f) => Math.hypot(f.x - x, f.z - z) < 0.5 && y < footing(f.x, f.z) + (f.horse ? 2.9 : 1.9))) break; }
     // The hand makes up for about half of the drop, and the rest is up to you.
     const flat = Math.hypot(x - me.x, z - me.z) || 1; return { yaw: Math.atan2(x - me.x, z - me.z), pitch: Math.atan2(y - from + 2.4 * (flat / 44) ** 2, flat) };
@@ -170,8 +170,8 @@ export class View {
   /** Draw one frame. `k` is how far we are between two steps, and `time` only drives things that flicker and sway. */
   render(w: World, k: number, time: number, dt: number, turn: { x: number; y: number; quarter: number }) {
     this.fit();
-    const L = this.look, F = L.finish, me = w.players[0], s = this.shot, x = me.px + (me.x - me.px) * k, z = me.pz + (me.z - me.pz) * k, y = footing(x, z), l = lightAt(w.sky);
-    const { nx, ny, ax, ay } = L.frame({ x, y, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, ride: me.horse ? clamp((me.speed - 4) / 6.5, 0, 1) : -1, front: me.stocks > 0, aim: me.pull > 0, shake: this.shake, dt, w: this.w, h: this.h }, s); s.settle();
+    const L = this.look, F = L.finish, me = w.players[0], s = this.shot, x = me.px + (me.x - me.px) * k, z = me.pz + (me.z - me.pz) * k, y = footing(x, z), hop = Math.max(0, me.up - me.vy * (1 - k) / 60), l = lightAt(w.sky);
+    const { nx, ny, ax, ay } = L.frame({ x, y: y + hop * 0.6, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, ride: me.horse ? clamp((me.speed - 4) / 6.5, 0, 1) : -1, front: me.stocks > 0, aim: me.pull > 0, shake: this.shake, dt, w: this.w, h: this.h }, s); s.settle();
     this.actors.update(w, k, L, s); this.things.update(w, time); this.shake *= Math.exp(-dt * 9); if (this.shake < 0.004) this.shake = 0;
 
     // The sun looks at the ground in front of the camera, and only ever moves by whole pixels of its own picture.
@@ -201,7 +201,7 @@ export class View {
     P.bright.run(r, this.glow[0], size, { pic: this.lit }, {});
     for (const t of [1, 1.8]) { P.blur.run(r, this.glow[1], small, { pic: this.glow[0] }, { way: [t / small[0], 0] }); P.blur.run(r, this.glow[0], small, { pic: this.glow[1] }, { way: [0, t / small[1]] }); }
     const scroll = s.persp ? [L.yaw * this.w * 0.8, 0] : [x * s.right[0] * 24 + z * s.right[2] * 24, y * 24 + (x * s.up[0] + z * s.up[2]) * 24];
-    P.grade.run(r, this.done, size, { pic: this.lit, glow: this.glow[0], table: this.table }, { bloom: F.bloom, palette: F.palette * this.settings.palette, dither: F.dither * (0.4 + 0.6 * this.settings.palette), rain: w.sky.rain, time, scroll: [Math.round(scroll[0]), Math.round(scroll[1])], fogCol: l.fogCol, lift: l.lift, expose: l.expose });
+    P.grade.run(r, this.done, size, { pic: this.lit, glow: this.glow[0], table: this.table }, { bloom: F.bloom * (1 - l.night * 0.55), palette: F.palette * this.settings.palette, dither: F.dither * (0.4 + 0.6 * this.settings.palette), rain: w.sky.rain, time, scroll: [Math.round(scroll[0]), Math.round(scroll[1])], fogCol: l.fogCol, lift: l.lift, expose: l.expose });
     if (F.blur) { const half: [number, number] = [Math.ceil(this.w / 2), Math.ceil(this.h / 2)], step = this.h / 640; P.blur.run(r, this.soft[1], half, { pic: this.done }, { way: [step / half[0], 0] }); P.blur.run(r, this.soft[0], half, { pic: this.soft[1] }, { way: [0, step / half[1]] }); P.blur.run(r, this.soft[1], half, { pic: this.soft[0] }, { way: [(step * 2) / half[0], 0] }); P.blur.run(r, this.soft[0], half, { pic: this.soft[1] }, { way: [0, (step * 2) / half[1]] }); }
     const W = this.engine.getRenderWidth(true), H = this.engine.getRenderHeight(true);
     P.present.run(r, null, size, { pic: this.done, geo, soft: this.soft[0] }, { screen: [W, H], zoom: this.scale, nudge: [nx, ny], margin: [(this.w - W / this.scale) / 2, (this.h - H / this.scale) / 2], blurry: F.blur, focal: chest.d, vignette: F.vignette });

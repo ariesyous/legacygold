@@ -65,8 +65,15 @@ describe('the dead', () => {
 });
 
 describe('a bare blade', () => {
-  it('clears a space, and earns a warning before it earns a chase', () => {
-    const w = noon(), p = armed(w), [r, n] = alone(w, [['Jory Pike', 6, 0], ['Nell Hob', 0, 2.5]]); w.bandits = []; r.facing = -1.57; n.facing = Math.PI; put(p, 0, 0); let warned = 0; for (let t = 0; t < 60 * 4; t++) { step(w, [still]); r.chatT = 0; if (w.events.some((e) => e.kind === 'note')) warned++; } expect(warned).toBe(1); expect(w.cry.on).toBe(false); expect(Math.hypot(n.x, n.z)).toBeGreaterThan(3.5); run(w, 60 * 8); expect(w.cry.on).toBe(true);
+  it('clears a space and gets you followed, but is no crime by itself', () => {
+    const w = noon(), p = armed(w), [r, n] = alone(w, [['Jory Pike', 6, 0], ['Nell Hob', 0, 2.5]]); w.bandits = []; r.facing = -1.57; n.facing = Math.PI; put(p, 0, 0); let warned = 0; for (let t = 0; t < 60 * 4; t++) { step(w, [still]); r.chatT = 0; if (w.events.some((e) => e.kind === 'note')) warned++; } expect(warned).toBe(1); expect(w.cry.on).toBe(false); expect(Math.hypot(n.x, n.z)).toBeGreaterThan(3.5); expect(r.mode).toBe('nag'); run(w, 60 * 30); expect(w.cry.on).toBe(false); expect(r.mode).toBe('live');
+  });
+});
+
+describe('an accident', () => {
+  it('in a fight with bandits is forgiven once', () => {
+    const w = noon(), p = armed(w), [n] = alone(w, [['Hamo Thackeray', 0, 1.5]]); n.hp = 99; put(p, 0, 0); w.bandits = w.bandits.slice(0, 1); const b = w.bandits[0]; b.inside = false; b.mode = 'chase'; b.stun = 999; put(b, 8, 0);
+    wound(w, n, p, 1, 0, 0); expect(w.cry.who).toBe(0); expect(p.spared).toBeGreaterThan(0); wound(w, n, p, 1, 0, 0); expect(w.cry.blood).toBe(1);
   });
 });
 

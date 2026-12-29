@@ -11,7 +11,7 @@ const $ = (id: string) => document.getElementById(id)!;
 function start() {
   const canvas = $('game') as HTMLCanvasElement, world = createWorld(1849), view = new View(canvas, world), input = new Input(canvas, $('base'), $('knob')), audio = new Audio(), panel = new Panel(view, world, (n) => input.turn(n), () => audio.mute()), hud = new Hud(view, world);
   input.onKey = (c) => { if (/^Digit[123]$/.test(c)) panel.choose(+c[5] - 1); if (c === 'KeyH') document.body.classList.toggle('bare'); if (c === 'KeyM') $('quiet').click(); };
-  $('offer').onclick = () => { input.tap('use'); canvas.focus(); };
+  $('offer').onpointerdown = (e) => { e.preventDefault(); input.tap('use'); input.pressing = true; }; for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { input.pressing = false; }); $('offer').oncontextmenu = (e) => e.preventDefault();
   for (const b of $('pad').querySelectorAll<HTMLButtonElement>('button')) b.onpointerdown = (e) => { e.preventDefault(); const t = b.dataset.b!; if (t === 'run') { input.hurry = !input.hurry; b.setAttribute('aria-pressed', String(input.hurry)); } else if (t === 'bow') input.shoot(); else input.tap(t as 'hit'); };
 
   canvas.focus({ preventScroll: true });

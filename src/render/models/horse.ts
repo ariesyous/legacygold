@@ -1,4 +1,5 @@
 /** Horses, built the same way as people: a dozen bones, facing +z, hooves at 0. The withers are about 1.5 m up. */
+import { clamp } from '../../sim/types';
 import { type Geo, Kind, type Paint, tone } from '../geo';
 import { T } from '../textures';
 import type { Pose } from './people';
@@ -46,8 +47,12 @@ const STRIDE = { stand: 1, walk: 1.7, trot: 2.7, gallop: 5.2 }, FRAMES = 8;
 const BEATS = { stand: [0, 0, 0, 0], walk: [0.25, 0.75, 0, 0.5], trot: [0, 0.5, 0.5, 0], gallop: [0.5, 0.62, 0, 0.13] };
 export const beat = (gone: number, speed: number) => { const g = gait(speed); return ((Math.floor((gone / STRIDE[g]) * FRAMES) % FRAMES) + 0.5) / FRAMES; };
 
-export function horsePose(speed: number, at: number, tick: number, led: boolean): Pose {
+export function horsePose(speed: number, at: number, tick: number, led: boolean, air = 0): Pose {
   const r = new Array<number>(36).fill(0), set = (b: number, x: number, y = 0, z = 0) => { r[b * 3] = x; r[b * 3 + 1] = y; r[b * 3 + 2] = z; }, g = gait(speed);
+  if (air) { // Gathered and rising, stretched out over the top, then forelegs down first.
+    const u = clamp(air, -1, 1); set(BODY, -0.2 * u); set(NECK, 0.3 - u * 0.12); set(HEAD, -0.3); set(TAIL, 0.9);
+    for (const [a, b, back] of [[FL, FL2, 0], [FR, FR2, 0], [BL, BL2, 1], [BR, BR2, 1]]) { set(a, back ? 0.35 + u * 0.45 : -0.75 - u * 0.25); set(b, back ? 0.35 - u * 0.2 : u > -0.2 ? 1.5 : 0.35); } return { r, y: 0, z: 0 };
+  }
   if (g === 'stand') {
     const mood = Math.floor(tick / 38) % 5, low = !led && mood === 2; // Head down now and then, one hind leg resting.
     set(NECK, low ? 1.05 : 0.08 + (mood === 4 ? 0.1 : 0), mood === 1 ? 0.35 : 0); set(HEAD, low ? -0.3 : 0.05); set(TAIL, 0.1, 0, [0, 0.22, 0.34, 0.1, -0.24, -0.1][Math.floor(tick / 2) % 24] ?? 0);

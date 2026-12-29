@@ -1,8 +1,8 @@
 import type { InputFrame } from '../sim/types';
 
-type Tap = 'use' | 'hit' | 'shove' | 'whistle' | 'draw';
-const none = () => ({ use: false, hit: false, shove: false, whistle: false, draw: false });
-const TAPS: Record<string, Tap> = { KeyE: 'use', Enter: 'use', KeyF: 'hit', KeyQ: 'shove', KeyR: 'whistle', KeyX: 'draw' }, PAD: [number, Tap][] = [[2, 'use'], [1, 'hit'], [3, 'whistle'], [4, 'shove'], [5, 'draw']];
+type Tap = 'use' | 'hit' | 'shove' | 'whistle' | 'draw' | 'jump';
+const none = () => ({ use: false, hit: false, shove: false, whistle: false, draw: false, jump: false });
+const TAPS: Record<string, Tap> = { KeyE: 'use', Enter: 'use', KeyF: 'hit', KeyQ: 'shove', KeyR: 'whistle', KeyX: 'draw', Space: 'jump' }, PAD: [number, Tap][] = [[2, 'use'], [1, 'hit'], [3, 'whistle'], [4, 'shove'], [5, 'draw'], [0, 'jump']];
 /** Reads keyboard, mouse, touch and gamepad, and turns whichever is in use into one InputFrame. */
 export class Input {
   onKey: (code: string) => void = () => {};
@@ -22,7 +22,7 @@ export class Input {
       this.down.add(e.code);
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
-    addEventListener('blur', () => { this.down.clear(); this.right = false; });
+    addEventListener('blur', () => { this.down.clear(); this.right = this.pressing = false; });
     // A second mouse button does not send a press of its own while the first is down, but every movement says which are held.
     const second = (e: PointerEvent) => { if (e.pointerType === 'mouse') this.right = (e.buttons & 2) > 0; }; for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) canvas.addEventListener(t, second);
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -49,6 +49,7 @@ export class Input {
   tap(t: Tap) { this.once[t] = true; }
   /** Draw, aim at the nearest enemy and let go, all from one touch. */
   shoot() { this.shootTill = performance.now() + 780; }
+  /** The prompt is being held down with a finger or the mouse. */ pressing = false;
   /** Held down by a button on the screen. */ hurry = false;
   /** Buttons that count once each time they go down. Reading them lets go of them. */
   taps() {
@@ -65,7 +66,7 @@ export class Input {
     if (g) { x += dead(g.axes[0]); y -= dead(g.axes[1]); }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
     const auto = performance.now() < this.shootTill;
-    return { aim: auto || this.right || !!on('KeyG') || !!(g && g.buttons[6]?.pressed), seek: auto || !this.free, mx: Math.cos(yaw) * x + Math.sin(yaw) * y, mz: -Math.sin(yaw) * x + Math.cos(yaw) * y, run: this.hurry || !!on('ShiftLeft', 'ShiftRight', 'Space') || (this.move >= 0 && Math.hypot(this.stick.x, this.stick.y) > 0.92) || !!(g && (g.buttons[0]?.pressed || g.buttons[7]?.pressed)) };
+    return { using: this.pressing || !!on('KeyE', 'Enter') || !!(g && g.buttons[2]?.pressed), aim: auto || this.right || !!on('KeyG') || !!(g && g.buttons[6]?.pressed), seek: auto || !this.free, mx: Math.cos(yaw) * x + Math.sin(yaw) * y, mz: -Math.sin(yaw) * x + Math.cos(yaw) * y, run: this.hurry || !!on('ShiftLeft', 'ShiftRight') || (this.move >= 0 && Math.hypot(this.stick.x, this.stick.y) > 0.92) || !!(g && g.buttons[7]?.pressed) };
   }
   /** How far the camera has been asked to turn since last time. */
   turned(dt: number) {

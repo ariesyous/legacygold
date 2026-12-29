@@ -1,6 +1,7 @@
 import type { View } from '../render/view';
-import { cold, fine, SENTENCE } from '../sim/crime';
+import { cold, fine } from '../sim/crime';
 import { MOST, WHOLE } from '../sim/fight';
+import { HOLD } from '../sim/hero';
 import { footing, placeAt } from '../sim/town';
 import type { Ev, Person, World } from '../sim/types';
 import { clock } from './panel';
@@ -30,7 +31,7 @@ export class Hud {
   frame(k: number, dt: number, key: string) {
     const w = this.world, me = w.players[0], s = this.view.shot;
     if ((this.noteT -= dt) < 0) $('note').classList.remove('on');
-    const o = $('offer'); o.hidden = !me.offer; if (me.offer) { text($('offerK'), key); text($('offerT'), me.offer.text); o.classList.toggle('bad', ['steal', 'pocket', 'lift'].includes(me.offer.use)); }
+    const o = $('offer'); o.hidden = !me.offer; if (me.offer) { text($('offerK'), key); text($('offerT'), me.offer.bad ? `Hold to ${me.offer.text[0].toLowerCase()}${me.offer.text.slice(1)}` : me.offer.text); o.classList.toggle('bad', !!me.offer.bad); o.style.setProperty('--held', `${me.offer.bad ? Math.min(100, (me.hold / HOLD) * 100) : 0}%`); }
     const hurt = me.hp < WHOLE && !me.dead; $('health').hidden = !hurt; if (hurt) { $('healthBar').style.transform = `scaleX(${Math.max(0, me.hp / WHOLE)})`; $('health').classList.toggle('low', me.hp < 3.5); }
     $('cross').hidden = !(me.pull > 0) || this.view.look.id !== 'behind' || !!me.dead; $('cross').classList.toggle('full', me.pull > 0.7);
     const ready = me.out || me.pull > 0; $('arrows').hidden = !ready && me.arrows >= MOST / 3; text($('arrows'), me.arrows === 1 ? '1 arrow' : `${me.arrows} arrows`); text($('hitB'), me.out ? 'Swing' : 'Punch'); $('drawB').setAttribute('aria-pressed', String(me.out));
@@ -39,7 +40,7 @@ export class Hud {
     const list = [...w.folk, ...w.bandits].filter((f) => !f.inside || f.sayT > 0).map((f) => ({ f: f as Person, d: Math.hypot(f.x - me.x, f.z - me.z), loud: f.mode !== 'live' })).filter((q) => (q.f.sayT > 0 && q.d < (q.loud ? 30 : 15)) || q.d < (q.f.dead ? 1.5 : 3)).sort((a, b) => +(b.f.sayT > 0) - +(a.f.sayT > 0) || a.d - b.d);
     const used: { x: number; y: number; w: number; h: number }[] = []; let i = 0;
     for (const { f, d } of list) {
-      if (i >= this.tags.length) break; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + (f.horse ? 2.95 : f.act === 'sit' ? 1.75 : f.act === 'down' || f.dead ? 1 : 2.15), z]); if (p.d < 0.5 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.1) continue;
+      if (i >= this.tags.length) break; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + f.up + (f.horse ? 2.95 : f.act === 'sit' ? 1.75 : f.act === 'down' || f.dead ? 1 : 2.15), z]); if (p.d < 0.5 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.1) continue;
       const t = this.tags[i++]; text(t.name, d < 4.5 ? f.name : ''); text(t.words, f.sayT > 0 ? f.said : ''); t.box.hidden = false; const now = `${t.name.textContent}|${t.words.textContent}`; if (now !== t.was || !t.w) { t.was = now; t.w = t.box.offsetWidth; t.h = t.box.offsetHeight; } const bw = t.w, bh = t.h;
       const cx = Math.min(innerWidth - bw / 2 - 8, Math.max(bw / 2 + 8, (p.x * 0.5 + 0.5) * innerWidth)); let y = (0.5 - p.y * 0.5) * innerHeight;
       for (let n = 0; n < 4; n++) { const hit = used.find((u) => Math.abs(u.x - cx) < (u.w + bw) / 2 + 4 && y > u.y - u.h - 3 && y - bh < u.y + 3); if (!hit) break; y = hit.y - hit.h - 4; } if (y - bh < 4) { t.box.hidden = true; continue; } used.push({ x: cx, y, w: bw, h: bh });
@@ -47,7 +48,7 @@ export class Hud {
     }
     for (; i < this.tags.length; i++) this.tags[i].box.hidden = true;
     const c = w.cry, cry = $('cry'); cry.hidden = !(c.on || me.stocks > 0);
-    if (me.stocks > 0) { text($('cryName'), 'In the stocks'); text($('cryText'), `Let out in ${Math.ceil(me.stocks)} seconds`); $('cryBar').style.transform = `scaleX(${me.stocks / SENTENCE})`; }
+    if (me.stocks > 0) { text($('cryName'), 'In the stocks'); text($('cryText'), `Let out in ${Math.ceil(me.stocks)} seconds`); $('cryBar').style.transform = `scaleX(${me.stocks / (me.term || 1)})`; }
     else if (c.on) {
       text($('cryName'), c.blood > 1 ? 'Murder' : 'Hue and cry'); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : away ? 'Out of sight. Stay hidden' : `${c.voices} ${c.voices === 1 ? 'voice' : 'voices'} after you, ${c.blood > 1 ? 'and no fine will do' : `fine ${pence(fine(w))}`}`);
       $('cryBar').style.transform = `scaleX(${me.held > 0 ? me.held : away ? 1 - c.lost / cold(w) : 1})`;

@@ -47,6 +47,10 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 
 **Anyone can die.** A dead townsperson keeps their place in `w.folk` and is lying there, then buried, then replaced by a newcomer with the same id and job. Anything that looks for a person must skip the `dead` ones. Fists never kill: only `wound` does. After changing damage or timing, look at the balance tests in `tests/fight.test.ts`, where bots fight one, two and four bandits.
 
+**A tap is always lawful.** An offer marked `bad` only happens after `HOLD` seconds of `using`. In `wrong`, anything under heat 2 is small, and the first of those in a day is only a scolding.
+
+**Height** is `up` on a body. A low thing in `POSTS` or `BLOCKS` has an `h` and can be jumped; without one it is a wall. Moving anybody by hand means setting `up` and `vy` to 0.
+
 **Only gold is gold.** Do not use saturated yellow for anything else. The palette in `palette.ts` makes lookalikes expensive on purpose.
 
 **Adding a spot** to `SPOTS` needs open ground: two tests check that it can be reached and that nothing stands on it. Everybody in `CAST` needs somewhere different to stand unless the spot is `loose` or `inside`.

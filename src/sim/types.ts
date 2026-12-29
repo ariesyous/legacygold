@@ -1,7 +1,7 @@
 /** Everything here is plain data, so a World can be saved, sent and compared as JSON. */
 
 /** What one player asks for in one step. Directions are in the world, so the simulation never hears about cameras. */
-export interface InputFrame { mx: number; mz: number; run: boolean; /** True only on the step the button went down. */ use?: boolean; hit?: boolean; shove?: boolean; whistle?: boolean; /** Take the sword out or put it away. */ draw?: boolean; /** Held for as long as the bow is drawn. Letting go looses the arrow, toward `yaw` and `pitch`, or at the nearest enemy if `seek` is set. */ aim?: boolean; yaw?: number; pitch?: number; seek?: boolean }
+export interface InputFrame { mx: number; mz: number; run: boolean; /** True only on the step the button went down. */ use?: boolean; hit?: boolean; shove?: boolean; whistle?: boolean; /** Take the sword out or put it away. */ draw?: boolean; jump?: boolean; /** Held down. Anything against the law asks for this, so that nobody does it by accident. */ using?: boolean; /** Held for as long as the bow is drawn. Letting go looses the arrow, toward `yaw` and `pitch`, or at the nearest enemy if `seek` is set. */ aim?: boolean; yaw?: number; pitch?: number; seek?: boolean }
 
 /** Someone who walks. `px`, `pz` and `pf` are where they were a step ago, for smooth drawing. Facing 0 looks along +z. */
 export interface Body {
@@ -9,6 +9,7 @@ export interface Body {
   speed: number;
   /** Metres walked so far. The walk cycle is drawn from this, so feet do not slide. */
   gone: number;
+  /** Height above the ground or floor, and how fast it is changing. */ up: number; vy: number;
 }
 /** What somebody is busy doing, which is mostly what they look like. */
 export type Act = 'none' | 'talk' | 'swing' | 'stoop' | 'drink' | 'sit' | 'punch' | 'shove' | 'hurt' | 'down' | 'cower' | 'cry' | 'stocks' | 'throw' | 'ride' | 'draw' | 'slash' | 'strike' | 'aim' | 'dead';
@@ -27,16 +28,17 @@ export interface Person extends Body {
 export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle' | 'loot' | 'buy';
 export interface Player extends Person {
   purse: number;
-  /** What the Use button would do just now, and to whom. */ offer: { use: Use; to: number; text: string } | null;
-  /** How close they are to being collared, 0 to 1, and seconds still to serve in the stocks. */ held: number; stocks: number;
+  /** What the Use button would do just now, and to whom. */ offer: { use: Use; to: number; text: string; /** Against the law, so it has to be held. */ bad?: boolean } | null; /** Seconds it has been held. */ hold: number;
+  /** How close they are to being collared, 0 to 1, and seconds still to serve in the stocks. */ held: number; stocks: number; /** How long this spell in them is, and how many there have been. */ term: number; times: number;
+  /** Seconds that people will remember a first small wrong, and before another accident with a blade is forgiven. */ slip: number; spared: number;
   heal: number;
   arrows: number; /** Seconds the bow has been drawn, and where it points. */ pull: number; ay: number; ap: number;
   /** Which of the three swings this is, whether another was asked for, and seconds left of one made from the saddle. */ swing: number; more: boolean; cut: number;
-  /** Seconds a reeve's man has been looking at a bare blade. */ warned: number;
+  /** Seconds until a reeve's man will bother you again about a bare blade. */ warned: number;
   /** What will be said of them. */ deeds: { folk: number; bandits: number; victim: string }; by: string;
 }
-/** live: going about the day. cry: shouting. fetch: running for a reeve's man. chase, flee, gather (at the stocks), dodge: as they sound. */
-export type Mode = 'live' | 'cry' | 'fetch' | 'chase' | 'flee' | 'gather' | 'dodge';
+/** live: going about the day. nag: following somebody with a bare blade. cry: shouting. fetch: running for a reeve's man. chase, flee, gather (at the stocks), dodge: as they sound. */
+export type Mode = 'live' | 'nag' | 'cry' | 'fetch' | 'chase' | 'flee' | 'gather' | 'dodge';
 export interface Folk extends Person {
   trade: Trade; pace: number; bold: boolean; /** Pence on them. */ pocket: number;
   mode: Mode; modeT: number;

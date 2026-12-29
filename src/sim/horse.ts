@@ -8,7 +8,7 @@ import { clamp, type Horse, type InputFrame, type Person, type Player, STEP, typ
 export const TROT = 4.2, GALLOP = 10.6;
 export function makeHorses(you: number, reeves: number[]): Horse[] {
   const law = [...reeves];
-  return STANDS.map((s, i) => ({ id: 500 + i, name: s.name, x: s.x, z: s.z, px: s.x, pz: s.z, facing: 0, pf: 0, speed: 0, gone: 0, owner: s.whose === 'you' ? you : s.whose === 'reeve' ? law.shift()! : 0, rider: 0, mode: 'wait' as const, way: [], wayT: 0, hx: s.x, hz: s.z, hf: 0, coat: s.coat }));
+  return STANDS.map((s, i) => ({ id: 500 + i, name: s.name, x: s.x, z: s.z, px: s.x, pz: s.z, facing: 0, pf: 0, speed: 0, gone: 0, up: 0, vy: 0, owner: s.whose === 'you' ? you : s.whose === 'reeve' ? law.shift()! : 0, rider: 0, mode: 'wait' as const, way: [], wayT: 0, hx: s.x, hz: s.z, hf: 0, coat: s.coat }));
 }
 export const horseOf = (w: World, id: number) => w.horses.find((h) => h.id === id);
 
@@ -25,9 +25,9 @@ export function drive(w: World, h: Horse, dx: number, dz: number, want: number) 
   const x = h.x, z = h.z, sx = Math.sin(h.facing), cz = Math.cos(h.facing);
   h.x += sx * h.speed * STEP; h.z += cz * h.speed * STEP; settle(h, 0.5);
   // The head needs room as well.
-  const nose = { x: h.x + sx * 0.95, z: h.z + cz * 0.95 }, nx = nose.x, nz = nose.z; settle(nose, 0.34); h.x += nose.x - nx; h.z += nose.z - nz; settle(h, 0.5);
+  const nose = { x: h.x + sx * 0.95, z: h.z + cz * 0.95, up: h.up }, nx = nose.x, nz = nose.z; settle(nose, 0.34); h.x += nose.x - nx; h.z += nose.z - nz; settle(h, 0.5);
   const went = Math.hypot(h.x - x, h.z - z), was = h.gone; if (went < h.speed * STEP * 0.4) { if (h.speed > 5) note(w, 'thud', h, 0.6); h.speed = Math.min(h.speed, went / STEP + 0.6); }
-  h.gone += went; const beat = h.speed > 6 ? 1.35 : h.speed > 2.6 ? 0.85 : 0.55; if (Math.floor(h.gone / beat) !== Math.floor(was / beat)) note(w, wading(h.x, h.z) ? 'splash' : 'hoof', h, clamp(h.speed / GALLOP, 0.2, 1));
+  h.gone += went; const beat = h.speed > 6 ? 1.35 : h.speed > 2.6 ? 0.85 : 0.55; if (h.vy === 0 && Math.floor(h.gone / beat) !== Math.floor(was / beat)) note(w, wading(h.x, h.z) ? 'splash' : 'hoof', h, clamp(h.speed / GALLOP, 0.2, 1));
 }
 /** Take a horse to a place. True once it is there. */
 export function driveTo(w: World, h: Horse, tx: number, tz: number, want: number, tol: number): boolean {
@@ -43,10 +43,10 @@ export function driveTo(w: World, h: Horse, tx: number, tz: number, want: number
   return false;
 }
 /** The body in the saddle goes where the horse goes. */
-export function carry(p: Person, h: Horse) { p.x = h.x; p.z = h.z; p.facing = h.facing; p.speed = h.speed; if (p.act !== 'ride') { p.act = 'ride'; p.t = 0; } }
+export function carry(p: Person, h: Horse) { p.x = h.x; p.z = h.z; p.facing = h.facing; p.speed = h.speed; p.up = h.up; p.vy = h.vy; if (p.act !== 'ride') { p.act = 'ride'; p.t = 0; } }
 export function mount(w: World, p: Person, h: Horse) { h.rider = p.id; h.mode = 'wait'; h.way = []; h.wayT = 0; p.horse = h.id; p.px = h.px; p.pz = h.pz; p.pf = h.pf; carry(p, h); note(w, 'neigh', h, 0.5); }
 export function dismount(w: World, p: Person) {
-  const h = horseOf(w, p.horse); p.horse = 0; p.act = 'none'; p.t = 0; p.speed = 0; if (!h) return; h.rider = 0; h.way = []; h.wayT = 0;
+  const h = horseOf(w, p.horse); p.horse = 0; p.up = p.vy = 0; p.act = 'none'; p.t = 0; p.speed = 0; if (!h) return; h.rider = 0; h.way = []; h.wayT = 0;
   // Down on the left, or on the right if there is a wall there.
   for (const s of [-1, 1]) { p.x = h.x + Math.cos(h.facing) * s * 1.05; p.z = h.z - Math.sin(h.facing) * s * 1.05; settle(p); if (apart(p, h) > 0.85) break; }
 }

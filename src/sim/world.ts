@@ -1,6 +1,6 @@
 /** Makes a world and moves it on, one sixtieth of a second at a time. No graphics, no clock, no chance outside `w.rng`. */
 import { bandits, makeBandits } from './bandits';
-import { apart, lying, RADIUS, sees, settle, walk } from './bodies';
+import { apart, fall, lying, RADIUS, sees, settle, walk } from './bodies';
 import { gather, quiet, stepCry, stepThrown, uproar } from './crime';
 import { makePlayer, mend, stepArrows } from './fight';
 import { act, BODY, day, ghost, greet, live, makeFolk, rouse } from './folk';
@@ -74,7 +74,7 @@ export function step(w: World, inputs: InputFrame[]) {
   weather(w);
   w.players.forEach((q, i) => hero(w, q, inputs[i] ?? { mx: 0, mz: 0, run: false }));
   for (const f of w.folk) folk(w, f); bandits(w);
-  for (const h of w.horses) idle(w, h);
+  for (const h of w.horses) { idle(w, h); if (!w.players.some((p) => p.id === h.rider)) fall(h, false); }
   for (const p of people) { const h = horseOf(w, p.horse); if (h) carry(p, h); }
   stepCry(w); stepThrown(w); stepArrows(w); for (const n of w.nuggets) if (n.back > 0) n.back -= STEP;
   // Nobody stands inside anybody else, apart from those who have been trying to get past for too long.

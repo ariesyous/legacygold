@@ -55,7 +55,7 @@ export function live(f: Folk) { f.mode = 'live'; f.modeT = 0; f.way = []; f.stuc
 /** Somebody new, not yet anywhere. */
 export function somebody(w: World, id: number, name: string, trade: Trade, bold: boolean, look: number): Folk {
   return {
-    id, name, trade, bold, look, x: 0, z: 0, px: 0, pz: 0, facing: 0, pf: 0, speed: 0, gone: 0, act: 'none', t: range(w, 0, 5), grit: trade === 'reeve' ? 4 : 3, stun: 0, horse: 0, said: '', sayT: 0,
+    id, name, trade, bold, look, x: 0, z: 0, px: 0, pz: 0, facing: 0, pf: 0, speed: 0, gone: 0, up: 0, vy: 0, act: 'none', t: range(w, 0, 5), grit: trade === 'reeve' ? 4 : 3, stun: 0, horse: 0, said: '', sayT: 0,
     hp: BODY[trade] ?? 4, calm: 99, arm: trade === 'reeve' ? 'spear' : 'none', out: false, cool: 0, dead: 0, back: 0,
     pace: range(w, 1.35, 1.8), pocket: Math.floor(range(w, 2, trade === 'digger' ? 6 : 13)), mode: 'live', modeT: range(w, 10, 50), spot: 0, way: [], there: true, inside: false, stuck: 0, sx: 0, sz: 0, chat: 0, chatT: 0, shy: range(w, 0, 8), hear: 0, knows: false, wary: 0, jx: 0, jz: 0,
   };

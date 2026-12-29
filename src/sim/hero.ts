@@ -1,16 +1,16 @@
 /** What a player can do, one step at a time. */
-import { ahead, apart, lying, settle, towards, turnTo, walk } from './bodies';
+import { ahead, aloft, apart, fall, lying, settle, towards, turnTo, walk } from './bodies';
 import { bare, caught, fine, hurt, hush, wrong } from './crime';
 import { another, blade, bow, mend, MOST, others, sabre, sheathe, WHOLE } from './fight';
 import { act } from './folk';
 import { rally } from './bandits';
 import { carry, dismount, horseOf, mount, steer, whistle } from './horse';
-import { nextRandom, range } from './rng';
+import { nextRandom } from './rng';
 import { hello, line, note, say } from './say';
 import { COUNTERS, FLETCHER, spotOf, STOCKS, wading } from './town';
 import { type Bandit, type Folk, type InputFrame, type Player, STEP, type World, wrap } from './types';
 
-export const WALK = 2.1, RUN = 4.9, GRIT = 5;
+export const WALK = 2.1, RUN = 4.9, GRIT = 5, HOLD = 0.5;
 const up = (f: Folk) => !f.inside && !lying(f) && !f.horse;
 
 /** What the Use button would do now. The most pressing thing comes first. */
@@ -21,18 +21,26 @@ function offer(w: World, p: Player): Player['offer'] {
   if (p.horse) return p.speed < 3.4 ? { use: 'dismount', to: p.horse, text: 'Get down' } : null;
   const near = w.folk.filter((f) => up(f) && apart(p, f) < 2).sort((a, b) => apart(p, a) - apart(p, b));
   if (w.cry.on && w.cry.who === p.id) { const r = w.folk.find((f) => f.trade === 'reeve' && f.knows && up(f) && apart(p, f) < 4); if (r && w.cry.blood < 2 && p.purse >= fine(w)) return { use: 'fine', to: r.id, text: `Pay ${fine(w)} pence and be done` }; }
-  const gone = [...w.folk, ...w.bandits].find((f) => f.dead && !f.inside && f.pocket > 0 && apart(p, f) < 1.6); if (gone) return { use: 'loot', to: gone.id, text: `Take what ${gone.name} carried` };
+  const gone = [...w.folk, ...w.bandits].find((f) => f.dead && !f.inside && f.pocket > 0 && apart(p, f) < 1.6); if (gone) return { use: 'loot', to: gone.id, text: `Take what ${gone.name} carried`, bad: gone.trade !== 'bandit' };
   const n = w.nuggets.findIndex((q) => q.back <= 0 && Math.hypot(q.x - p.x, q.z - p.z) < 1.3); if (n >= 0) return { use: 'nugget', to: n, text: 'Take the gold' };
   const h = w.horses.filter((q) => !q.rider && apart(p, q) < 1.9).sort((a, b) => apart(p, a) - apart(p, b))[0];
-  if (h) return h.owner === p.id ? { use: 'mount', to: h.id, text: `Ride ${h.name}` } : { use: 'steal', to: h.id, text: `Steal ${h.name}` };
+  if (h) return h.owner === p.id ? { use: 'mount', to: h.id, text: `Ride ${h.name}` } : { use: 'steal', to: h.id, text: `Steal ${h.name}`, bad: true };
   // A purse can be reached from behind, by somebody who is not running.
-  const mark = near.find((f) => apart(p, f) < 1.35 && f.pocket > 0 && !f.knows && !ahead(f, p, 1.75) && ahead(p, f, 1.1) && p.speed < 3); if (mark) return { use: 'pocket', to: mark.id, text: `Pick ${mark.name}'s pocket` };
+  const mark = near.find((f) => apart(p, f) < 1.35 && f.pocket > 0 && !f.knows && !ahead(f, p, 1.75) && ahead(p, f, 1.1) && p.speed < 3); if (mark) return { use: 'pocket', to: mark.id, text: `Pick ${mark.name}'s pocket`, bad: true };
   const c = COUNTERS.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.35); const keeper = w.folk.find((f) => up(f) && f.there && f.spot === spotOf('stall3'));
   if (keeper && !w.cry.on && c === FLETCHER) return p.arrows >= MOST ? null : { use: 'buy', to: keeper.id, text: p.purse >= 4 ? 'Buy 6 arrows, 4 pence' : 'Arrows are 4 pence for 6' };
-  if (c >= 0 && !near.some((f) => apart(p, f) < 1 && ahead(p, f, 0.6))) return { use: 'lift', to: c, text: 'Lift something from the stall' };
+  if (c >= 0 && !near.some((f) => apart(p, f) < 1 && ahead(p, f, 0.6))) return { use: 'lift', to: c, text: 'Lift something from the stall', bad: true };
   const f = near.find((q) => ahead(p, q, 1.2) && q.mode === 'live'); return f ? { use: 'greet', to: f.id, text: `Talk to ${f.name}` } : null;
 }
 
+/** A tap does what is lawful. Anything else has to be held, so that nobody turns thief by meaning to say hello. */
+function press(w: World, p: Player, f: InputFrame) {
+  const was = p.offer; p.offer = offer(w, p); const o = p.offer; if (!o?.bad || was?.use !== o.use || was.to !== o.to) p.hold = 0;
+  if (!o?.bad) { if (f.use) use(w, p); return; }
+  if (f.use) p.hold = STEP; else if (p.hold > 0 && f.using) { p.hold += STEP; if (p.hold >= HOLD) { p.hold = 0; use(w, p); } }
+  else if (p.hold > 0) { p.hold = 0; const q = w.folk.filter((g) => up(g) && g.mode === 'live' && apart(p, g) < 2 && ahead(p, g, 1.2)).sort((a, b) => apart(p, a) - apart(p, b))[0]; if (q) greet(w, p, q); else note(w, 'note', p, 0, 'Hold it down if you mean it'); }
+}
+function greet(w: World, p: Player, f: Folk) { f.chat = p.id; f.chatT = 3; f.shy = 20; say(w, f, hello(w, f)); act(p, 'talk'); p.stun = 0.25; }
 function use(w: World, p: Player) {
   const o = p.offer; if (!o) return;
   const f = w.folk.find((q) => q.id === o.to), h = horseOf(w, o.to);
@@ -51,10 +59,10 @@ function use(w: World, p: Player) {
     case 'pocket': if (f) {
       const got = Math.min(f.pocket, 2 + Math.floor(nextRandom(w) * 5)); f.pocket -= got; p.purse += got; note(w, 'coin', p, 1, `${got} pence`);
       // A light touch is not always light enough.
-      if (nextRandom(w) < 0.22 + p.speed * 0.12) { f.knows = true; f.hear = range(w, 0.6, 1.4); f.wary = 120; w.cry.who = p.id; w.cry.what = 'thief'; w.cry.heat += 1; w.cry.x = p.x; w.cry.z = p.z; w.cry.lost = 0; }
+      if (nextRandom(w) < 0.22 + p.speed * 0.12) wrong(w, p, 'thief', 1, 0, 0, f.id);
       else wrong(w, p, 'thief', 1, 0, f.id);
     } return;
-    case 'greet': if (f) { f.chat = p.id; f.chatT = 3; f.shy = 20; say(w, f, hello(w, f)); act(p, 'talk'); p.stun = 0.25; } return;
+    case 'greet': if (f) greet(w, p, f); return;
   }
 }
 /** A blow or a push lands on whoever is in front. */
@@ -67,20 +75,22 @@ function land(w: World, p: Player, fist: boolean) {
   if (f.trade === 'reeve' || twice || w.cry.on) { say(w, f, line(w, 'shove')); wrong(w, p, 'brute', 0.5, 3); } else { f.wary = Math.max(f.wary, 14); say(w, f, line(w, 'shove')); }
 }
 
-export function hero(w: World, p: Player, f: InputFrame) {
+export function hero(w: World, p: Player, f: InputFrame) { deed(w, p, f); if (!p.horse && !p.stocks && fall(p, true)) note(w, 'step', p, 1); }
+function deed(w: World, p: Player, f: InputFrame) {
   if (p.dead) { p.dead += STEP; p.speed = 0; p.offer = null; if (p.dead > 2.8) another(w, p, false); return; }
-  mend(p, WHOLE); bare(w, p);
+  mend(p, WHOLE); bare(w, p); p.slip = Math.max(0, p.slip - STEP); p.spared = Math.max(0, p.spared - STEP);
   if (p.stocks > 0) {
-    p.stocks -= STEP; act(p, 'stocks'); p.x = STOCKS.x; p.z = STOCKS.z; p.facing = STOCKS.facing; p.speed = 0; p.held = 0; p.offer = offer(w, p); if (f.use) use(w, p);
+    p.stocks -= STEP; act(p, 'stocks'); p.x = STOCKS.x; p.z = STOCKS.z; p.facing = STOCKS.facing; p.speed = 0; p.held = 0; press(w, p, f);
     if (p.stocks <= 0) { p.stocks = 0; act(p, 'none'); p.x += Math.sin(STOCKS.facing) * 1.5; p.z += Math.cos(STOCKS.facing) * 1.5; settle(p); w.thrown = []; note(w, 'free', p); } return;
   }
   if (p.held >= 1) { caught(w, p); return; }
   p.held = Math.max(0, p.held - STEP * 0.55);
   p.heal = p.grit < GRIT ? p.heal + STEP : 0; if (p.heal > 7) { p.heal = 0; p.grit++; }
   if (p.act === 'down') { walk(p, 0, 0, 0); p.offer = null; if (p.stun <= 0) { p.grit = 3; act(p, 'none'); } else if (w.folk.some((q) => q.mode === 'chase' && apart(p, q) < 2.5)) p.held = 1; return; }
-  p.offer = offer(w, p); if (f.whistle && !p.horse) whistle(w, p);
-  if (f.use) use(w, p); if (f.draw && p.pull <= 0 && p.act !== 'slash') sheathe(w, p);
-  const h = horseOf(w, p.horse); if (h) { steer(w, h, f); if (p.held > 0) h.speed *= 0.985; carry(p, h); sabre(w, p, f); if (p.cut <= 0) bow(w, p, f); trample(w, p); return; }
+  if (f.whistle && !p.horse) whistle(w, p);
+  press(w, p, f); if (f.draw && p.pull <= 0 && p.act !== 'slash') sheathe(w, p);
+  const h = horseOf(w, p.horse); if (h) { if (f.jump && !aloft(h)) { h.vy = 5 + h.speed * 0.2; note(w, 'neigh', h, 0.25); } steer(w, h, f); if (fall(h, false)) note(w, 'hoof', h, 1); if (p.held > 0) h.speed *= 0.985; carry(p, h); sabre(w, p, f); if (p.cut <= 0) bow(w, p, f); trample(w, p); return; }
+  if (f.jump && !aloft(p) && p.stun <= 0 && p.held <= 0 && !p.pull) { p.vy = 5.9 + p.speed * 0.14; note(w, 'swish', p, 0.4); }
   p.cut = 0; if (p.stun > 0) { p.pull = 0; walk(p, 0, 0, 0); return; }
   // Drawing a bow slows you to a careful walk, and you look where it points.
   if (p.act !== 'slash' && bow(w, p, f)) { act(p, 'aim'); const l = Math.min(1, Math.hypot(f.mx, f.mz)); walk(p, f.mx, f.mz, l * 1.4); p.facing = p.ay; return; }
@@ -95,9 +105,9 @@ export function hero(w: World, p: Player, f: InputFrame) {
   } else if (p.act !== 'draw' && p.t >= 0.12 && p.t - STEP < 0.12) land(w, p, p.act === 'punch');
   const l = Math.min(1, Math.hypot(f.mx, f.mz)), was = p.gone, a = p.facing;
   walk(p, f.mx, f.mz, l * (f.run ? RUN : WALK) * (p.held > 0 ? 0.4 : cut ? 0.6 : busy ? 0.4 : 1)); if (busy) { p.facing = a; turnTo(p, a); }
-  const stride = p.speed > 3.2 ? 1.35 : 0.72; if (Math.floor(p.gone / stride) !== Math.floor(was / stride)) note(w, wading(p.x, p.z) ? 'splash' : 'step', p, p.speed / RUN);
+  const stride = p.speed > 3.2 ? 1.35 : 0.72; if (!aloft(p) && Math.floor(p.gone / stride) !== Math.floor(was / stride)) note(w, wading(p.x, p.z) ? 'splash' : 'step', p, p.speed / RUN);
 }
 /** Ride somebody down and the street will have something to say. */
 function trample(w: World, p: Player) {
-  if (p.speed < 5.2) return; for (const f of others(w)) if (up(f) && f.stun <= 0) { const nx = p.x + Math.sin(p.facing) * 0.9, nz = p.z + Math.cos(p.facing) * 0.9; if (Math.min(apart(p, f), Math.hypot(f.x - nx, f.z - nz)) < 0.75) { hurt(w, f, p, 1.2, 3, 1); if (f.trade === 'bandit') rally(w, f as Bandit, p); else wrong(w, p, 'brute', 2, 10); } }
+  if (p.speed < 5.2 || p.up > 0.6) return; for (const f of others(w)) if (up(f) && f.stun <= 0) { const nx = p.x + Math.sin(p.facing) * 0.9, nz = p.z + Math.cos(p.facing) * 0.9; if (Math.min(apart(p, f), Math.hypot(f.x - nx, f.z - nz)) < 0.75) { hurt(w, f, p, 1.2, 3, 1); if (f.trade === 'bandit') rally(w, f as Bandit, p); else wrong(w, p, 'brute', 2, 10); } }
 }

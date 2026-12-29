@@ -63,7 +63,7 @@ vec3 lit(vec3 alb, vec3 n, vec3 w, vec3 at, float slack, float wrap, float shine
     vec3 q = lampP[i].xyz - w; float r = length(q), a = max(0.0, 1.0 - r / max(0.01, lampP[i].w)); if (a <= 0.0) continue;
     q /= r; a *= a; l += lampC[i] * a * (0.3 + 0.7 * max(0.0, dot(n, q) * (1.0 - wrap * 0.4) + wrap * 0.4)); g += lampC[i] * a * pow(max(0.0, dot(n, normalize(q + v))), 20.0);
   }
-  return alb * l + g * shine;
+  return alb * l + g * shine * (1.0 - 0.72 * night);
 }
 vec3 haze(vec3 c, vec3 w){
   float d = persp > 0.5 ? distance(w, eye) : distance(w.xz, focus.xz) * 1.15;
@@ -216,7 +216,7 @@ void main(){
   vec3 alb = pow(a.rgb, vec3(2.2)) * (0.85 + 0.3 * hash(floor(vS.xz)));
   // Follow the light out past its own crown before asking what is in the way, or a flat tree would shade itself in stripes.
   float out_ = vC.z * sheet.x / sheet.w * 0.58 * vN.z / max(0.4, length(sunDir.xz));
-  vec3 c = lit(alb, n, vW, vec3(vS.x, vW.y, vS.z) + sunDir * out_, 0.002, 0.3, 0.0) + alb * sunCol * max(0.0, -dot(n, sunDir)) * 0.2;
+  vec3 c = lit(alb, n, vW, vec3(vS.x, vW.y, vS.z) + r * dot(vW - vS, r) * 0.8 + sunDir * out_ + vec3(0.0, (hash(floor(uv * sheet.xy * 0.5)) - 0.5) * 1.3, 0.0), 0.002, 0.3, 0.0) + alb * sunCol * max(0.0, -dot(n, sunDir)) * 0.2;
   oN = vec4(n * 0.4, vD); oC = vec4(haze(c, vW), 0.0);
 }`;
 
@@ -244,11 +244,11 @@ void main(){
   vec3 alb = paint(c, v);
   // Water stands in the hollows of anything trodden, and rises with the rain.
   float dip = s.b * smoothstep(0.45, 0.7, s.r) + (noise(p * 0.5 + 20.0) * 0.82 + noise(p * 1.7) * 0.18 - 0.5) * 0.9;
-  float deep = dip - mix(1.02, 0.6, wet), pool = step(0.0, deep) * step(0.35, s.r) * step(0.98, n.y), damp = smoothstep(-0.16, 0.0, deep) * step(0.3, s.r);
+  float deep = dip - mix(1.1, 0.62, wet), pool = step(0.0, deep) * step(0.35, s.r) * step(0.98, n.y), damp = smoothstep(-0.16, 0.0, deep) * step(0.3, s.r);
   alb *= mix(1.0, 0.55, max(damp, wet * 0.55 * smoothstep(0.1, 0.5, s.r + s.a) + wet * 0.25));
   float shine = 0.0;
   if (pool > 0.5) {
-    alb *= 0.45; shine = 0.62;
+    alb *= 0.45; shine = 0.62 - 0.27 * night; // After dark a mirror of lamps and sky is hard to see past.
     if (rain > 0.05) for (int i = 0; i < 2; i++) { // rings where drops land
       vec2 g = floor(p * 1.6 + float(i) * 0.5), o = vec2(hash(g + float(i)), hash(g + 7.0)); float a = fract(time * 1.4 + hash(g + 3.0)), d = length((p * 1.6 + float(i) * 0.5 - g) - (0.25 + o * 0.5));
       if (hash(g + floor(time * 1.4 + hash(g + 3.0))) < rain * 0.8 && abs(d - a * 0.38) < 0.045) { n = normalize(n + vec3(0.35, 0.0, 0.2) * (1.0 - a)); alb += 0.09 * (1.0 - a); }

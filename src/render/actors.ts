@@ -48,20 +48,20 @@ export class Actors {
       const x = b.px + (b.x - b.px) * k, z = b.pz + (b.z - b.pz) * k, face = b.pf + wrap(b.facing - b.pf) * k, turn = (Math.PI * 2) / ways;
       // Bodies face only so many ways, as if somebody had drawn each one. Flat pictures are chosen by where you see them from.
       const from = s.persp ? Math.atan2(x - s.eye[0], z - s.eye[2]) : style.yaw, rel = Math.round(wrap(face - from) / turn) * turn;
-      const near = shown && Math.hypot(x - s.eye[0], z - s.eye[2]) < s.far * 0.7;
+      y += Math.max(0, b.up - b.vy * (1 - k) / 60); const near = shown && Math.hypot(x - s.eye[0], z - s.eye[2]) < s.far * 0.7;
       this.data.set([x, near ? footing(x, z) + y : AWAY, z, style.flat ? face : Math.round(face / turn) * turn, rel, near ? 1 : 0, picture, near && picture === i ? 1 : 0], i * BONE_W * 4 + BONES * 12);
     };
     people.forEach((b, i) => {
-      const l = this.looks[i], up = pose(b.speed, strideFrame(b.gone + i * 0.37, b.speed), Math.floor(w.tick / 5) + i * 37, l), under = b.horse ? w.horses.findIndex((h) => h.id === b.horse) : -1, f = b as Partial<Folk>, y = b as Partial<Player>, extra = { out: b.out, swing: y.swing, cut: y.cut, bow: !!y.pull, twist: wrap((y.ay ?? 0) - b.facing), pitch: y.ap };
+      const l = this.looks[i], up = pose(b.speed, strideFrame(b.gone + i * 0.37, b.speed), Math.floor(w.tick / 5) + i * 37, l), under = b.horse ? w.horses.findIndex((h) => h.id === b.horse) : -1, f = b as Partial<Folk>, y = b as Partial<Player>, extra = { out: b.out, swing: y.swing, cut: y.cut, bow: !!y.pull, twist: wrap((y.ay ?? 0) - b.facing), pitch: y.ap, air: b.vy && !b.horse ? Math.sign(b.vy) : 0 };
       if (under >= 0) {
-        const h = w.horses[under], g = gait(h.speed), at = beat(h.gone, h.speed), q = horsePose(h.speed, at, 0, true), p = actPose('ride', b.t, { r: new Array<number>(BONES * 3).fill(0), y: 0, z: 0 }, l, i, g === 'gallop' ? 0.17 : g === 'trot' ? 0.04 : 0, extra);
+        const h = w.horses[under], g = gait(h.speed), at = beat(h.gone, h.speed), q = horsePose(h.speed, at, 0, true, h.vy / 4), p = actPose('ride', b.t, { r: new Array<number>(BONES * 3).fill(0), y: 0, z: 0 }, l, i, g === 'gallop' ? 0.17 : g === 'trot' ? 0.04 : 0, extra);
         // Sit where the saddle is, and rise to the trot.
         p.y = SEAT.y / l.tall - 0.87 + q.y + (g === 'trot' ? Math.abs(Math.cos(at * Math.PI * 2)) * 0.05 : 0); p.z = SEAT.z; solve(this.data, i * BONE_W * 4, p, l.tall); put(i, h, 16, n + under, true); return;
       }
       solve(this.data, i * BONE_W * 4, actPose(b.act, b.t, up, l, i, 0, extra), l.tall);
       put(i, b, style.ways, i, !f.inside, f.there && b.act === 'sit' && SPOTS[f.spot!].seat ? 0 : b.act === 'stocks' ? 0.1 : 0);
     });
-    w.horses.forEach((h, i) => { solve(this.data, (n + i) * BONE_W * 4, horsePose(h.speed, beat(h.gone, h.speed), Math.floor(w.tick / 5) + i * 53, !!h.rider), 1, HORSE_JOINTS); put(n + i, h, 16, n + i, true); });
+    w.horses.forEach((h, i) => { solve(this.data, (n + i) * BONE_W * 4, horsePose(h.speed, beat(h.gone, h.speed), Math.floor(w.tick / 5) + i * 53, !!h.rider, h.vy / 4), 1, HORSE_JOINTS); put(n + i, h, 16, n + i, true); });
     this.bones.update(this.data);
   }
 }

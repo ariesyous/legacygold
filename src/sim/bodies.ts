@@ -14,12 +14,14 @@ function put(x0: number, x1: number, z0: number, z1: number, f: (c: { b: typeof 
 for (const b of BLOCKS) put(b.x0, b.x1, b.z0, b.z1, (c) => c.b.push(b));
 for (const q of POSTS) put(q.x - q.r, q.x + q.r, q.z - q.r, q.z + q.r, (c) => c.p.push(q));
 
-/** Push a circle out of whatever it has walked into. */
-export function settle(o: { x: number; z: number }, r = RADIUS) {
+/** Push a circle out of whatever it has walked into, apart from anything it is above. */
+export function settle(o: { x: number; z: number; up?: number }, r = RADIUS) {
+  const over = (o.up ?? 0) + 0.06;
   for (let pass = 0; pass < 2; pass++) {
     const c = near.get(key(Math.floor(o.x / CELL), Math.floor(o.z / CELL)));
     if (c) {
       for (const b of c.b) {
+        if (b.h !== undefined && b.h <= over) continue;
         const cx = clamp(o.x, b.x0, b.x1), cz = clamp(o.z, b.z0, b.z1), dx = o.x - cx, dz = o.z - cz, d = Math.hypot(dx, dz);
         if (d >= r) continue;
         if (d > 1e-6) { o.x = cx + (dx / d) * r; o.z = cz + (dz / d) * r; continue; }
@@ -28,6 +30,7 @@ export function settle(o: { x: number; z: number }, r = RADIUS) {
         if (i === 0) o.x = b.x0 - r; else if (i === 1) o.x = b.x1 + r; else if (i === 2) o.z = b.z0 - r; else o.z = b.z1 + r;
       }
       for (const q of c.p) {
+        if (q.h !== undefined && q.h <= over) continue;
         const dx = o.x - q.x, dz = o.z - q.z, d = Math.hypot(dx, dz), m = r + q.r;
         if (d < m) { const k = d > 1e-6 ? m / d : 1; o.x = d > 1e-6 ? q.x + dx * k : q.x + m; o.z = d > 1e-6 ? q.z + dz * k : q.z; }
       }
@@ -36,6 +39,21 @@ export function settle(o: { x: number; z: number }, r = RADIUS) {
     if (far > EDGE) { o.x *= EDGE / far; o.z *= EDGE / far; }
   }
 }
+/** The top of whatever low thing is underfoot, or 0 for the ground. */
+function perch(x: number, z: number, up: number): number {
+  const c = near.get(key(Math.floor(x / CELL), Math.floor(z / CELL))), over = up + 0.06; let h = 0; if (!c || up <= 0) return 0;
+  for (const b of c.b) if (b.h !== undefined && b.h <= over && b.h > h && Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < 0.2) h = b.h;
+  for (const q of c.p) if (q.h !== undefined && q.h <= over && q.h > h && Math.hypot(x - q.x, z - q.z) < q.r + 0.2) h = q.h; return h;
+}
+/** Rise and fall. People can land on things, and horses only on the ground. True on the step that ends a fall. */
+export function fall(b: Body, onto: boolean): boolean {
+  const was = footing(b.px, b.pz) - footing(b.x, b.z); if (b.up > 0 || b.vy > 0) b.up = Math.max(0, b.up + clamp(was, -0.3, 0.3) * +(b.vy !== 0));
+  const rest = onto ? perch(b.x, b.z, b.up) : 0; if (b.up <= rest && b.vy <= 0) { b.up = rest; b.vy = 0; return false; }
+  b.vy -= 17 * STEP; b.up += b.vy * STEP; if (b.up > rest) return false; b.up = rest; b.vy = 0; return true;
+}
+/** Off the ground, with nothing under them. */
+export const aloft = (b: Body) => b.vy !== 0;
+
 /** Whether a circle could stand here without touching anything. */
 export function clear(x: number, z: number, r: number): boolean {
   if (Math.hypot(x, z) > EDGE - 1) return false;

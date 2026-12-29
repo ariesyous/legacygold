@@ -137,7 +137,7 @@ export function pose(speed: number, frame: number, tick: number, l: Look): Pose 
 }
 
 /** What a body has in its hands, beyond what it is doing. */
-export interface Extra { out?: boolean; swing?: number; /** Seconds left of a swing from the saddle. */ cut?: number; /** Whether a bow is drawn, how far round from where they face, and how high. */ bow?: boolean; twist?: number; pitch?: number }
+export interface Extra { /** 1 on the way up, -1 on the way down. */ air?: number; out?: boolean; swing?: number; /** Seconds left of a swing from the saddle. */ cut?: number; /** Whether a bow is drawn, how far round from where they face, and how high. */ bow?: boolean; twist?: number; pitch?: number }
 const LONG: Look['tool'][] = ['staff', 'spear'];
 /** What somebody looks like while they are doing something. `t` is how long they have been at it, and `up` is the pose they would otherwise be in. */
 export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift = 0, x: Extra = {}): Pose {
@@ -147,10 +147,12 @@ export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift 
   if (!steel) hide.push(BLADE); else hide.push(BELT); if (!(bends || (archer && x.out && act !== 'dead'))) hide.push(BOW); else hide.push(BACK);
   if (long ? !['none', 'talk', 'cry', 'hurt', 'strike'].includes(act) : act !== 'swing') hide.push(TOOL);
   if (!long && act === 'swing') hide.push(BACK);
-  if (act === 'none' && !steel) return { ...up, hide };
+  if (act === 'none' && !steel && !x.air) return { ...up, hide };
   const r = [...up.r], set = (b: number, x: number, y = 0, z = 0) => { r[b * 3] = x; r[b * 3 + 1] = y; r[b * 3 + 2] = z; }, legs = (a: number, k: number, wide = 0) => { set(LEG_L, a, 0, -wide); set(LEG_R, a, 0, wide); set(SHIN_L, k); set(SHIN_R, k); };
   const beat = Math.floor(t * 6) + n * 3, odd = beat % 2; let y = up.y, z = up.z; t = Math.floor(t * 15) / 15;
   if (steel) { set(ARM_R, up.r[ARM_R * 3] * 0.35 - 0.42, 0, 0.22); set(FORE_R, -0.55); set(BLADE, 0.25); }
+  // Knees up to clear it, then reaching for the ground.
+  if (x.air) { const u = x.air > 0; set(TORSO, u ? 0.22 : 0.05); set(LEG_L, u ? -1.15 : -0.5); set(SHIN_L, u ? 1.35 : 0.35); set(LEG_R, u ? -0.35 : 0.2); set(SHIN_R, u ? 1.2 : 0.55); set(ARM_L, u ? -0.9 : -0.35, 0, u ? -0.45 : -1); set(FORE_L, -0.5); if (!steel) { set(ARM_R, u ? -0.7 : -0.3, 0, u ? 0.5 : 1.05); set(FORE_R, -0.45); } set(CAPE, u ? 0.1 : 0.85); set(HEAD, -0.08); }
   switch (act) {
     // Right to left, back again, and then down through the middle.
     case 'slash': {

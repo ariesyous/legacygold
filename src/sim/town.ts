@@ -146,12 +146,15 @@ export type TreeKind = 'pine' | 'birch' | 'oak' | 'bush' | 'dead';
 export interface Tree { kind: TreeKind; x: number; z: number; size: number; turn: number; n: number }
 
 /** Boxes and circles that stop people. */
-export interface Block { x0: number; x1: number; z0: number; z1: number }
-export interface Post { x: number; z: number; r: number; /** Too tall to shoot over. */ tall?: boolean }
+export interface Block { x0: number; x1: number; z0: number; z1: number; /** How high it is, if somebody could jump it. */ h?: number }
+export interface Post { x: number; z: number; r: number; /** Too tall to shoot over. */ tall?: boolean; /** How high it is, if somebody could jump it. */ h?: number }
 
 const RADIUS: Partial<Record<PropKind, number>> = {
   lamp: 0.2, brazier: 0.45, barrel: 0.45, crate: 0.55, well: 1.15, trough: 0.8, cart: 1.3, hay: 0.8, woodpile: 0.9, spoil: 1.7, barrow: 0.6, sign: 0.2, grave: 0.35, rock: 0.9, stump: 0.4, orecart: 0.9, tent: 1.5, stocks: 0.8, bench: 0.5,
 };
+
+/** Things low enough to jump over or on to, and how high they are. */
+const LOW: Partial<Record<PropKind, number>> = { barrel: 0.95, crate: 0.9, trough: 0.7, cart: 1.22, hay: 0.9, woodpile: 1.15, spoil: 1.2, barrow: 0.8, grave: 0.9, rock: 0.85, stump: 0.5, orecart: 1.2, bench: 0.55, fence: 1, hitch: 1.1 };
 
 export const footprint = (b: Building): Block => {
   const w = b.face % 2 ? b.d : b.w, d = b.face % 2 ? b.w : b.d;
@@ -187,11 +190,11 @@ export const TALL: Block[] = [
 export const BLOCKS: Block[] = [
   ...TALL,
   // Bridge rails.
-  ...[-1, 1].map((s) => ({ x0: BRIDGE.x + s * (BRIDGE.half + 0.12) - 0.12, x1: BRIDGE.x + s * (BRIDGE.half + 0.12) + 0.12, z0: creekZ(BRIDGE.x) - 6.4, z1: creekZ(BRIDGE.x) + 6.4 })),
+  ...[-1, 1].map((s) => ({ x0: BRIDGE.x + s * (BRIDGE.half + 0.12) - 0.12, x1: BRIDGE.x + s * (BRIDGE.half + 0.12) + 0.12, z0: creekZ(BRIDGE.x) - 6.4, z1: creekZ(BRIDGE.x) + 6.4, h: 1.1 })),
   { x0: -20.6, x1: -16.4, z0: -18.8, z1: -15.2 }, // gallows
   { x0: -11.6, x1: -6.4, z0: creekZ(-9) + 2.6, z1: creekZ(-9) + 5.2 }, // water wheel
-  ...PROPS.filter((q) => q.kind === 'stall').map((q) => ({ x0: q.x - 1.7, x1: q.x + 1.7, z0: q.z - 0.9, z1: q.z + 0.9 })),
-  ...PROPS.filter((q) => q.kind === 'sluice').map((q) => ({ x0: q.x - 0.5, x1: q.x + 0.5, z0: q.z - 3.6, z1: q.z + 3.6 })),
+  ...PROPS.filter((q) => q.kind === 'stall').map((q) => ({ x0: q.x - 1.7, x1: q.x + 1.7, z0: q.z - 0.9, z1: q.z + 0.9, h: 1.05 })),
+  ...PROPS.filter((q) => q.kind === 'sluice').map((q) => ({ x0: q.x - 0.5, x1: q.x + 0.5, z0: q.z - 3.6, z1: q.z + 3.6, h: 1 })),
 ];
 
 /** Room for those who have not died yet. */
@@ -228,12 +231,12 @@ export const TREES: Tree[] = [], ROCKS: Prop[] = [];
 }
 
 for (const list of [TREES, ROCKS] as { x: number; z: number }[][]) for (let i = list.length - 1; i >= 0; i--) { const t = list[i]; if (CAMPS.some((c) => Math.hypot(c.x - t.x, c.z - t.z) < 11.5) || PLOTS.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 2.4) || Math.hypot(t.x - 19, t.z + 9.5) < 3.4) list.splice(i, 1); }
-PROPS.push(...LATE); BLOCKS.push({ x0: 17.3, x1: 20.7, z0: -10.4, z1: -8.6 });
+PROPS.push(...LATE); BLOCKS.push({ x0: 17.3, x1: 20.7, z0: -10.4, z1: -8.6, h: 1.05 });
 
 export const POSTS: Post[] = [
-  ...[...PROPS, ...ROCKS].filter((q) => RADIUS[q.kind]).map((q) => ({ x: q.x, z: q.z, r: RADIUS[q.kind]! })),
-  ...PROPS.filter((q) => q.kind === 'fence').flatMap((q) => [-0.7, 0, 0.7].map((o) => ({ x: q.x + Math.cos(q.turn) * o, z: q.z - Math.sin(q.turn) * o, r: 0.35 }))),
-  ...PROPS.filter((q) => q.kind === 'hitch' || q.kind === 'washing').flatMap((q) => [-1.4, 1.4].map((o) => ({ x: q.x + Math.cos(q.turn) * o, z: q.z - Math.sin(q.turn) * o, r: 0.15 }))),
+  ...[...PROPS, ...ROCKS].filter((q) => RADIUS[q.kind]).map((q) => ({ x: q.x, z: q.z, r: RADIUS[q.kind]!, h: LOW[q.kind] })),
+  ...PROPS.filter((q) => q.kind === 'fence').flatMap((q) => [-0.7, 0, 0.7].map((o) => ({ x: q.x + Math.cos(q.turn) * o, z: q.z - Math.sin(q.turn) * o, r: 0.35, h: LOW.fence }))),
+  ...PROPS.filter((q) => q.kind === 'hitch' || q.kind === 'washing').flatMap((q) => [-1.4, 1.4].map((o) => ({ x: q.x + Math.cos(q.turn) * o, z: q.z - Math.sin(q.turn) * o, r: 0.15, h: LOW[q.kind] }))),
   ...TREES.filter((t) => t.kind !== 'bush').map((t) => ({ x: t.x, z: t.z, r: (t.kind === 'oak' ? 0.55 : 0.32) * t.size, tall: true })),
 ];
 
