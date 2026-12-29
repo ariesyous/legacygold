@@ -51,7 +51,7 @@ export function dismount(w: World, p: Person) {
   for (const s of [-1, 1]) { p.x = h.x + Math.cos(h.facing) * s * 1.05; p.z = h.z - Math.sin(h.facing) * s * 1.05; settle(p); if (apart(p, h) > 0.85) break; }
 }
 /** A rider with reins in hand. */
-export function steer(w: World, h: Horse, f: InputFrame) { const l = Math.min(1, Math.hypot(f.mx, f.mz)); drive(w, h, f.mx, f.mz, l * (f.run ? GALLOP : TROT)); }
+export function steer(w: World, h: Horse, f: InputFrame) { const l = Math.min(1, Math.hypot(f.mx, f.mz)); drive(w, h, f.mx, f.mz, l * (f.run ? GALLOP * (w.players.find((p) => p.id === h.rider && h.owner === p.id)?.kit.saddle ? 1.16 : 1) : TROT)); }
 export function whistle(w: World, p: Player) {
   note(w, 'whistle', p); const h = w.horses.find((q) => q.owner === p.id); if (!h || h.rider) return;
   // However far off she was left, she turns up. If nobody could see her set out, she has already done most of the way.

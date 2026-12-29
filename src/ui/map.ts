@@ -1,5 +1,7 @@
 import { CELL, CELLS, NAMED, seen } from '../sim/find';
 import { BUILDINGS, CREEK, footprint, ground, noise, offRoad, shore, TREES } from '../sim/town';
+import { CLAIM } from '../sim/country';
+import { brief, goal } from '../sim/jobs';
 import type { World } from '../sim/types';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -8,14 +10,12 @@ const DOT = 2, SIDE = (CELLS * CELL) / DOT, HALF = (CELLS * CELL) / 2;
 type Ink = [number, number, number];
 const SHEET: Ink = [205, 183, 146], SEPIA: Ink = [96, 66, 52], WATER: Ink = [105, 137, 138], ROAD: Ink = [167, 126, 92], WOOD: Ink = [92, 104, 72], HILL: Ink = [150, 122, 92], STAIN: Ink = [186, 161, 122];
 
-/** Something somebody has asked for, to be ringed on the map. */
-export interface Ring { x: number; z: number; text: string }
-
 /** A sheet of parchment that starts blank. Everything on it was drawn by walking there. */
 export class Chart {
   open = false; onToggle: (on: boolean) => void = () => {};
   private land: Uint8ClampedArray | null = null; private sheet = document.createElement('canvas'); private paper = $('sheet') as HTMLCanvasElement;
-  constructor(private world: World, private rings: () => Ring[]) {
+  constructor(private world: World, private drop: (id: number) => void) {
+    $('tasks').onclick = (e) => { e.stopPropagation(); const b = (e.target as HTMLElement).closest('button'); if (b) { this.drop(+b.dataset.id!); this.draw(); } };
     this.sheet.width = this.sheet.height = SIDE; $('map').onclick = () => this.toggle(false); $('place').onclick = () => this.toggle(true); addEventListener('resize', () => { if (this.open) this.draw(); });
   }
   toggle(on = !this.open) { if (on === this.open) return; this.open = on; $('map').hidden = !on; if (on) this.draw(); this.onToggle(on); }
@@ -37,15 +37,17 @@ export class Chart {
     return out;
   }
 
+  /** What you have taken on, with a way out of each. */
+  private list() { const me = this.world.players[0]; $('tasks').replaceChildren(...me.jobs.map((j) => { const l = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button'); s.textContent = brief(this.world, me, j); b.textContent = 'Drop it'; b.dataset.id = String(j.id); l.append(s, b); return l; })); }
   draw() {
-    const w = this.world, land = (this.land ??= this.survey()), g = this.sheet.getContext('2d')!, img = g.createImageData(SIDE, SIDE), step = CELL / DOT;
+    this.list(); const w = this.world, land = (this.land ??= this.survey()), g = this.sheet.getContext('2d')!, img = g.createImageData(SIDE, SIDE), step = CELL / DOT;
     for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
       // The edge of what is known is ragged, because nobody draws in squares.
       const x = i / step + (noise(i * 0.13, j * 0.13) - 0.5) * 1.5, y = j / step + (noise(i * 0.13 + 50, j * 0.13) - 0.5) * 1.5, known = seen(w, Math.floor(x), CELLS - 1 - Math.floor(y)), q = (j * SIDE + i) * 3, o = (j * SIDE + i) * 4, c = known ? [land[q], land[q + 1], land[q + 2]] : SHEET;
       img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);
-    const size = Math.floor(Math.min(innerWidth - 24, innerHeight - 76)), dpr = Math.min(3, devicePixelRatio || 1), p = this.paper; p.style.width = p.style.height = `${size}px`; p.width = p.height = size * dpr;
+    const size = Math.floor(Math.min(innerWidth - 24, innerHeight - 76 - (innerHeight > innerWidth ? w.players[0].jobs.length * 54 : 0))), dpr = Math.min(3, devicePixelRatio || 1), p = this.paper; p.style.width = p.style.height = `${size}px`; p.width = p.height = size * dpr;
     const c = p.getContext('2d')!; c.scale(dpr, dpr); c.imageSmoothingEnabled = false; c.drawImage(this.sheet, 0, 0, size, size);
     const k = size / (HALF * 2), at = (x: number, z: number): [number, number] => [(x + HALF) * k, (HALF - z) * k], font = Math.max(16, Math.min(22, size / 30));
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
@@ -56,7 +58,8 @@ export class Chart {
     };
     c.font = `${font * 1.25}px 'Jacquard 24', serif`; say('Cutpurse Creek', ...at(0, 34), '#3a2620'); c.font = `${font}px 'Jersey 15', monospace`;
     for (const s of NAMED) if (w.found.includes(s.id)) { const [x, y] = at(s.x, s.z); c.fillStyle = '#3a2620'; c.fillRect(x - 3, y - 3, 6, 6); say(s.name, x, y + font * 0.95, '#3a2620'); }
-    for (const r of this.rings()) { const [x, y] = at(r.x, r.z); c.strokeStyle = '#86382a'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, 13, 11, 0.4, 0.3, 6.9); c.stroke(); say(r.text, x, y - font, '#86382a'); }
+    if (w.claim.stage) { const [x, y] = at(CLAIM.x, CLAIM.z); c.fillStyle = '#3a2620'; c.fillRect(x - 4, y - 4, 8, 8); say('Yours', x, y + font * 0.9, '#3a2620'); }
+    const mine = w.players[0]; for (const r of [...mine.jobs.map((j) => goal(w, mine, j)), ...w.packs.filter((q) => q.owner === mine.id).map((q) => ({ x: q.x, z: q.z, text: 'The last stranger' }))]) { if (!r) continue; const [x, y] = at(r.x, r.z); c.strokeStyle = '#86382a'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, 13, 11, 0.4, 0.3, 6.9); c.stroke(); say(r.text, x, y - font, '#86382a'); }
     const me = w.players[0], h = w.horses.find((q) => q.owner === me.id);
     if (h && !me.horse) { const [x, y] = at(h.x, h.z); c.fillStyle = '#4c3329'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); if (Math.hypot(h.x - me.x, h.z - me.z) > 12) say(h.name, x, y - font * 0.8, '#4c3329'); }
     const [x, y] = at(me.x, me.z); c.save(); c.translate(x, y); c.rotate(me.facing); c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fillStyle = '#a64c30'; c.strokeStyle = '#1a1112'; c.lineWidth = 2.5; c.stroke(); c.fill(); c.restore();

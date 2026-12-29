@@ -3,11 +3,16 @@ import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { footing, ground } from '../sim/town';
+import { lostAt } from '../sim/jobs';
 import type { World } from '../sim/types';
+import type { Player } from '../sim/types';
 import { Geo, Kind } from './geo';
 import { T } from './textures';
 
 const MOST = 24;
+/** A lantern hangs at the left hip, or from the saddle, and is lit when it is needed. */
+export const lampLit = (w: World) => (p: Player) => p.kit.lantern && !p.dead && (w.sky.hour > 17.8 || w.sky.hour < 6.4);
+export const lampAt = (p: Player) => ({ x: p.x - Math.cos(p.facing) * 0.42 + Math.sin(p.facing) * 0.12, z: p.z + Math.sin(p.facing) * 0.42 + Math.cos(p.facing) * 0.12, y: footing(p.x, p.z) + p.up + (p.horse ? 1.55 : 0.82) });
 /** Small things that come and go: vegetables and arrows in flight, gold on the ground, new graves, and the sweep of a blade. */
 export class Things {
   readonly meshes: Mesh[]; private at: Float32Array[];
@@ -19,7 +24,10 @@ export class Things {
     arrow.pole([0, 0, -0.62], [0, 0, 0.06], 0.017, { c: 0x9a7a54, t: T.beam }); arrow.pole([0, 0, 0.02], [0, 0, 0.14], 0.03, { c: 0xa8b0bc, t: T.skin, k: Kind.metal }); arrow.box(0, 0, -0.54, 0.09, 0.012, 0.16, pale); arrow.box(0, 0, -0.54, 0.012, 0.09, 0.16, pale);
     for (let i = 0; i < 9; i++) { const a = -0.95 + i * 0.24, thick = 0.04 + Math.sin(((i + 0.5) / 9) * Math.PI) * 0.34; sweep.box(Math.sin(a) * 1.35, 0, Math.cos(a) * 1.35, 0.35, 0.02 + thick * 0.22, thick, pale, { ry: a }); }
     grave.box(0, 0.42, 0, 0.62, 0.85, 0.16, stone); grave.ball(0, 0.86, 0, 0.31, 0.17, 0.08, stone, { n: 8 }); grave.ball(0, 0, 0.95, 0.42, 0.24, 0.9, { c: 0x5a4030, t: T.mud }, { n: 7 });
-    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
+    const sack = new Geo(), lantern = new Geo(), hide = { c: 0x6e4f3c, t: T.cloth }, iron = { c: 0x4a4a52, t: T.skin, k: Kind.metal };
+    sack.ball(0, 0.2, 0, 0.32, 0.24, 0.26, hide, { n: 8, rough: 0.2 }); sack.cyl(0, 0.44, 0, 0.07, 0.13, 0.14, 7, hide); sack.pole([-0.4, 0.1, 0.2], [0.42, 0.5, -0.1], 0.03, { c: 0x86715a, t: T.beam }); sack.box(0.26, 0.1, 0.24, 0.24, 0.14, 0.2, { c: 0x86382a, t: T.cloth }, { ry: 0.5 });
+    lantern.box(0, 0, 0, 0.13, 0.17, 0.13, { c: 0xff7e36, k: Kind.flame }); for (const y of [-0.11, 0.11]) lantern.box(0, y, 0, 0.19, 0.04, 0.19, iron); lantern.box(0, 0.19, 0, 0.03, 0.12, 0.03, iron);
+    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
     this.at = this.meshes.map((m) => { const a = new Float32Array(MOST * 16); m.thinInstanceSetBuffer('matrix', a, 16, false); return a; });
   }
   update(w: World, time: number) {
@@ -41,6 +49,8 @@ export class Things {
       const s = p.horse ? 0 : p.swing, u = p.horse ? (0.26 - p.cut) / 0.16 : (p.t - 0.05) / 0.15; return { x: p.x, z: p.z, y: footing(p.x, p.z) + (p.horse ? 2 : 1.12), yaw: p.facing + (s === 2 ? 0 : (s === 1 ? 1 : -1) * (u - 0.5) * 0.8) + (p.horse ? 0.5 : 0), pitch: s === 2 ? 0 : -0.22, roll: s === 2 ? 1.3 : s === 1 ? -0.42 : 0.42, k: 0.9 + u * 0.2 };
     }));
     lay(6, w.graves.map((g, i) => ({ x: g.x, y: ground(g.x, g.z), z: g.z, yaw: Math.PI + ((i * 13) % 5 - 2) * 0.05, pitch: 0, roll: 0 })));
+    lay(7, [...w.packs, ...w.players.flatMap((p) => p.jobs.filter((j) => j.kind === 'lost' && !j.got).map(lostAt))].map((q) => ({ x: q.x, y: ground(q.x, q.z), z: q.z, yaw: q.x * 3, pitch: 0, roll: 0 })));
+    lay(8, w.players.filter(lampLit(w)).map((p) => ({ ...lampAt(p), yaw: p.facing, pitch: 0, roll: 0 })));
     put(3, w.nuggets.filter((n) => n.back <= 0).map((n) => ({ x: n.x, z: n.z, y: ground(n.x, n.z) + n.y, spin: 0 })));
   }
 }

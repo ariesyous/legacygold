@@ -1,5 +1,5 @@
 /** Cutpurse Creek as data: the lie of the land, what stands on it, and what you bump into. Units are metres; +x is east, +z is north. */
-import { FORT, furnish, GATE, GLADES, JETTY, LAKE, LANES, LEFT, POND, RING, SHAFT, SITES } from './country';
+import { CLAIM, FORT, furnish, GATE, GLADES, JETTY, LAKE, LANES, LEFT, POND, RING, SHAFT, SITES } from './country';
 import { nextRandom } from './rng';
 import { type Act, clamp, smooth, wrap } from './types';
 
@@ -242,7 +242,7 @@ export const BLOCKS: Block[] = [
 /** Room for those who have not died yet. */
 export const PLOTS: P[] = Array.from({ length: 16 }, (_, i): P => [-73 + (i % 4) * 2.3, 21.8 + Math.floor(i / 4) * 3.1]);
 /** Things put up after the forest had grown, so that they do not move a single tree that they do not stand on. */
-const LATE: Prop[] = [p('stall', 19, -9.5, 0, 3), ...CAMPS.flatMap((c, k) => {
+const LATE: Prop[] = [p('stall', 19, -9.5, 0, 3), p('sign', CLAIM.sign[0] - 0.7, CLAIM.sign[1] + 0.6, 2.7, 2), p('spoil', CLAIM.dig[0] + 2.2, CLAIM.dig[1] + 1.6, 0, 9), p('barrow', CLAIM.dig[0] + 0.4, CLAIM.dig[1] + 2.6, 0.9), ...CAMPS.flatMap((c, k) => {
   const at = (kind: PropKind, a: number, d: number, n = 0, turn = a + Math.PI) => p(kind, c.x + Math.sin(a) * d, c.z + Math.cos(a) * d, turn, n);
   return [at('brazier', 0, 0), at('tent', 0.7 + k, 6.4, k), at('tent', 2.3 + k, 6.6, 2), at('tent', 3.8 + k, 6.2, 1), at('crate', 1.5 + k, 5.6), at('crate', 1.3 + k, 6.6, 1), at('barrel', 3.05 + k, 6.1), at('woodpile', 4.7 + k, 6.6), at('hitch', 5.5 + k, 8.4)];
 })];
@@ -297,6 +297,7 @@ const ruins = OUT.filter((q) => q.kind === 'ruin').flatMap((q): (Block & { tall:
 });
 for (const { tall, ...b } of ruins) { if (b.h === undefined) delete b.h; BLOCKS.push(b); if (tall) TALL.push(b); }
 PROPS.push(...LATE, ...OUT); BLOCKS.push({ x0: 17.3, x1: 20.7, z0: -10.4, z1: -8.6, h: 1.05 });
+{ const c = CLAIM, b = { x0: c.x - c.w / 2, x1: c.x + c.w / 2, z0: c.z - c.d / 2, z1: c.z + c.d / 2 }; BLOCKS.push(b); TALL.push(b); }
 
 export const POSTS: Post[] = [
   ...[...PROPS, ...ROCKS].filter((q) => RADIUS[q.kind]).map((q) => ({ x: q.x, z: q.z, r: RADIUS[q.kind]!, h: q.kind === 'pillar' && q.n === 1 ? 1 : q.kind === 'menhir' && q.n === 8 ? 0.95 : LOW[q.kind], ...(SCREENS.includes(q.kind) && !(q.kind === 'pillar' && q.n === 1) && !(q.kind === 'menhir' && q.n === 8) ? { tall: true } : {}) })),
@@ -347,7 +348,7 @@ export const FLETCHER = COUNTERS.length - 1;
 /** Names of places, for the corner of the screen. */
 export function placeAt(x: number, z: number): string {
   for (const s of PLACES) if (Math.hypot(x - s.x, z - s.z) < s.flat + 8 || (s.id === 'lake' && Math.hypot((x - LAKE.x) / (LAKE.rx + 8), (z - LAKE.z) / (LAKE.rz + 8)) < 1)) return s.name;
-  let best = '', near = 13; for (const b of BUILDINGS) if (b.name) { const d = Math.hypot(b.x - x, b.z - z) - b.w / 2; if (d < near - 7) { near = d + 7; best = b.name; } }
+  if (Math.hypot(x - CLAIM.x, z - CLAIM.z) < 8) return 'The claim'; let best = '', near = 13; for (const b of BUILDINGS) if (b.name) { const d = Math.hypot(b.x - x, b.z - z) - b.w / 2; if (d < near - 7) { near = d + 7; best = b.name; } }
   if (best) return best; for (const c of CAMPS) if (Math.hypot(x - c.x, z - c.z) < 17) return c.name; if (Math.hypot(x + 12, z + 15) < 12) return 'The square'; if (Math.hypot(x - MINE.x, z - MINE.z) < 18) return 'The Saint Ore mine'; if (onBridge(x, z)) return 'Penny Bridge';
   if (x > 10 && x < 60 && z < -12 && z > -34) return 'Tent row'; if (Math.abs(z - creekZ(x)) < 9) return 'Cutpurse Creek'; const r = Math.hypot(x, z); if (r > 124) return z > 95 ? 'The north woods' : z < -110 ? 'The south woods' : x < 0 ? 'The west meadows' : 'The east hills'; return r > 74 ? 'The ring trail' : Math.abs(z) < 7 ? 'Penny Street' : 'Back of town';
 }

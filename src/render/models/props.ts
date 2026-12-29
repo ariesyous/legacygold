@@ -162,3 +162,20 @@ export function prop(g: Geo, p: Prop) {
   const high = p.kind === 'bridge' ? 0 : p.kind === 'mine' ? ground(p.x, p.z - 2) : ground(p.x, p.z);
   g.place(p.x, high, p.z, p.turn, () => MAKE[p.kind](g, p.n, p));
 }
+
+/** The plot by the creek: a tent somebody gave up on, the same tent put right, or a cabin. Its door looks along +z. */
+export function claim(g: Geo, stage: number) {
+  const LOG: Paint = { c: 0x7a5d48, t: T.bark }, W = 4.8, D = 4;
+  for (const s of [-1, 1]) { g.box(0, 0, (s * (D - 0.3)) / 2, W, 0.9, 0.3, LOG, { turn: true }); g.box((s * (W - 0.3)) / 2, 0, 0, 0.3, 0.9, D, LOG); }
+  if (stage < 2) {
+    g.box(0, 0.1, 0, W - 0.5, 0.4, D - 0.5, { c: 0x5a4636, t: T.mud });
+    if (stage) { g.place(-0.4, 0.3, 0.1, 0, (q) => MAKE.tent(q, 0, {} as Prop), 1.02); g.box(1.75, 0.65, 0.8, 0.7, 0.7, 0.7, FLAT, { ry: 0.2 }); g.cyl(1.7, 0.7, -0.9, 0.3, 0.3, 0.8, 9, FLAT); }
+    else { const C: Paint = { c: 0x8c8674, t: T.cloth }; g.box(-0.3, 0.5, 0, 3.2, 0.08, 2.9, C, { rz: 0.09, rx: 0.08 }); g.box(0.9, 0.72, 0.3, 1.5, 0.07, 2.1, C, { rz: -0.42, ry: 0.4 }); g.pole([-1.8, 0.3, -1.4], [0.6, 1.9, 0.7], 0.06, BEAM); g.pole([1.6, 0.3, 1.2], [-0.9, 0.8, -0.6], 0.05, OLD); }
+    return;
+  }
+  for (let i = 0; i < 8; i++) { const y = 0.5 + i * 0.29, P = { ...LOG, c: tone(LOG.c, 0.86 + rand(i * 3) * 0.26) }; g.box(0, y, -D / 2 + 0.15, W + 0.3, 0.27, 0.27, P, { turn: true }); g.box(-1.62, y, D / 2 - 0.15, 1.86, 0.27, 0.27, P, { turn: true }); if (i > 5) g.box(0, y, D / 2 - 0.15, W + 0.3, 0.27, 0.27, P, { turn: true }); else g.box(i < 2 || i > 4 ? 1.62 : 2.2, y, D / 2 - 0.15, i < 2 || i > 4 ? 1.86 : 0.7, 0.27, 0.27, P, { turn: true }); for (const s of [-1, 1]) g.box(s * (W / 2 - 0.15), y + 0.13, 0, 0.27, 0.27, D + 0.3, P); }
+  g.box(0, 1.3, D / 2 - 0.12, 1.2, 1.8, 0.1, { c: 0x5d4034, t: T.beam }); g.box(0.42, 1.25, D / 2, 0.08, 0.16, 0.1, IRON); g.box(1.25, 1.52, D / 2 - 0.12, 1, 0.8, 0.08, { c: 0x2c3a4c, t: T.skin, k: Kind.window }); g.box(1.25, 1.52, D / 2 - 0.02, 0.06, 0.8, 0.08, BEAM); g.box(1.25, 1.52, D / 2 - 0.02, 1, 0.06, 0.08, BEAM);
+  for (const s of [-1, 1]) g.box(0, 3.6, s * 1.2, W + 1, 0.16, 3, { c: 0x6b5444, t: T.shingle }, { rx: s * 0.66 });
+  for (const s of [-1, 1]) g.convex([[s * 2.2, 2.7, -1.95], [s * 2.2, 2.7, 1.95], [s * 2.2, 4.2, 0], [s * 2.35, 2.7, -1.95], [s * 2.35, 2.7, 1.95], [s * 2.35, 4.2, 0]], [[0, 1, 2], [3, 4, 5], [0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]], [0, 0, 0], FLAT);
+  g.box(-1.7, 3.4, -1.1, 0.7, 3, 0.7, PALE); g.box(-0.95, 1.9, D / 2 + 0.2, 0.18, 0.26, 0.18, FIRE); g.mark('lamp', -0.95, 1.85, D / 2 + 0.5, 0); g.place(2.95, 0, 0.2, Math.PI / 2, (q) => MAKE.woodpile(q, 1, {} as Prop), 0.7);
+}

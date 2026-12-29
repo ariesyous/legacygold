@@ -22,7 +22,7 @@ export const rand = (n: number) => { const s = Math.sin(n * 127.1 + 3.3) * 43758
 export const tone = (c: number, k: number) => { const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k))); return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255); };
 
 /** Somewhere that burns, smokes or glows, noted while building so that lights and effects can be put there later. */
-export interface Mark { kind: 'smoke' | 'flame' | 'lamp' | 'window'; x: number; y: number; z: number; n: number }
+export interface Mark { kind: 'smoke' | 'flame' | 'lamp' | 'window'; x: number; y: number; z: number; n: number; /** Dimmer than most, if set. */ k?: number }
 
 /** Collects textured convex shapes into one mesh. `place` moves and turns everything built inside it. */
 export class Geo {

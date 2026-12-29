@@ -71,6 +71,8 @@ export class Audio {
       case 'coin': { const g = this.to(0.16, 0); for (let i = 0; i < 2 + e.n; i++) { this.tone(g, 'sine', 2100 * (1 + i * 0.12), 2090 * (1 + i * 0.12), 0.28, 0.8, i * 0.07, 0.001); this.tone(g, 'sine', 5300, 5290, 0.12, 0.3, i * 0.07, 0.001); } break; }
       case 'caught': { const g = this.to(0.9, 0); this.tone(g, 'sine', 90, 34, 0.9, 1.2); this.puff(g, 'lowpass', 500, 120, 0.5, 0.8); this.puff(g, 'lowpass', 1800, 400, 0.12, 0.7, 0.55); break; }
       case 'found': { const g = this.to(0.22, 0); [146.8, 220, 293.7, 349.2, 440].forEach((f, i) => this.pluck(g, f, 1, i * 0.16)); break; }
+      case 'job': { const g = this.to(0.13, 0); [220, 329.6, 440].forEach((f, i) => this.pluck(g, f, 1, i * 0.12)); break; }
+      case 'slept': { const g = this.to(0.16, 0); [440, 370, 293.7, 440, 587.3].forEach((f, i) => this.pluck(g, f, 1, 0.5 + i * 0.32)); break; }
       case 'free': case 'away': { const g = this.to(0.13, 0); [293.7, 440, 587.3].forEach((f, i) => this.pluck(g, f, 1, i * 0.13)); break; }
       default: break;
     }

@@ -3,6 +3,7 @@ import { ahead, aloft, apart, lying, open, settle, shot, stops, towards, turnTo,
 import { rally, stout } from './bandits';
 import { quiet, wrong } from './crime';
 import { act, BODY, bury, dig, live, place, rouse } from './folk';
+import { newDay } from './jobs';
 import { dismount, horseOf } from './horse';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
@@ -11,7 +12,9 @@ import { strike } from './wild';
 import { type Bandit, type Body, clamp, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
 /** Wounds a player can take, seconds in a swing, when in it the edge arrives, and arrows to start with. */
-export const WHOLE = 10, SWING = 0.3, LAND = 0.1, QUIVER = 12, MOST = 30;
+export const WHOLE = 10, SWING = 0.3, LAND = 0.1, QUIVER = 12;
+/** How many arrows they can carry. */
+export const room = (p: Player) => (p.kit.quiver ? 50 : 30);
 const isPlayer = (o: Person): o is Player => 'purse' in o;
 /** Everybody a blade could reach. */
 export const others = (w: World): Folk[] => [...w.folk, ...w.bandits].filter((f) => !f.inside && !f.dead);
@@ -20,7 +23,7 @@ export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (w.
 export function makePlayer(id: number, look: number): Player {
   return {
     id, look, x: START.x, z: START.z, px: START.x, pz: START.z, facing: START.facing, pf: START.facing, speed: 0, gone: 0, up: 0, vy: 0, name: 'You', act: 'none', t: 0, grit: 5, stun: 0, horse: 0, said: '', sayT: 0,
-    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, swing: 0, more: false, cut: 0, warned: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
+    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, kit: { lantern: false, quiver: false, saddle: false }, jobs: [], heard: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, swing: 0, more: false, cut: 0, warned: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
   };
 }
 
@@ -121,7 +124,7 @@ export function stepArrows(w: World) {
   if (!w.arrows.length) return;
   for (const a of w.arrows) {
     if (a.rest > 0) {
-      a.rest = Math.max(-1, a.rest - STEP) || -1; const p = w.players.find((q) => !q.dead && !q.stocks && q.arrows < MOST && Math.hypot(q.x - a.x, q.z - a.z) < 1.1); if (p && a.rest < 89) { p.arrows++; a.rest = -1; note(w, 'note', p, 1, 'Took back an arrow'); } continue;
+      a.rest = Math.max(-1, a.rest - STEP) || -1; const p = w.players.find((q) => !q.dead && !q.stocks && q.arrows < room(q) && Math.hypot(q.x - a.x, q.z - a.z) < 1.1); if (p && a.rest < 89) { p.arrows++; a.rest = -1; note(w, 'note', p, 1, 'Took back an arrow'); } continue;
     }
     const x = a.x + a.vx * STEP, y = a.y + a.vy * STEP, z = a.z + a.vz * STEP, dx = x - a.x, dz = z - a.z, l2 = dx * dx + dz * dz || 1e-9; a.vy -= 9.8 * STEP;
     let hit: Person | null = null, best = 2;
@@ -140,18 +143,26 @@ export function stepArrows(w: World) {
   w.arrows = w.arrows.filter((a) => a.rest >= 0);
 }
 
+/** Everything that happens between now and breakfast. `all` puts the horses back too, and otherwise yours stays where you left her. */
+export function morning(w: World, all: boolean) {
+  for (const f of w.folk) if (f.horse) dismount(w, f);
+  for (const h of w.horses) if (all || !w.players.some((p) => p.id === h.owner)) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; h.mode = 'wait'; h.way = []; }
+  const night = (7.4 - w.sky.hour + 24) % 24; if (w.sky.rate || !all) w.sky.hour = 7.4; w.cry = quiet(); w.arrows = []; w.thrown = [];
+  for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back -= night * 20; }
+  for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = 0; f.spot = -1; }
+  for (const f of w.folk) if (!f.dead) place(w, f);
+  for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === 2) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }
+  for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
+}
+
 /** The end of one stranger and the arrival of the next, some time the following morning. */
 export function another(w: World, p: Player, taken: boolean) {
   const where = placeAt(p.x, p.z), at = /^[A-Z]/.test(where) && !/^(The|Back) /.test(where) ? `at ${where}` : `by ${where.replace(/^The /, 'the ').replace(/^Back/, 'the back')}`;
   const s = taken ? `Taken for the murder of ${p.deeds.victim}. The town does not wait long over such things.` : `Killed by ${p.by}, ${at}.`;
   w.tale = p.deeds.folk ? { kind: 'murder', victim: p.deeds.victim } : p.deeds.bandits > 2 ? { kind: 'hero', victim: '' } : { kind: 'none', victim: '' };
-  if (p.horse) dismount(w, p); for (const f of w.folk) if (f.horse) dismount(w, f);
-  for (const h of w.horses) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; h.mode = 'wait'; h.way = []; }
-  const night = (7.4 - w.sky.hour + 24) % 24; if (w.sky.rate) w.sky.hour = 7.4; dig(w, 'A stranger'); w.cry = quiet(); w.arrows = []; w.thrown = [];
-  for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back -= night * 20; }
-  for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = 0; f.spot = -1; }
-  for (const f of w.folk) if (!f.dead) place(w, f);
-  for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === 2) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }
+  if (p.horse) dismount(w, p); p.jobs = []; dig(w, 'A stranger'); morning(w, true);
+  // What they had stays where they fell, unless the law has it. Two days, and then somebody else has been past.
+  if (!taken && (p.purse || p.venison || p.arrows || Object.values(p.kit).some(Boolean))) w.packs.push({ owner: p.id, x: p.x, z: p.z, purse: p.purse, arrows: p.arrows, venison: p.venison, kit: { ...p.kit }, left: 960 });
   const fresh = makePlayer(p.id, p.look + 1); for (const q of w.players) if (q !== p && Math.hypot(q.x - fresh.x, q.z - fresh.z) < 1) fresh.x += 1.2; Object.assign(p, fresh); p.px = p.x; note(w, 'died', p, taken ? 1 : 0, s);
 }
 /** Mend slowly, once nobody has cut you for a while. */

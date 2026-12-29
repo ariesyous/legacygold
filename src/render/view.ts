@@ -15,12 +15,13 @@ import { Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
+import { CLAIM } from '../sim/country';
 import { BUILDINGS, footing, ground, PLACES, PROPS, ROCKS } from '../sim/town';
 import { clamp, type World, wrap } from '../sim/types';
 import { Actors, SHEET } from './actors';
 import { gather, Grass, makeForest, PLATE, type Stand } from './forest';
 import { makePuffs } from './puffs';
-import { Things } from './things';
+import { lampAt, lampLit, Things } from './things';
 import { Geo, type Mark } from './geo';
 import { makeLand, makeSplat, makeWater, SPAN, type Tile } from './land';
 import { FLAMES, type Light, lightAt } from './light';
@@ -30,7 +31,7 @@ import { diorama } from './looks/diorama';
 import type { Look } from './looks/look';
 import { feed, material, type Value, wire } from './materials';
 import { building } from './models/buildings';
-import { prop } from './models/props';
+import { claim, prop } from './models/props';
 import { paletteTable } from './palette';
 import { BLUR, BRIGHT, COMPOSE, GRADE, LAMPS, PRESENT } from './shaders';
 import { Shot } from './shot';
@@ -68,7 +69,7 @@ export class View {
   private shade: RenderTargetTexture; private photos: MultiRenderTarget; private plates: MultiRenderTarget; private photoMat: ShaderMaterial;
   private main: MultiRenderTarget | null = null; private lit!: RenderTargetTexture; private done!: RenderTargetTexture; private glow: RenderTargetTexture[] = []; private soft: RenderTargetTexture[] = [];
   private draw: EffectRenderer; private passes: Record<'compose' | 'bright' | 'blur' | 'grade' | 'present', Pass>; private table: RawTexture;
-  private flames: Mark[] = []; private solidOnly: Mesh[] = []; private flatOnly: Mesh[] = []; private both: Mesh[] = []; private dome: Mesh; private casters: Mesh[] = []; private land: Tile[]; private out: Tile[] = []; private grass: Grass; private last = [1e9, 0];
+  private flames: Mark[] = []; private solidOnly: Mesh[] = []; private flatOnly: Mesh[] = []; private both: Mesh[] = []; private dome: Mesh; private casters: Mesh[] = []; private land: Tile[]; private out: Tile[] = []; private plot: Tile[] = []; private home: Mark[] = []; private grass: Grass; private last = [1e9, 0];
   private w = 0; private h = 0; private scale = 1; private made = '';
   /** Turning the world to match the camera is somebody else's job; they read this. */
   get look() { return LOOKS[this.settings.look]; }
@@ -91,6 +92,8 @@ export class View {
     const houses = town.build('houses', s), props = things.build('props', s); houses.material = props.material = solid;
     // Each far place is a mesh of its own, so that it costs nothing until you are on the way there.
     this.out = wild.map((g, i) => { const m = g.build('place' + i, s); m.material = solid; return { mesh: m, x: PLACES[i].x, z: PLACES[i].z, r: 36 }; });
+    // The plot by the creek has three ways of looking, and only one of them is ever shown.
+    this.plot = [0, 1, 2].map((n) => { const g = new Geo(); g.place(CLAIM.x, ground(CLAIM.x, CLAIM.z), CLAIM.z, Math.PI, (q) => claim(q, n)); const m = g.build('plot' + n, s); m.material = solid; if (n === 2) this.home = g.marks.map((q) => ({ ...q, k: 0.6 })); return { mesh: m, x: CLAIM.x, z: CLAIM.z, r: 6 }; });
     this.flames = [...town.marks, ...things.marks, ...wild.flatMap((g) => g.marks)];
     this.land = makeLand(s); const water = makeWater(s); this.grass = new Grass(s); for (const t of this.land) t.mesh.material = land; water.material = creek; this.grass.mesh.material = leafy;
     this.forest = makeForest(s); this.actors = new Actors(s, world); this.actors.solid.material = figure; this.actors.flat.material = sprite; this.things = new Things(s, solid);
@@ -115,7 +118,7 @@ export class View {
 
     this.shade = target('shade', 2048); this.shade.activeCamera = eye; this.shade.onClearObservable.add(() => e.clear(new Color4(1, 1, 1, 1), true, true));
     const trees = this.forest.map((f) => f.solid); this.casters = [houses, props, ...this.things.meshes, this.actors.solid];
-    this.shade.setMaterialForRendering([houses, props, ...this.out.map((t) => t.mesh), ...trees, ...this.things.meshes], shade); this.shade.setMaterialForRendering(this.actors.solid, figshade);
+    this.shade.setMaterialForRendering([houses, props, ...[...this.out, ...this.plot].map((t) => t.mesh), ...trees, ...this.things.meshes], shade); this.shade.setMaterialForRendering(this.actors.solid, figshade);
     this.both = [water, houses, props, ...this.things.meshes, puffs]; this.solidOnly = [this.actors.solid]; this.flatOnly = [...this.forest.map((f) => f.flat), this.actors.flat];
 
     wire(this.everything, { tiles, splat: makeSplat(s), sunMap: this.shade, bones: this.actors.bones });
@@ -151,12 +154,12 @@ export class View {
   }
 
   /** Hand the sixteen flames nearest you to the shaders. */
-  private lamps(x: number, z: number, l: Light, time: number) {
-    const near = this.flames.filter((f) => f.kind === 'lamp').map((f) => ({ f, d: Math.hypot(f.x - x, f.z - z) })).sort((a, b) => a.d - b.d).slice(0, LAMPS);
+  private lamps(x: number, z: number, l: Light, time: number, extra: Mark[]) {
+    const near = [...this.flames, ...extra].filter((f) => f.kind === 'lamp').map((f) => ({ f, d: Math.hypot(f.x - x, f.z - z) })).sort((a, b) => a.d - b.d).slice(0, LAMPS);
     const at: number[] = [], col: number[] = [], on = clamp(l.night * 1.15 + l.dull * 0.4, 0, 1);
     for (let i = 0; i < LAMPS; i++) {
       const n = near[i]; if (!n) { at.push(0, -99, 0, 0.01); col.push(0, 0, 0); continue; }
-      const q = FLAMES[n.f.n], beat = Math.floor(time * 10), k = (n.f.n >= 2 ? Math.max(0.3, on) : on) * (1 + q.flutter * (Math.sin(beat * 1.9 + n.f.x * 3) + Math.sin(beat * 3.1 + n.f.z)) * 0.6) * (i > LAMPS - 4 ? 0.7 : 1);
+      const q = FLAMES[n.f.n], beat = Math.floor(time * 10), k = (n.f.n >= 2 ? Math.max(0.3, on) : on) * (1 + q.flutter * (Math.sin(beat * 1.9 + n.f.x * 3) + Math.sin(beat * 3.1 + n.f.z)) * 0.6) * (i > LAMPS - 4 ? 0.7 : 1) * (n.f.k ?? 1);
       at.push(n.f.x, n.f.y, n.f.z, q.reach); col.push(q.c[0] * k, q.c[1] * k, q.c[2] * k);
     }
     for (const m of this.everything) { m.setArray4('lampP', at); m.setArray3('lampC', col); }
@@ -191,14 +194,14 @@ export class View {
     // The sun's own drawing uses its own point of view, and so does each photograph.
     const own = this.everything.filter((m) => m.name === 'shade' || m.name === 'figshade'); feed(own, { VP: u.m });
     const people = this.everything.filter((m) => m.name === 'photo' || m.name === 'sprite'); feed(people, { sheet: [SHEET.cell, L.density, SHEET.across, 0], tilt: L.tilt });
-    this.lamps(x, z, l, time);
+    this.lamps(x, z, l, time, [...w.players.filter(lampLit(w)).map((p): Mark => ({ kind: 'lamp', ...lampAt(p), n: 0, k: 0.55 })), ...(w.claim.stage === 2 ? this.home : [])]);
 
     // The valley is large, so only what is round here, or in front of the camera, is handed over at all.
     this.grass.update(x, z, Math.hypot(this.last[0] - x, this.last[1] - z) > 60); if (Math.hypot(this.last[0] - x, this.last[1] - z) > 12) { this.last = [x, z]; gather(this.forest, x, z); }
     const shown = (t: Tile) => { const dx = t.x - s.eye[0], dz = t.z - s.eye[2], d = dx * s.fwd[0] + dz * s.fwd[2], side = Math.abs(dx * s.right[0] + dz * s.right[2]); return s.persp ? d > -t.r && Math.hypot(dx, dz) < s.far + t.r && side < s.hx * Math.max(0, d) * 1.08 + t.r * Math.hypot(1, s.hx) : side < s.hx + t.r && Math.abs(d) < s.far + t.r; };
-    const round = this.out.filter((t) => Math.hypot(t.x - x, t.z - z) < 150).map((t) => t.mesh), wood = this.forest.filter((f) => f.near > 0).map((f) => f.solid);
+    const all = [...this.out, this.plot[w.claim.stage]], round = all.filter((t) => Math.hypot(t.x - x, t.z - z) < 150).map((t) => t.mesh), wood = this.forest.filter((f) => f.near > 0).map((f) => f.solid);
     this.shade.renderList = [...this.casters, ...round, ...wood];
-    this.main!.renderList = [...(s.persp ? [this.dome] : []), ...this.land.filter(shown).map((t) => t.mesh), ...this.out.filter(shown).map((t) => t.mesh), ...this.both, ...(this.grass.count ? [this.grass.mesh] : []), ...(L.flat ? this.flatOnly : [...this.solidOnly, ...wood])];
+    this.main!.renderList = [...(s.persp ? [this.dome] : []), ...this.land.filter(shown).map((t) => t.mesh), ...all.filter(shown).map((t) => t.mesh), ...this.both, ...(this.grass.count ? [this.grass.mesh] : []), ...(L.flat ? this.flatOnly : [...this.solidOnly, ...wood])];
     this.scene.customRenderTargets = [this.plates, this.shade, ...(L.flat ? [this.photos] : []), this.main!];
     this.scene.render();
 

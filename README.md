@@ -2,20 +2,22 @@
 
 The start of a lo-fi open world game for the browser, set in Cutpurse Creek, a muddy medieval gold-rush town. Built with [Babylon.js](https://www.babylonjs.com).
 
-It is a playable demo: one town in a valley half a kilometre across, twenty-eight people with names and jobs, three bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce.
+It is a playable demo: one town in a valley half a kilometre across, twenty-eight people with names and jobs, three bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce. There is no story and no goal. It keeps itself in your browser, so you can come back.
 
 ## What there is to do
 
 - **Watch.** People get up, work, eat, drink, shelter from the rain and go to bed. A day lasts eight minutes.
 - **Ride.** Whistle, and Farthing comes to you. A gallop is twice as fast as a run and turns wide. People jump clear if they can.
 - **Explore.** Six places lie out past the ring trail: a ruined abbey, a lake, a hermit's hut, a drowned mine, a ring of stones and a hill fort that would rather you did not come. The map starts blank and fills in where you have been. Follow the signposts, or don't.
+- **Work, if you like.** People with a light square over their heads want something done: a parcel carried, a camp cleared, a thing found, a deer for the tavern, a debt collected. Ask, and then take it or don't. Three at a time, and the map shows where to go.
+- **Spend it.** Ale at the tavern, a bed at Widow Tansy's, a lantern from Aldous Finch, a bigger quiver from the fletcher, a better saddle from Hamo. There is also a muddy claim by the creek with a fallen tent on it. Dig it once a day, and build a cabin if it suits you.
 - **Hunt.** Deer graze in the clearings. Walk up slowly, because they hear running from a long way off and hooves from further.
 - **Fight.** You carry a sword and a bow. Up to three quick swings run together, the third knocks people back, and it all works from the saddle. Arrows drop as they fly, and can be picked up again or bought from the fletcher. Bandits camp at Crow Hollow and Burnt Oak, off the ring trail, and wait by the road after dark.
 - **Do wrong.** Pick a pocket from behind, lift something from a stall, steal a horse, shove or punch. Anything against the law has to be held down for half a second, so a tap is always honest. There is also some gold lying about, which is nobody's.
 - **Jump.** Over fences, crates and troughs, on to barrels, and on horseback too.
 - **Face the hue and cry.** There are no wanted stars. The first small wrong in a day only gets you told off. After that, or for anything serious, the street rises. A crime only matters if somebody sees or hears it. They shout, whoever hears them shouts too, and the alarm spreads from mouth to mouth. Some give chase, some run for the reeve's men, and the reeve's men have horses.
 - **Get out of it.** Stay out of sight for nine seconds, pay the fine to a reeve's man, or break free when they grab you. If they take you, you lose your purse and spend a while in the stocks, where the street throws vegetables.
-- **Live with it.** Fists only knock people out, but blades and arrows kill, and anyone can die. The dead stay dead: they get a grave by the chapel, and in a day or two a newcomer walks in and takes the job. There is no fine for murder. If you die yourself, another stranger arrives next morning, and the town remembers the last one.
+- **Live with it.** Fists only knock people out, but blades and arrows kill, and anyone can die. The dead stay dead: they get a grave by the chapel, and in a day or two a newcomer walks in and takes the job. There is no fine for murder. If you die yourself, another stranger arrives next morning, and the town remembers the last one. The claim and the map pass on. Your pence and gear lie where you fell for two days, unless the law took you.
 
 ## Controls
 
@@ -50,7 +52,7 @@ The game is made for the first look, **Behind**. **Angled** and **Diorama** are 
 ```
 npm install
 npm run dev            # play locally
-npm test               # the simulation, about ten seconds
+npm test               # the simulation, about half a minute
 npm run build          # type check and build to dist/
 npm run build:single   # everything in one HTML file, in dist-single/
 ```

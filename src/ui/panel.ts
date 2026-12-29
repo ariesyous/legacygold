@@ -7,7 +7,9 @@ export const clock = (h: number) => { const m = Math.floor((h % 1) * 60), q = Ma
 /** The bench this demo is judged on: which look, what hour, what weather, how coarse, how few colours. */
 export class Panel {
   private hold = false;
-  constructor(private view: View, private world: World, onTurn: (n: number) => void, onQuiet: () => boolean) {
+  constructor(private view: View, private world: World, onTurn: (n: number) => void, onQuiet: () => boolean, kept: () => boolean, onOver: () => void) {
+    const over = $('over'); let sure = 0; $('kept').textContent = kept() ? 'Your game is kept in this browser.' : 'This browser will not let the game be kept. It ends when you close the page.';
+    over.onclick = () => { clearTimeout(sure); if (over.dataset.sure) { delete over.dataset.sure; over.textContent = 'Start over'; onOver(); this.toggle(false); return; } over.dataset.sure = '1'; over.textContent = 'Lose everything? Press again'; sure = window.setTimeout(() => { delete over.dataset.sure; over.textContent = 'Start over'; }, 8000); };
     $('looks').innerHTML = LOOKS.map((l, i) => `<button data-i="${i}" aria-pressed="false"><b>${i + 1}</b>${l.name}</button>`).join('');
     for (const b of $('looks').querySelectorAll('button')) b.onclick = () => this.choose(+b.dataset.i!);
     for (const b of $('sky').querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => this.weather(b.dataset.w as Weather);

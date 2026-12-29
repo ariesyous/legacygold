@@ -104,7 +104,8 @@ export function day(w: World, f: Folk) {
     if (f.act !== 'sit') act(f, f.sayT > 0 ? 'talk' : 'none'); if (f.chatT <= 0) f.shy = range(w, 14, 40); return;
   }
   const ways = plan(f, w.sky.hour), wet = w.sky.rain > 0.45 && f.trade !== 'reeve', here = SPOTS[f.spot];
-  f.modeT -= STEP;
+  // Nobody changes their mind halfway there, or they would spend the evening walking from one fire to the next.
+  if (f.there) f.modeT -= STEP;
   const settled = wet ? here.dry : ways.includes(f.spot);
   if (!settled || (f.modeT <= 0 && ways.length > 1 && !wet)) {
     // In the rain they make for the nearest roof, unless they were going somewhere with one anyway.

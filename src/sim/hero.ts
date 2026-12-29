@@ -1,11 +1,13 @@
 /** What a player can do, one step at a time. */
 import { ahead, aloft, apart, fall, lying, settle, towards, turnTo, walk } from './bodies';
 import { bare, caught, fine, hurt, hush, wrong } from './crime';
-import { another, blade, bow, mend, MOST, others, sabre, sheathe, WHOLE } from './fight';
+import { another, blade, bow, mend, others, room, sabre, sheathe, WHOLE } from './fight';
 import { act } from './folk';
 import { rally } from './bandits';
 import { carry, dismount, horseOf, mount, steer, whistle } from './horse';
 import { nextRandom } from './rng';
+import { handing, hiring, quit, work } from './jobs';
+import { deal, housing, shopping } from './trade';
 import { hello, line, note, say } from './say';
 import { COUNTERS, FLETCHER, spotOf, STOCKS, wading } from './town';
 import { type Bandit, type Folk, type InputFrame, type Player, STEP, type World, wrap } from './types';
@@ -24,12 +26,14 @@ function offer(w: World, p: Player): Player['offer'] {
   const gone = [...w.folk, ...w.bandits].find((f) => f.dead && !f.inside && f.pocket > 0 && apart(p, f) < 1.6); if (gone) return { use: 'loot', to: gone.id, text: `Take what ${gone.name} carried`, bad: gone.trade !== 'bandit' };
   const deer = w.deer.findIndex((d) => d.dead > 0 && d.back > 0 && apart(p, d) < 1.7); if (deer >= 0) return { use: 'skin', to: deer, text: 'Take the venison' };
   const n = w.nuggets.findIndex((q) => q.back <= 0 && Math.hypot(q.x - p.x, q.z - p.z) < 1.3); if (n >= 0) return { use: 'nugget', to: n, text: 'Take the gold' };
+  const task = handing(w, p); if (task) return task;
   const h = w.horses.filter((q) => !q.rider && apart(p, q) < 1.9).sort((a, b) => apart(p, a) - apart(p, b))[0];
   if (h) return h.owner === p.id ? { use: 'mount', to: h.id, text: `Ride ${h.name}` } : { use: 'steal', to: h.id, text: `Steal ${h.name}`, bad: true };
   // A purse can be reached from behind, by somebody who is not running.
   const mark = near.find((f) => apart(p, f) < 1.35 && f.pocket > 0 && !f.knows && !ahead(f, p, 1.75) && ahead(p, f, 1.1) && p.speed < 3); if (mark) return { use: 'pocket', to: mark.id, text: `Pick ${mark.name}'s pocket`, bad: true };
+  const trade = hiring(w, p) ?? shopping(w, p) ?? housing(w, p); if (trade) return trade;
   const c = COUNTERS.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.35); const keeper = w.folk.find((f) => up(f) && f.there && f.spot === spotOf('stall3'));
-  if (keeper && !w.cry.on && c === FLETCHER) return p.arrows >= MOST ? null : { use: 'buy', to: keeper.id, text: p.purse >= 4 ? 'Buy 6 arrows, 4 pence' : 'Arrows are 4 pence for 6' };
+  if (keeper && !w.cry.on && c === FLETCHER) return p.arrows >= room(p) ? null : { use: 'buy', to: keeper.id, text: p.purse >= 4 ? 'Buy 6 arrows, 4 pence' : 'Arrows are 4 pence for 6' };
   if (c >= 0 && !near.some((f) => apart(p, f) < 1 && ahead(p, f, 0.6))) return { use: 'lift', to: c, text: 'Lift something from the stall', bad: true };
   const f = near.find((q) => ahead(p, q, 1.2) && q.mode === 'live'); return f ? { use: 'greet', to: f.id, text: `Talk to ${f.name}` } : null;
 }
@@ -43,7 +47,7 @@ function press(w: World, p: Player, f: InputFrame) {
 }
 function greet(w: World, p: Player, f: Folk) { f.chat = p.id; f.chatT = 3; f.shy = 20; say(w, f, hello(w, f)); act(p, 'talk'); p.stun = 0.25; }
 function use(w: World, p: Player) {
-  const o = p.offer; if (!o) return;
+  const o = p.offer; if (!o || work(w, p) || deal(w, p)) return;
   const f = w.folk.find((q) => q.id === o.to), h = horseOf(w, o.to);
   switch (o.use) {
     case 'struggle':
@@ -55,11 +59,12 @@ function use(w: World, p: Player) {
     case 'skin': { const d = w.deer[o.to]; d.back = 0; p.venison++; act(p, 'stoop'); p.stun = 0.9; note(w, 'note', p, 1, 'Venison. Somebody in town will want that'); return; }
     case 'nugget': { const n = w.nuggets[o.to]; n.back = 150; p.purse += 10; act(p, 'stoop'); p.stun = 0.35; note(w, 'coin', p, 2, 'Gold! Worth 10 pence'); return; }
     case 'loot': { const d = [...w.folk, ...w.bandits].find((q) => q.id === o.to)!; p.purse += d.pocket; note(w, 'coin', p, 2, `${d.pocket} pence`); d.pocket = 0; act(p, 'stoop'); p.stun = 0.35; if (d.trade !== 'bandit') wrong(w, p, 'thief', 1, 0); return; }
-    case 'buy': if (f && p.purse >= 4) { p.purse -= 4; p.arrows = Math.min(MOST, p.arrows + 6); note(w, 'coin', p, 1, '6 arrows'); say(w, f, 'Straight as a promise.'); f.shy = 20; } return;
+    case 'buy': if (f && p.purse >= 4) { p.purse -= 4; p.arrows = Math.min(room(p), p.arrows + 6); note(w, 'coin', p, 1, '6 arrows'); say(w, f, 'Straight as a promise.'); f.shy = 20; } return;
     case 'fine': p.purse -= fine(w); if (f) say(w, f, 'Paid is paid. On your way.'); hush(w, 'coin'); w.events[w.events.length - 1].s = 'Fine paid'; return;
-    case 'lift': if (o.to === FLETCHER) { p.arrows = Math.min(MOST, p.arrows + 3); note(w, 'coin', p, 0, '3 arrows'); } else { p.purse += 3; note(w, 'coin', p, 1, 'Worth 3 pence'); } wrong(w, p, 'thief', 1, 0); return;
+    case 'lift': if (o.to === FLETCHER) { p.arrows = Math.min(room(p), p.arrows + 3); note(w, 'coin', p, 0, '3 arrows'); } else { p.purse += 3; note(w, 'coin', p, 1, 'Worth 3 pence'); } wrong(w, p, 'thief', 1, 0); return;
     case 'pocket': if (f) {
       const got = Math.min(f.pocket, 2 + Math.floor(nextRandom(w) * 5)); f.pocket -= got; p.purse += got; note(w, 'coin', p, 1, `${got} pence`);
+      const owes = p.jobs.find((j) => j.kind === 'debt' && !j.got && j.to === f.id); if (owes) { owes.got = true; note(w, 'job', p, 1, `And the ${owes.owed} pence they owed`); }
       // A light touch is not always light enough.
       if (nextRandom(w) < 0.22 + p.speed * 0.12) wrong(w, p, 'thief', 1, 0, 0, f.id);
       else wrong(w, p, 'thief', 1, 0, f.id);
@@ -79,6 +84,7 @@ function land(w: World, p: Player, fist: boolean) {
 
 export function hero(w: World, p: Player, f: InputFrame) { deed(w, p, f); if (!p.horse && !p.stocks && fall(p, true)) note(w, 'step', p, 1); }
 function deed(w: World, p: Player, f: InputFrame) {
+  if (f.drop) quit(w, p, f.drop);
   if (p.dead) { p.dead += STEP; p.speed = 0; p.offer = null; if (p.dead > 2.8) another(w, p, false); return; }
   mend(p, WHOLE); bare(w, p); p.slip = Math.max(0, p.slip - STEP); p.spared = Math.max(0, p.spared - STEP);
   if (p.stocks > 0) {

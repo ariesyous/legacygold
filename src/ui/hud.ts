@@ -1,8 +1,10 @@
 import type { View } from '../render/view';
 import { cold, fine } from '../sim/crime';
-import { MOST, WHOLE } from '../sim/fight';
+import { open } from '../sim/bodies';
+import { room, WHOLE } from '../sim/fight';
 import { SIGNS } from '../sim/country';
 import { HOLD } from '../sim/hero';
+import { brief } from '../sim/jobs';
 import { footing, placeAt } from '../sim/town';
 import type { Ev, Person, World } from '../sim/types';
 import { clock } from './panel';
@@ -16,7 +18,9 @@ export class Hud {
   private tags: { box: HTMLElement; name: HTMLElement; words: HTMLElement; was: string; w: number; h: number }[] = []; private noteT = 0; private grave = ''; private place = ''; private placeT = 0;
   constructor(private view: View, private world: World) {
     for (let i = 0; i < 6; i++) { const box = document.createElement('div'), name = document.createElement('span'), words = document.createElement('q'); box.className = 'tag'; box.append(name, words); $('tags').append(box); this.tags.push({ box, name, words, was: '', w: 0, h: 0 }); }
+    for (let i = 0; i < 8; i++) { const m = document.createElement('i'); m.className = 'mark'; m.hidden = true; $('tags').append(m); this.marks.push(m); }
   }
+  private marks: HTMLElement[] = [];
   private up = 0; private off = 0; private gone = 0; private sign = '';
   note(s: string) { text($('note'), s); $('note').classList.add('on'); this.noteT = 2.4; }
   happen(e: Ev) {
@@ -24,7 +28,8 @@ export class Hud {
     if (e.kind === 'died') fall(e.n ? 'Taken' : 'Dead', `${e.s} Next morning, another stranger steps down in Penny Street.`, 4);
     if (e.kind === 'cut' && e.who === this.world.players[0].id) { const h = $('sting'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); }
     if (e.kind === 'found') { const [name, word] = e.s.split('|'), f = $('found'); text($('foundName'), name); text($('foundWord'), word); f.hidden = true; void f.offsetWidth; f.hidden = false; clearTimeout(this.gone); this.gone = window.setTimeout(() => { f.hidden = true; }, 5000); }
-    if (e.kind === 'note') this.note(e.s);
+    if (e.kind === 'slept') fall('Morning', e.s, 1.6);
+    if (e.kind === 'note' || e.kind === 'job') { this.note(e.s); this.placeT = 0; }
     if (e.kind === 'coin' && e.s) this.note(e.s);
     if (e.kind === 'away') this.note('They have lost you');
     if (e.kind === 'free') this.note('Let that be a lesson');
@@ -36,7 +41,7 @@ export class Hud {
     const o = $('offer'); o.hidden = !me.offer; if (me.offer) { text($('offerK'), key); text($('offerT'), me.offer.bad ? `Hold to ${me.offer.text[0].toLowerCase()}${me.offer.text.slice(1)}` : me.offer.text); o.classList.toggle('bad', !!me.offer.bad); o.style.setProperty('--held', `${me.offer.bad ? Math.min(100, (me.hold / HOLD) * 100) : 0}%`); }
     const hurt = me.hp < WHOLE && !me.dead; $('health').hidden = !hurt; if (hurt) { $('healthBar').style.transform = `scaleX(${Math.max(0, me.hp / WHOLE)})`; $('health').classList.toggle('low', me.hp < 3.5); }
     $('cross').hidden = !(me.pull > 0) || this.view.look.id !== 'behind' || !!me.dead; $('cross').classList.toggle('full', me.pull > 0.7);
-    const ready = me.out || me.pull > 0; $('arrows').hidden = !ready && me.arrows >= MOST / 3; text($('arrows'), me.arrows === 1 ? '1 arrow' : `${me.arrows} arrows`); text($('hitB'), me.out ? 'Swing' : 'Punch'); $('drawB').setAttribute('aria-pressed', String(me.out));
+    const ready = me.out || me.pull > 0; $('arrows').hidden = !ready && me.arrows >= room(me) / 3; text($('arrows'), me.arrows === 1 ? '1 arrow' : `${me.arrows} arrows`); text($('hitB'), me.out ? 'Swing' : 'Punch'); $('drawB').setAttribute('aria-pressed', String(me.out));
     const g = w.graves.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 1.7)?.name ?? ''; if (g !== this.grave) { this.grave = g; if (g) this.note(`Here lies ${g}`); }
     const post = SIGNS.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 3.4)?.text ?? ''; if (post !== this.sign) { this.sign = post; if (post) this.note(post); }
     // Speech first, then whoever is close enough to know by name.
@@ -50,6 +55,13 @@ export class Hud {
       t.box.style.transform = `translate(${Math.round(cx)}px,${Math.round(y)}px) translate(-50%,-100%)`;
     }
     for (; i < this.tags.length; i++) this.tags[i].box.hidden = true;
+    // A light square is work on offer. A dark one is somebody you already have business with.
+    let n = 0; for (const f of w.cry.on ? [] : w.folk) {
+      if (f.inside || f.dead || n >= this.marks.length) continue; const due = me.jobs.some((j) => j.kind === 'parcel' ? j.to === f.id : j.kind === 'bounty' ? j.got && f.trade === 'reeve' : j.kind === 'lost' ? j.got && j.from === f.id : j.kind === 'debt' && (j.got ? j.from : j.to) === f.id); if (!due && !w.jobs.some((j) => j.from === f.id)) continue;
+      const d = Math.hypot(f.x - me.x, f.z - me.z); if (d > 45 || (d < 4.5 && f.sayT > 0) || !open(me.x, me.z, f.x, f.z)) continue; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + f.up + (f.act === 'sit' ? 2.15 : 2.55), z]); if (p.d < 0.5 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue;
+      const m = this.marks[n++]; m.hidden = false; m.classList.toggle('due', due); m.style.opacity = String(d > 30 ? (45 - d) / 15 : 1); m.style.transform = `translate(${Math.round((p.x * 0.5 + 0.5) * innerWidth)}px,${Math.round((0.5 - p.y * 0.5) * innerHeight) - (d < 4.5 ? 14 : 0)}px) rotate(45deg) scale(${d < 12 ? 1 : 0.75})`;
+    }
+    for (; n < this.marks.length; n++) this.marks[n].hidden = true;
     const c = w.cry, cry = $('cry'); cry.hidden = !(c.on || me.stocks > 0);
     if (me.stocks > 0) { text($('cryName'), 'In the stocks'); text($('cryText'), `Let out in ${Math.ceil(me.stocks)} seconds`); $('cryBar').style.transform = `scaleX(${me.stocks / (me.term || 1)})`; }
     else if (c.on) {
@@ -57,6 +69,6 @@ export class Hud {
       $('cryBar').style.transform = `scaleX(${me.held > 0 ? me.held : away ? 1 - c.lost / cold(w) : 1})`;
     }
     cry.classList.toggle('held', me.held > 0); cry.classList.toggle('away', c.lost > 1 && me.stocks <= 0);
-    if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); }
+    if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); const j = me.jobs[me.jobs.length - 1]; $('task').hidden = !j; if (j) text($('task'), `${brief(w, me, j)}${me.jobs.length > 1 ? `, and ${me.jobs.length - 1} more` : ''}`); }
   }
 }

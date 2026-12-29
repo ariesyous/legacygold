@@ -8,7 +8,7 @@ A lo-fi open world demo for the browser, in TypeScript with Babylon.js and Vite.
 npm install
 npm run dev          # play locally
 npm run typecheck    # a second or two
-npm test             # everything, about ten seconds
+npm test             # everything, about half a minute
 npm run build        # type check, then build to dist/
 ```
 
@@ -33,6 +33,9 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/bandits.ts` | The camps, the ambush on the road, and how bandits fight |
 | `src/sim/wild.ts` | Deer |
 | `src/sim/find.ts` | What has been seen of the map, and the places found |
+| `src/sim/jobs.ts` | Work on offer each morning, and every step of doing it |
+| `src/sim/trade.ts` | Things to buy, beds, the claim, and what the dead leave behind |
+| `src/save.ts` | Keeping one game in the browser |
 | `src/sim/say.ts` | Every line anybody says |
 | `src/render/view.ts` | Each frame, in order: shadows, photographs of people, the scene, finishing |
 | `src/render/shaders.ts` | The light and all the finishing steps |
@@ -48,7 +51,11 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 - `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
 - `players` is a list. Never assume there is only one inside `src/sim`.
 
-**Anyone can die.** A dead townsperson keeps their place in `w.folk` and is lying there, then buried, then replaced by a newcomer with the same id and job. Anything that looks for a person must skip the `dead` ones. Fists never kill: only `wound` does. After changing damage or timing, look at the balance tests in `tests/fight.test.ts`, where bots fight one, two and four bandits.
+**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not.
+
+**Nothing that blocks the way may come or go.** Walls and the path search are fixed when the game loads, which is why the tent and the cabin on the claim stand on the same ground.
+
+**Anyone can die.** A dead townsperson keeps their place in `w.folk` and is lying there, then buried, then replaced by a newcomer with the same id and job. Anything that looks for a person must skip the `dead` ones, and anything that remembers one keeps the name as well as the id. Fists never kill: only `wound` does. After changing damage or timing, look at the balance tests in `tests/fight.test.ts`, where bots fight one, two and four bandits.
 
 **A tap is always lawful.** An offer marked `bad` only happens after `HOLD` seconds of `using`. In `wrong`, anything under heat 2 is small, and the first of those in a day is only a scolding.
 

@@ -46,6 +46,8 @@ export const LANES: { pts: P[]; w: number }[] = [
   { pts: bend([[-98, -192], [-140, -172], [-162, -126], [-156, -84], [-154, -44], [-160, -24]]), w: 1 },
   { pts: bend([[-198, -22], [-214, 24], [-190, 72], [-184, 120], [-150, 162], [-124, 172]]), w: 1 },
 ];
+/** A plot by the creek that nobody wants. The tent and the cabin stand on the same ground, so no wall ever appears while the game is running. */
+export const CLAIM = { x: -42, z: -36.8, w: 4.8, d: 4, sign: [-45.4, -40.4], dig: [-38.2, -41.2], door: [-42, -39.6] } as const;
 /** Clearings where deer graze. */
 export const GLADES: P[] = [[-62, 158], [96, 114], [160, -92], [24, -150], [-132, -132]];
 /** Which way things are, for those who can read. */
