@@ -1,0 +1,129 @@
+/** The cast: how each person is put together, and how they move. People face +z with their feet at 0, about 1.8 m tall. */
+import type { Trade } from '../../sim/types';
+import { type Geo, Kind, type Paint, rand, tone } from '../geo';
+import { T } from '../textures';
+
+export const BONES = 12;
+const [HIPS, TORSO, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, CAPE] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+/** Each bone's parent and where it joins on. */
+const JOINTS: [number, number, number, number][] = [
+  [-1, 0, 0.87, 0], [HIPS, 0, 0.05, 0], [TORSO, 0, 0.53, 0.01], [TORSO, -0.225, 0.45, 0], [ARM_L, 0, -0.29, 0], [TORSO, 0.225, 0.45, 0], [ARM_R, 0, -0.29, 0],
+  [HIPS, -0.105, 0, 0], [LEG_L, 0, -0.41, 0], [HIPS, 0.105, 0, 0], [LEG_R, 0, -0.41, 0], [TORSO, 0, 0.46, -0.1],
+];
+
+export interface Look {
+  skin: number; hair: number; tunic: number; legs: number; boots: number;
+  hat: 'none' | 'brim' | 'hood' | 'coif' | 'helm' | 'veil' | 'cap' | 'tonsure'; hatC: number;
+  skirt: 'none' | 'tunic' | 'coat' | 'robe'; skirtC: number;
+  cape?: number; scarf?: number; apron?: number; beard?: boolean; tool?: 'pick' | 'staff' | 'spear' | 'basket' | 'hammer' | 'sword'; stout: number; tall: number;
+}
+const SKINS = [0xd9a27c, 0xc48a62, 0x9a6848, 0x74492f, 0xe0b08c], HAIRS = [0x3a2a22, 0x6a4428, 0x8a5a38, 0x2a2630, 0x8d8780];
+
+/** You: a wide hat and an oilskin coat, the outline of every stranger who ever rode into a town like this. */
+export const HERO: Look = { skin: 0xcf9870, hair: 0x3a2a22, tunic: 0x54707a, legs: 0x4d4038, boots: 0x33261f, hat: 'brim', hatC: 0x47352a, skirt: 'coat', skirtC: 0x3c5a66, cape: 0x3c5a66, scarf: 0xb0402c, tool: 'sword', stout: 1, tall: 1 };
+
+export function lookOf(trade: Trade, n: number): Look {
+  const r = (k: number) => rand(n * 13 + k), from = <V,>(l: V[], k: number) => l[Math.floor(r(k) * l.length)];
+  const base: Look = { skin: from(SKINS, 1), hair: from(HAIRS, 2), tunic: from([0x7d5a44, 0x6a6048, 0x84705a, 0x5f5e58], 3), legs: from([0x4a4038, 0x5a4a3c, 0x3f434c], 4), boots: 0x3a2b22, hat: 'none', hatC: 0x6a553f, skirt: 'tunic', skirtC: 0, stout: 0.94 + r(5) * 0.16, tall: 0.95 + r(6) * 0.09 };
+  const out = ((): Partial<Look> => {
+    switch (trade) {
+      case 'digger': return { hat: from(['cap', 'hood', 'brim'] as const, 7) as Look['hat'], hatC: from([0x6a553f, 0x5a5348, 0x7a4436], 8), tool: 'pick', beard: r(9) > 0.35 };
+      case 'merchant': return { tunic: from([0x7a3f4a, 0x3f5f6a, 0x5f4a6a], 7), skirt: 'coat', hat: 'cap', hatC: 0x3a2f3c, stout: 1.14, beard: r(8) > 0.5 };
+      case 'reeve': return { tunic: 0x7a8088, hat: 'helm', hatC: 0x8a909a, skirt: 'tunic', skirtC: 0x2f4666, cape: 0x2f4666, tool: 'spear', stout: 1.06 };
+      case 'monk': return { tunic: 0x54463c, skirt: 'robe', hat: r(7) > 0.5 ? 'hood' : 'tonsure', hatC: 0x54463c, tool: 'staff' };
+      case 'washer': return { tunic: 0x9c8f7a, skirt: 'robe', skirtC: 0x6d5560, apron: 0xc8bca2, hat: 'coif', hatC: 0xc8bca2, tool: 'basket' };
+      case 'smith': return { tunic: 0x5c5650, apron: 0x6a4630, hat: 'none', tool: 'hammer', stout: 1.18 };
+      case 'lady': return { tunic: 0x6d2f42, skirt: 'robe', cape: 0x3a2c40, hat: 'veil', hatC: 0xc9bfae };
+      case 'drover': return { tunic: 0x7a6a50, hat: 'brim', hatC: 0x7d6648, skirt: 'coat', skirtC: 0x5d4b3a, scarf: from([0x8a4a36, 0x4d6a5c], 7), beard: r(8) > 0.6 };
+    }
+  })();
+  const l = { ...base, ...out }; if (!l.skirtC) l.skirtC = tone(l.tunic, 0.92); return l;
+}
+
+export function person(g: Geo, row: number, l: Look) {
+  g.row = row;
+  const s = l.stout, on = (b: number) => { g.bone = b; return g; }, C = (c: number): Paint => ({ c, t: T.cloth }), S: Paint = { c: l.skin, t: T.skin }, H: Paint = { c: l.hair, t: T.skin }, W: Paint = { c: 0x6d5440, t: T.beam }, M: Paint = { c: 0x9aa0ac, t: T.skin, k: Kind.metal };
+  on(HIPS).tube(0, 0.02, 0, 0.15 * s, 0.11 * s, 0.165 * s, 0.12 * s, 0.18, 8, C(l.legs));
+  if (l.skirt === 'tunic') g.tube(0, -0.1, 0, 0.225 * s, 0.185 * s, 0.17 * s, 0.13 * s, 0.32, 8, C(l.skirtC));
+  if (l.skirt === 'coat') { g.tube(0, -0.2, -0.015, 0.265 * s, 0.225 * s, 0.175 * s, 0.135 * s, 0.52, 8, C(l.skirtC)); g.box(0, -0.2, 0.19, 0.05, 0.5, 0.05, C(tone(l.skirtC, 0.55)), { rx: -0.17 }); }
+  if (l.skirt === 'robe') { g.tube(0, -0.42, 0, 0.275 * s, 0.25 * s, 0.17 * s, 0.13 * s, 0.94, 9, C(l.skirtC)); g.tube(0, -0.86, 0, 0.285 * s, 0.26 * s, 0.272 * s, 0.245 * s, 0.07, 9, C(tone(l.skirtC, 0.65))); }
+  if (l.apron !== undefined) g.box(0, -0.2, 0.185 * s, 0.26 * s, 0.56, 0.04, C(l.apron), { rx: -0.14 });
+  g.tube(0, 0.1, 0, 0.182 * s, 0.14 * s, 0.182 * s, 0.14 * s, 0.065, 8, { c: 0x3a2a20, t: T.skin }); g.box(0, 0.1, 0.14 * s, 0.07, 0.07, 0.03, M);
+  on(TORSO).tube(0, 0.23, 0, 0.165 * s, 0.12 * s, 0.222 * s, 0.135 * s, 0.36, 8, C(l.tunic)); g.tube(0, 0.445, 0, 0.222 * s, 0.135 * s, 0.1, 0.09, 0.1, 8, C(l.tunic));
+  if (l.apron !== undefined) g.box(0, 0.22, 0.135 * s, 0.22, 0.36, 0.03, C(l.apron));
+  if (l.scarf !== undefined) { g.tube(0, 0.49, 0.01, 0.135, 0.125, 0.105, 0.1, 0.11, 8, C(l.scarf)); g.box(-0.07, 0.36, 0.15, 0.085, 0.24, 0.035, C(tone(l.scarf, 0.9)), { rz: 0.12 }); }
+  if (l.hat === 'hood') g.tube(0, 0.47, 0, 0.2 * s, 0.15, 0.1, 0.1, 0.14, 8, C(tone(l.hatC, 0.85)));
+  on(HEAD); g.place(0, 0, 0, 0, () => {
+  g.tube(0, 0, 0, 0.055, 0.055, 0.055, 0.055, 0.12, 6, S); g.ball(0, 0.155, 0.01, 0.112, 0.142, 0.122, S, { n: 8 }); g.box(0, 0.14, 0.135, 0.035, 0.05, 0.04, S);
+  for (const e of [-1, 1]) g.box(e * 0.045, 0.172, 0.122, 0.03, 0.026, 0.02, { c: 0x1c1720, t: T.skin });
+  if (l.beard) { g.ball(0, 0.075, 0.06, 0.1, 0.09, 0.085, H, { n: 7 }); }
+  if (l.hat !== 'helm' && l.hat !== 'coif' && l.hat !== 'veil') { g.ball(0, 0.185, -0.025, 0.125, 0.135, 0.125, H, { n: 8 }); if (l.hat === 'tonsure') g.ball(0, 0.245, -0.02, 0.085, 0.09, 0.085, S, { n: 7 }); }
+  const K = C(l.hatC);
+  if (l.hat === 'brim') { g.tube(0, 0.243, 0, 0.272, 0.285, 0.255, 0.27, 0.035, 10, K); g.tube(0, 0.33, -0.005, 0.135, 0.145, 0.1, 0.115, 0.16, 8, K); g.tube(0, 0.275, -0.005, 0.14, 0.15, 0.137, 0.147, 0.045, 8, C(tone(l.hatC, 0.5))); }
+  if (l.hat === 'cap') { g.tube(0, 0.262, -0.01, 0.135, 0.14, 0.15, 0.155, 0.07, 8, K); g.ball(0, 0.3, -0.02, 0.15, 0.065, 0.155, K, { n: 8 }); }
+  if (l.hat === 'hood') { g.ball(0, 0.19, -0.03, 0.152, 0.165, 0.15, K, { n: 8 }); g.tube(0, 0.05, -0.05, 0.16, 0.13, 0.13, 0.11, 0.16, 8, K); g.ball(0, 0.25, -0.17, 0.06, 0.06, 0.09, K, { n: 6 }); g.ball(0, 0.15, 0.052, 0.1, 0.12, 0.09, S, { n: 8 }); }
+  if (l.hat === 'coif' || l.hat === 'veil') { g.ball(0, 0.185, -0.025, 0.133, 0.142, 0.13, K, { n: 8 }); if (l.hat === 'veil') g.box(0, 0.05, -0.13, 0.24, 0.38, 0.04, K, { rx: 0.14 }); }
+  if (l.hat === 'helm') { g.ball(0, 0.2, 0, 0.138, 0.15, 0.142, M, { n: 8 }); g.tube(0, 0.2, 0, 0.2, 0.21, 0.145, 0.15, 0.04, 9, M); g.box(0, 0.16, 0.145, 0.03, 0.1, 0.03, M); }
+  }, 1.17);
+  for (const [a, f] of [[ARM_L, FORE_L], [ARM_R, FORE_R]]) {
+    on(a).tube(0, -0.13, 0, 0.06 * s, 0.062 * s, 0.078 * s, 0.08 * s, 0.32, 6, C(tone(l.skirt === 'coat' ? l.skirtC : l.tunic, 0.95)));
+    on(f).tube(0, -0.11, 0, 0.052, 0.054, 0.06, 0.062, 0.24, 6, C(tone(l.skirt === 'coat' ? l.skirtC : l.tunic, 0.88))); g.ball(0, -0.27, 0, 0.05, 0.06, 0.055, S, { n: 6 });
+  }
+  for (const [a, f] of [[LEG_L, SHIN_L], [LEG_R, SHIN_R]]) {
+    on(a).tube(0, -0.21, 0, 0.068, 0.074, 0.088 * s, 0.095 * s, 0.46, 6, C(l.legs)); on(f).tube(0, -0.12, 0, 0.062, 0.066, 0.068, 0.074, 0.26, 6, C(l.legs));
+    const B: Paint = { c: l.boots, t: T.skin }; g.tube(0, -0.33, 0, 0.062, 0.068, 0.076, 0.08, 0.28, 6, B); g.box(0, -0.44, 0.055, 0.12, 0.09, 0.27, B);
+  }
+  if (l.cape !== undefined) { on(TORSO).tube(0, 0.41, -0.01, 0.285 * s, 0.185, 0.13, 0.11, 0.2, 8, C(tone(l.cape, 1.12))); on(CAPE); for (const [y0, y1, a, b, c] of [[0, -0.42, 0.2, 0.235, 1], [-0.42, -0.88, 0.235, 0.31, 0.86]]) { const z = (y: number) => -0.05 + y * 0.1; g.convex([[-a * s, y0, z(y0)], [a * s, y0, z(y0)], [b * s, y1, z(y1)], [-b * s, y1, z(y1)], [-a * 0.7 * s, y0, z(y0) - 0.09], [a * 0.7 * s, y0, z(y0) - 0.09], [b * 0.7 * s, y1, z(y1) - 0.1], [-b * 0.7 * s, y1, z(y1) - 0.1]], [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]], [0, 0, 0], C(tone(l.cape, c)), { round: true }); } }
+  const hand = -0.28;
+  if (l.tool === 'pick') { on(TORSO).pole([0.22, -0.18, -0.2], [-0.16, 0.62, -0.18], 0.022, W); g.pole([-0.36, 0.44, -0.18], [-0.14, 0.62, -0.19], 0.03, M); g.pole([-0.14, 0.62, -0.19], [0.1, 0.68, -0.18], 0.03, M); g.box(-0.04, 0.2, -0.17, 0.26, 0.28, 0.1, C(0x6a5a44)); }
+  if (l.tool === 'staff') on(FORE_R).pole([0.02, hand - 0.62, 0.1], [0, hand + 0.95, 0.06], 0.024, W);
+  if (l.tool === 'spear') { on(FORE_R).pole([0.02, hand - 0.6, 0.08], [0, hand + 1.45, 0.04], 0.022, W); g.convex([[-0.05, 0, 0], [0.05, 0, 0], [0, 0, 0.02], [0, 0, -0.02], [0, 0.26, 0], [0, -0.06, 0]], [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [0, 2, 5], [2, 1, 5], [1, 3, 5], [3, 0, 5]], [0, hand + 1.5, 0.04], M); }
+  if (l.tool === 'basket') { on(FORE_L).tube(0.02, hand - 0.08, 0.08, 0.13, 0.16, 0.18, 0.21, 0.17, 8, { c: 0x94744e, t: T.straw }); g.ball(0.02, hand + 0.02, 0.08, 0.15, 0.08, 0.17, C(0xb8b2a4), { n: 7 }); }
+  if (l.tool === 'hammer') { on(FORE_R).pole([0, hand, -0.06], [0, hand, 0.34], 0.02, W); g.box(0, hand, 0.34, 0.09, 0.17, 0.09, M); }
+  if (l.tool === 'sword') { on(HIPS).box(-0.21 * s, -0.16, -0.12, 0.045, 0.74, 0.06, { c: 0x33261f, t: T.skin }, { rx: 0.5 }); g.box(-0.21 * s, 0.14, 0.045, 0.06, 0.035, 0.17, M, { rx: 0.5 }); g.box(-0.21 * s, 0.22, 0.09, 0.035, 0.15, 0.035, W, { rx: 0.5 }); }
+}
+
+/** One pose: a turn about x, y and z for each bone, and how far the hips have moved. */
+export type Pose = { r: number[]; y: number; z: number };
+const TAU = Math.PI * 2;
+export const FRAMES = 8;
+/** Where someone is in their stride, out of eight pictures. Runs cover more ground with each. */
+export const strideFrame = (gone: number, speed: number) => Math.floor((gone / (speed > 3.2 ? 2.7 : 1.45)) * FRAMES) % FRAMES;
+
+export function pose(speed: number, frame: number, tick: number, l: Look): Pose {
+  const r = new Array<number>(BONES * 3).fill(0), set = (b: number, x: number, y = 0, z = 0) => { r[b * 3] = x; r[b * 3 + 1] = y; r[b * 3 + 2] = z; };
+  const holding = l.tool === 'staff' || l.tool === 'spear';
+  if (speed < 0.25) {
+    // Standing: a slow breath, the weight on one leg, and a look about now and then.
+    const b = Math.floor(tick / 5) % 6 < 3 ? 0 : 1, look = Math.floor(tick / 23) % 4;
+    set(TORSO, 0.02 + b * 0.015); set(HEAD, 0.02, look === 1 ? 0.6 : look === 3 ? -0.5 : 0);
+    set(ARM_L, 0.04, 0, -0.1 - b * 0.02); set(ARM_R, holding ? -0.35 : 0.04, 0, 0.1 + b * 0.02); set(FORE_L, -0.18); set(FORE_R, holding ? -0.85 : -0.18);
+    if (holding) set(ARM_R, 0.1, 0, 0.16), set(FORE_R, -0.1);
+    set(LEG_L, 0.05, 0, -0.03); set(LEG_R, -0.06, 0, 0.05); set(SHIN_R, 0.08); set(CAPE, 0.02 + b * 0.02);
+    return { r, y: -0.008 - b * 0.006, z: 0 };
+  }
+  const run = speed > 3.2, a = ((frame + 0.5) / FRAMES) * TAU, s = Math.sin(a), c = Math.cos(a), robe = l.skirt === 'robe' ? 0.55 : 1;
+  const swing = (run ? 0.95 : 0.52) * robe, knee = (run ? 1.55 : 0.8) * robe, arm = run ? 1 : 0.5;
+  // The leg that is coming forward bends at the knee; the one behind pushes off straight.
+  set(LEG_L, -s * swing - (run ? 0.15 : 0.04)); set(SHIN_L, Math.max(0, c) * knee + (run ? 0.25 : 0.08)); set(LEG_R, s * swing - (run ? 0.15 : 0.04)); set(SHIN_R, Math.max(0, -c) * knee + (run ? 0.25 : 0.08));
+  set(ARM_L, s * arm, 0, -0.1); set(ARM_R, -s * arm, 0, 0.1); set(FORE_L, run ? -1.35 : -0.35); set(FORE_R, run ? -1.35 : -0.35);
+  if (holding) { set(ARM_R, -0.12 - s * 0.16, 0, 0.16); set(FORE_R, 0.05); }
+  if (l.tool === 'basket') { set(ARM_L, -0.25, 0, -0.12); set(FORE_L, -0.9); }
+  set(TORSO, run ? 0.24 : 0.06, -s * (run ? 0.2 : 0.1)); set(HEAD, run ? -0.16 : -0.03, s * 0.08); set(HIPS, 0, s * 0.1);
+  set(CAPE, (run ? 0.58 : 0.22) + c * c * 0.12);
+  return { r, y: (run ? -0.03 + Math.abs(c) * 0.075 : -0.022 + Math.abs(c) * 0.026), z: 0 };
+}
+
+/** Works out where every bone ends up and writes it as three rows of a matrix each. */
+export function solve(out: Float32Array, at: number, p: Pose, tall: number) {
+  const m: number[][] = [];
+  for (let b = 0; b < BONES; b++) {
+    const [parent, ox, oy, oz] = JOINTS[b], [rx, ry, rz] = [p.r[b * 3], p.r[b * 3 + 1], p.r[b * 3 + 2]];
+    const [sx, cx, sy, cy, sz, cz] = [Math.sin(rx), Math.cos(rx), Math.sin(ry), Math.cos(ry), Math.sin(rz), Math.cos(rz)];
+    // Turn about z, then x, then y, the same order the shape builder uses.
+    const l = [cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx, ox, cx * sz, cx * cz, -sx, oy + (b === 0 ? p.y : 0), -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx, oz + (b === 0 ? p.z : 0)];
+    const q = parent < 0 ? [tall, 0, 0, 0, 0, tall, 0, 0, 0, 0, tall, 0] : m[parent], o: number[] = [];
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) o.push(q[i * 4] * l[j] + q[i * 4 + 1] * l[4 + j] + q[i * 4 + 2] * l[8 + j] + (j === 3 ? q[i * 4 + 3] : 0));
+    m.push(o); out.set(o, at + b * 12);
+  }
+}

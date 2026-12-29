@@ -1,0 +1,58 @@
+import type { InputFrame } from '../sim/types';
+
+/** Reads keyboard, mouse, touch and gamepad, and turns whichever is in use into one InputFrame. */
+export class Input {
+  onKey: (code: string) => void = () => {};
+  /** The camera can be turned by hand, so dragging and the right stick should do something. */
+  free = false;
+  private down = new Set<string>(); private stick = { x: 0, y: 0 }; private drag = { x: 0, y: 0 }; private quarter = 0;
+  private move = -1; private look = -1; private from = { x: 0, y: 0 }; private last = { x: 0, y: 0 }; private held = new Set<number>();
+
+  constructor(canvas: HTMLElement, private base: HTMLElement, private knob: HTMLElement) {
+    addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).tagName === 'INPUT') return;
+      if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+      if (!e.repeat) { this.onKey(e.code); if (e.code === 'KeyQ') this.quarter--; if (e.code === 'KeyE') this.quarter++; }
+      this.down.add(e.code);
+    });
+    addEventListener('keyup', (e) => this.down.delete(e.code));
+    addEventListener('blur', () => this.down.clear());
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('pointerdown', (e) => {
+      (document.activeElement as HTMLElement | null)?.blur?.(); try { canvas.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+      if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5 && this.move < 0) {
+        this.move = e.pointerId; this.from = { x: e.clientX, y: e.clientY }; this.base.style.cssText = `display:block;left:${e.clientX}px;top:${e.clientY}px`; this.knob.style.transform = '';
+      } else if (this.look < 0) { this.look = e.pointerId; this.last = { x: e.clientX, y: e.clientY }; }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.move) {
+        let x = (e.clientX - this.from.x) / 52, y = (e.clientY - this.from.y) / 52; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+        this.stick = { x, y: -y }; this.knob.style.transform = `translate(${x * 40}px,${y * 40}px)`;
+      } else if (e.pointerId === this.look) {
+        const k = e.pointerType === 'mouse' ? 0.005 : 0.008; this.drag.x += (e.clientX - this.last.x) * k; this.drag.y += (e.clientY - this.last.y) * k * 0.8; this.last = { x: e.clientX, y: e.clientY };
+      }
+    });
+    const up = (e: PointerEvent) => { if (e.pointerId === this.move) { this.move = -1; this.stick = { x: 0, y: 0 }; this.base.style.display = 'none'; } if (e.pointerId === this.look) this.look = -1; };
+    canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  }
+
+  turn(n: number) { this.quarter += n; }
+  private pad() { try { return [...navigator.getGamepads()].find((g) => g && g.mapping === 'standard') ?? null; } catch { return null; } }
+
+  /** `yaw` is where the camera looks, so that up on the stick means away from you. */
+  frame(yaw: number): InputFrame {
+    const on = (...c: string[]) => (c.some((q) => this.down.has(q)) ? 1 : 0), dead = (v: number) => (Math.abs(v) < 0.18 ? 0 : v), g = this.pad();
+    // Arrows turn the camera where it can be turned, and walk where it cannot.
+    let x = on('KeyD') - on('KeyA') + this.stick.x, y = on('KeyW') - on('KeyS') + this.stick.y; if (!this.free) { x += on('ArrowRight') - on('ArrowLeft'); y += on('ArrowUp') - on('ArrowDown'); }
+    if (g) { x += dead(g.axes[0]); y -= dead(g.axes[1]); }
+    const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+    return { mx: Math.cos(yaw) * x + Math.sin(yaw) * y, mz: -Math.sin(yaw) * x + Math.cos(yaw) * y, run: !!on('ShiftLeft', 'ShiftRight', 'Space') || (this.move >= 0 && Math.hypot(this.stick.x, this.stick.y) > 0.92) || !!(g && (g.buttons[0]?.pressed || g.buttons[7]?.pressed)) };
+  }
+  /** How far the camera has been asked to turn since last time. */
+  turned(dt: number) {
+    const g = this.pad(), dead = (v: number) => (Math.abs(v) < 0.18 ? 0 : v); let { x, y } = this.drag;
+    if (this.free) { x += ((this.down.has('ArrowRight') ? 1 : 0) - (this.down.has('ArrowLeft') ? 1 : 0)) * dt * 2; y += ((this.down.has('ArrowDown') ? 1 : 0) - (this.down.has('ArrowUp') ? 1 : 0)) * dt; }
+    if (g) { x += dead(g.axes[2]) * dt * 2.6; y += dead(g.axes[3]) * dt * 1.6; for (const [b, q] of [[4, -1], [5, 1]]) { if (g.buttons[b]?.pressed) { if (!this.held.has(b)) this.quarter += q; this.held.add(b); } else this.held.delete(b); } }
+    const out = { x: this.free ? x : 0, y: this.free ? y : 0, quarter: this.quarter }; this.drag = { x: 0, y: 0 }; this.quarter = 0; return out;
+  }
+}

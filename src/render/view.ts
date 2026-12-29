@@ -1,0 +1,200 @@
+import '@babylonjs/core/Engines/Extensions/engine.multiRender';
+import '@babylonjs/core/Engines/Extensions/engine.renderTarget';
+import '@babylonjs/core/Engines/Extensions/engine.rawTexture';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+import { Constants } from '@babylonjs/core/Engines/constants';
+import { Engine } from '@babylonjs/core/Engines/engine';
+import type { Effect } from '@babylonjs/core/Materials/effect';
+import { EffectRenderer, EffectWrapper } from '@babylonjs/core/Materials/effectRenderer';
+import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
+import { MultiRenderTarget } from '@babylonjs/core/Materials/Textures/multiRenderTarget';
+import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
+import { Color4 } from '@babylonjs/core/Maths/math.color';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Scene } from '@babylonjs/core/scene';
+import { BUILDINGS, footing, PROPS, ROCKS } from '../sim/town';
+import { clamp, type World, wrap } from '../sim/types';
+import { Actors, SHEET } from './actors';
+import { makeForest, makeGrass, PLATE, type Stand } from './forest';
+import { makePuffs } from './puffs';
+import { Geo, type Mark } from './geo';
+import { makeCreek, makeLand, makeSplat, SPAN } from './land';
+import { FLAMES, type Light, lightAt } from './light';
+import { angled } from './looks/angled';
+import { behind } from './looks/behind';
+import { diorama } from './looks/diorama';
+import type { Look } from './looks/look';
+import { feed, material, type Value, wire } from './materials';
+import { building } from './models/buildings';
+import { prop } from './models/props';
+import { paletteTable } from './palette';
+import { BLUR, BRIGHT, COMPOSE, GRADE, LAMPS, PRESENT } from './shaders';
+import { Shot } from './shot';
+import { makeTextures } from './textures';
+
+export const LOOKS: Look[] = [angled, diorama, behind];
+const HALF = Constants.TEXTURETYPE_HALF_FLOAT, BYTE = Constants.TEXTURETYPE_UNSIGNED_BYTE, HARD = Constants.TEXTURE_NEAREST_SAMPLINGMODE, SOFT = Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
+const PLATE_TILT = 0.28;
+
+/** One whole-picture step. */
+class Pass {
+  anchor: [number, number] = [0, 0];
+  private wrap: EffectWrapper; private bind: (e: Effect) => void = () => {};
+  constructor(engine: Engine, name: string, fragment: string, uniforms: string[], samplers: string[]) {
+    this.wrap = new EffectWrapper({ engine, name, fragmentShader: fragment, uniformNames: ['res', 'anchor', ...uniforms], samplerNames: samplers });
+    this.wrap.onApplyObservable.add(() => this.bind(this.wrap.effect));
+  }
+  run(r: EffectRenderer, to: RenderTargetTexture | null, size: [number, number], textures: Record<string, BaseTexture>, values: Record<string, Value>) {
+    this.bind = (e) => {
+      e.setFloat2('res', size[0], size[1]); e.setFloat2('anchor', this.anchor[0], this.anchor[1]);
+      for (const k in textures) e.setTexture(k, textures[k]);
+      for (const k in values) { const v = values[k]; if (typeof v === 'number') e.setFloat(k, v); else if ('m' in v) e.setMatrix(k, v); else if (v.length === 2) e.setFloat2(k, v[0], v[1]); else if (v.length === 3) e.setFloat3(k, v[0], v[1], v[2]); else e.setFloat4(k, v[0], v[1], v[2], v[3]); }
+    };
+    if (this.wrap.effect.isReady()) r.render(this.wrap, to);
+  }
+}
+
+export interface Settings { look: number; /** Screen pixels to one of ours, or 0 to choose by screen size. */ size: number; /** 0 to 1, times what the look asks for. */ palette: number }
+
+export class View {
+  readonly engine: Engine; readonly shot = new Shot(); private sun = new Shot();
+  settings: Settings = { look: 0, size: 0, palette: 1 };
+  private scene: Scene; private actors: Actors; private forest: Stand[];
+  private everything: ShaderMaterial[] = [];
+  private shade: RenderTargetTexture; private photos: MultiRenderTarget; private plates: MultiRenderTarget; private photoMat: ShaderMaterial;
+  private main: MultiRenderTarget | null = null; private lit!: RenderTargetTexture; private done!: RenderTargetTexture; private glow: RenderTargetTexture[] = []; private soft: RenderTargetTexture[] = [];
+  private draw: EffectRenderer; private passes: Record<'compose' | 'bright' | 'blur' | 'grade' | 'present', Pass>; private table: RawTexture;
+  private flames: Mark[] = []; private solidOnly: Mesh[] = []; private flatOnly: Mesh[] = []; private both: Mesh[] = []; private dome: Mesh; private casters: Mesh[] = [];
+  private w = 0; private h = 0; private scale = 1; private made = '';
+  /** Turning the world to match the camera is somebody else's job; they read this. */
+  get look() { return LOOKS[this.settings.look]; }
+  get picture() { return { w: this.w - 2, h: this.h - 2, scale: this.scale }; }
+
+  constructor(readonly canvas: HTMLCanvasElement, world: World) {
+    const e = (this.engine = new Engine(canvas, false, { preserveDrawingBuffer: true, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: true }, true));
+    const s = (this.scene = new Scene(e)); s.autoClear = true; s.clearColor = new Color4(0, 0, 0, 1); s.skipPointerMovePicking = true; s.skipFrustumClipping = true;
+    // Babylon wants a camera. Ours are worked out by hand, so this one sees nothing.
+    const cam = new FreeCamera('none', new Vector3(0, 0, -1), s); cam.inputs.clear(); cam.layerMask = 0;
+    const eye = new FreeCamera('all', new Vector3(0, 0, -1), s); eye.inputs.clear(); eye.layerMask = 0xffffffff; s.activeCamera = cam;
+
+    const tiles = makeTextures(s), mat = (name: string, shader = name, two = false) => { const m = material(s, name, shader, two); this.everything.push(m); return m; };
+    const solid = mat('solid'), leafy = mat('leafy', 'solid', true), figure = mat('figure'), sprite = mat('sprite', 'sprite', true), land = mat('land'), creek = mat('creek', 'creek', true), sky = mat('sky', 'sky', true), puff = mat('puff', 'puff', true);
+    const shade = mat('shade', 'shade', true), figshade = mat('figshade', 'figshade', true); this.photoMat = mat('photo');
+
+    // The town.
+    const town = new Geo(), things = new Geo(); BUILDINGS.forEach((b, i) => building(town, b, i)); [...PROPS, ...ROCKS].forEach((p) => prop(things, p));
+    const houses = town.build('houses', s), props = things.build('props', s); houses.material = props.material = solid;
+    this.flames = [...town.marks, ...things.marks];
+    const ground = makeLand(s), water = makeCreek(s), grass = makeGrass(s); ground.material = land; water.material = creek; grass.material = leafy;
+    this.forest = makeForest(s); this.actors = new Actors(s, world); this.actors.solid.material = figure; this.actors.flat.material = sprite;
+    const dome = new Geo().ball(0, 0, 0, 1, 1, 1, { c: 0xffffff }, { n: 12 }).build('dome', s); dome.material = sky; sky.disableDepthWrite = true; this.dome = dome;
+    const puffs = makePuffs(s, this.flames); puffs.material = puff;
+
+    const target = (name: string, size: number) => new RenderTargetTexture(name, size, s, { type: BYTE, samplingMode: HARD, generateDepthBuffer: true, generateMipMaps: false });
+    const multi = (name: string, w: number, h: number, type: number, clear: () => void) => { const m = new MultiRenderTarget(name, { width: w, height: h }, 2, s, { types: [type, type], samplingModes: [HARD, HARD], generateDepthBuffer: true, generateMipMaps: false, doNotChangeAspectRatio: true }); m.onClearObservable.add(clear); m.activeCamera = eye; return m; };
+    const wipe = () => e.clear(new Color4(0, 0, 0, 0), true, true);
+
+    // Trees have their picture taken once.
+    this.plates = multi('plates', PLATE.w, PLATE.h, BYTE, wipe); const sheet: [number, number, number, number] = [PLATE.w, PLATE.h, 0, PLATE.per];
+    const plateMats = this.forest.map((f, i) => {
+      f.solid.material = leafy; const flat = mat('stand' + i, 'standee', true), plate = mat('plate' + i, 'plate', true);
+      for (const m of [flat, plate]) feed([m], { sheet, cell: f.cell, tilt: PLATE_TILT }); wire([flat], { look: this.plates.textures[0], shape: this.plates.textures[1] }); f.flat.material = flat; return plate;
+    });
+    this.takePlates(plateMats);
+
+    // People are photographed afresh every frame, which costs almost nothing and means any new movement is free.
+    const side = SHEET.across * SHEET.cell; this.photos = multi('photos', side, side, BYTE, wipe); this.photos.renderList = [this.actors.solid]; this.photos.setMaterialForRendering(this.actors.solid, this.photoMat);
+    wire([sprite], { look: this.photos.textures[0], shape: this.photos.textures[1] });
+
+    this.shade = target('shade', 2048); this.shade.activeCamera = eye; this.shade.onClearObservable.add(() => e.clear(new Color4(1, 1, 1, 1), true, true));
+    const trees = this.forest.map((f) => f.solid); this.casters = [houses, props, ...trees, this.actors.solid];
+    this.shade.renderList = this.casters; this.shade.setMaterialForRendering([houses, props, ...trees], shade); this.shade.setMaterialForRendering(this.actors.solid, figshade);
+    this.both = [ground, water, houses, props, grass, puffs]; this.solidOnly = [...trees, this.actors.solid]; this.flatOnly = [...this.forest.map((f) => f.flat), this.actors.flat];
+
+    wire(this.everything, { tiles, splat: makeSplat(s), sunMap: this.shade, bones: this.actors.bones });
+    feed(this.everything, { span: SPAN });
+    this.draw = new EffectRenderer(e); this.table = paletteTable(s);
+    this.passes = {
+      compose: new Pass(e, 'compose', COMPOSE, ['sunVP', 'eye', 'right', 'up', 'fwd', 'half_', 'persp', 'fogCol', 'topCol', 'sunCol', 'sunDir', 'edges', 'shafts', 'time'], ['pic', 'geo', 'sunMap']),
+      bright: new Pass(e, 'bright', BRIGHT, [], ['pic']), blur: new Pass(e, 'blur', BLUR, ['way'], ['pic']),
+      grade: new Pass(e, 'grade', GRADE, ['bloom', 'palette', 'dither', 'rain', 'time', 'scroll', 'fogCol', 'lift', 'expose'], ['pic', 'glow', 'table']),
+      present: new Pass(e, 'present', PRESENT, ['screen', 'zoom', 'nudge', 'margin', 'blurry', 'focal', 'vignette'], ['pic', 'geo', 'soft']),
+    };
+    window.addEventListener('resize', () => e.resize());
+  }
+
+  private takePlates(mats: ShaderMaterial[]) {
+    // Each tree is drawn once, without its copies, by lending the camera a second mesh that shares its shape.
+    const shots = this.forest.map((f, i) => { const m = f.solid.clone('plate' + i)!; m.makeGeometryUnique(); m.thinInstanceCount = 0; m.material = mats[i]; m.alwaysSelectAsActiveMesh = true; return m; });
+    this.plates.renderList = shots; this.plates.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+    this.plates.onAfterRenderObservable.addOnce(() => setTimeout(() => shots.forEach((m) => m.dispose()), 0));
+  }
+
+  /** Make the small pictures again whenever the window, the look or the pixel size changes. */
+  private fit() {
+    const e = this.engine, W = e.getRenderWidth(true), H = e.getRenderHeight(true), L = this.look;
+    const scale = this.settings.size || Math.max(1, Math.round(Math.sqrt(W * H) / L.grain)), w = Math.ceil(W / scale) + 2, h = Math.ceil(H / scale) + 2, key = `${w}x${h}`;
+    this.scale = scale; this.w = w; this.h = h; if (key === this.made) return; this.made = key;
+    const s = this.scene; this.main?.dispose(); for (const t of [this.lit, this.done, ...this.glow, ...this.soft]) t?.dispose();
+    const m = (this.main = new MultiRenderTarget('main', { width: w, height: h }, 2, s, { types: [HALF, HALF], samplingModes: [HARD, HARD], generateDepthBuffer: true, generateMipMaps: false, doNotChangeAspectRatio: true }));
+    m.activeCamera = this.shade.activeCamera; m.onClearObservable.add(() => e.clear(new Color4(0, 0, 0, 0), true, true));
+    const t = (n: string, k: number, type: number, sampling: number) => { const q = new RenderTargetTexture(n, { width: Math.max(1, Math.ceil(w / k)), height: Math.max(1, Math.ceil(h / k)) }, s, { type, samplingMode: sampling, generateDepthBuffer: false, generateMipMaps: false }); q.wrapU = q.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE; return q; };
+    this.lit = t('lit', 1, HALF, HARD); this.done = t('done', 1, BYTE, HARD); this.glow = [t('glow0', 4, HALF, SOFT), t('glow1', 4, HALF, SOFT)]; this.soft = [t('soft0', 2, BYTE, SOFT), t('soft1', 2, BYTE, SOFT)];
+    for (const q of [...m.textures]) q.wrapU = q.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
+  }
+
+  /** Hand the sixteen flames nearest you to the shaders. */
+  private lamps(x: number, z: number, l: Light, time: number) {
+    const near = this.flames.filter((f) => f.kind === 'lamp').map((f) => ({ f, d: Math.hypot(f.x - x, f.z - z) })).sort((a, b) => a.d - b.d).slice(0, LAMPS);
+    const at: number[] = [], col: number[] = [], on = clamp(l.night * 1.15 + l.dull * 0.4, 0, 1);
+    for (let i = 0; i < LAMPS; i++) {
+      const n = near[i]; if (!n) { at.push(0, -99, 0, 0.01); col.push(0, 0, 0); continue; }
+      const q = FLAMES[n.f.n], beat = Math.floor(time * 10), k = (n.f.n >= 2 ? Math.max(0.3, on) : on) * (1 + q.flutter * (Math.sin(beat * 1.9 + n.f.x * 3) + Math.sin(beat * 3.1 + n.f.z)) * 0.6) * (i > LAMPS - 4 ? 0.7 : 1);
+      at.push(n.f.x, n.f.y, n.f.z, q.reach); col.push(q.c[0] * k, q.c[1] * k, q.c[2] * k);
+    }
+    for (const m of this.everything) { m.setArray4('lampP', at); m.setArray3('lampC', col); }
+  }
+
+  /** Draw one frame. `k` is how far we are between two steps, and `time` only drives things that flicker and sway. */
+  render(w: World, k: number, time: number, dt: number, turn: { x: number; y: number; quarter: number }) {
+    this.fit();
+    const L = this.look, F = L.finish, me = w.players[0], s = this.shot, x = me.px + (me.x - me.px) * k, z = me.pz + (me.z - me.pz) * k, y = footing(x, z), l = lightAt(w.sky);
+    const { nx, ny, ax, ay } = L.frame({ x, y, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, dt, w: this.w, h: this.h }, s); s.settle();
+    this.actors.update(w, k, L, s);
+
+    // The sun looks at the ground in front of the camera, and only ever moves by whole pixels of its own picture.
+    const u = this.sun, R = L.reach, ahead = s.persp ? R * 0.55 : 0; u.fwd = [-l.sunDir[0], -l.sunDir[1], -l.sunDir[2]]; const q = Math.hypot(u.fwd[0], u.fwd[2]) || 1; u.right = [u.fwd[2] / q, 0, -u.fwd[0] / q];
+    u.up = [u.fwd[1] * u.right[2], u.fwd[2] * u.right[0] - u.fwd[0] * u.right[2], -u.fwd[1] * u.right[0]]; u.hx = u.hy = R; u.near = 1; u.far = 260;
+    const c = [x + Math.sin(L.yaw) * ahead, y, z + Math.cos(L.yaw) * ahead], px = (R * 2) / 2048, a = Math.round((c[0] * u.right[0] + c[2] * u.right[2]) / px) * px, b = Math.round((c[0] * u.up[0] + c[1] * u.up[1] + c[2] * u.up[2]) / px) * px, d = c[0] * u.fwd[0] + c[1] * u.fwd[1] + c[2] * u.fwd[2] - 130;
+    u.eye = [0, 1, 2].map((i) => u.right[i] * a + u.up[i] * b + u.fwd[i] * d) as [number, number, number]; u.settle();
+
+    const chest = s.project([x, y + 1, z]);
+    feed(this.everything, {
+      VP: s.m, sunVP: u.m, eye: s.eye, fwd: s.fwd, right: s.right, up: s.up, focus: [x, y, z], persp: s.persp ? 1 : 0, sunDir: l.sunDir, sunCol: l.sunCol, skyCol: l.skyCol, dirtCol: l.dirtCol, fogCol: l.fogCol, topCol: l.topCol, fogP: l.fogP,
+      time, gust: l.gust, wet: w.sky.wet, rain: w.sky.rain, night: l.night, dull: l.dull, feet: y, anchor: [ax, ay], peek: [(chest.x * 0.5 + 0.5) * this.w, (chest.y * 0.5 + 0.5) * this.h, chest.d, (L.flat ? 0.2 : 0.24) * Math.min(this.w, this.h)],
+    });
+    // The sun's own drawing uses its own point of view, and so does each photograph.
+    const own = this.everything.filter((m) => m.name === 'shade' || m.name === 'figshade'); feed(own, { VP: u.m });
+    const people = this.everything.filter((m) => m.name === 'photo' || m.name === 'sprite'); feed(people, { sheet: [SHEET.cell, L.density, SHEET.across, 0], tilt: L.tilt });
+    this.lamps(x, z, l, time);
+
+    this.main!.renderList = [...(s.persp ? [this.dome] : []), ...this.both, ...(L.flat ? this.flatOnly : this.solidOnly)];
+    this.scene.customRenderTargets = [this.plates, this.shade, ...(L.flat ? [this.photos] : []), this.main!];
+    this.scene.render();
+
+    for (const p of Object.values(this.passes)) p.anchor = [ax, ay];
+    const size: [number, number] = [this.w, this.h], P = this.passes, r = this.draw, [pic, geo] = this.main!.textures;
+    P.compose.run(r, this.lit, size, { pic, geo, sunMap: this.shade }, { sunVP: u.m, eye: s.eye, right: s.right, up: s.up, fwd: s.fwd, half_: [s.hx, s.hy], persp: s.persp ? 1 : 0, fogCol: l.fogCol, topCol: l.topCol, sunCol: l.sunCol, sunDir: l.sunDir, edges: F.edges, shafts: F.shafts * (1 - l.night * 0.6), time });
+    const small: [number, number] = [Math.ceil(this.w / 4), Math.ceil(this.h / 4)];
+    P.bright.run(r, this.glow[0], size, { pic: this.lit }, {});
+    for (const t of [1, 1.8]) { P.blur.run(r, this.glow[1], small, { pic: this.glow[0] }, { way: [t / small[0], 0] }); P.blur.run(r, this.glow[0], small, { pic: this.glow[1] }, { way: [0, t / small[1]] }); }
+    const scroll = s.persp ? [L.yaw * this.w * 0.8, 0] : [x * s.right[0] * 24 + z * s.right[2] * 24, y * 24 + (x * s.up[0] + z * s.up[2]) * 24];
+    P.grade.run(r, this.done, size, { pic: this.lit, glow: this.glow[0], table: this.table }, { bloom: F.bloom, palette: F.palette * this.settings.palette, dither: F.dither * (0.4 + 0.6 * this.settings.palette), rain: w.sky.rain, time, scroll: [Math.round(scroll[0]), Math.round(scroll[1])], fogCol: l.fogCol, lift: l.lift, expose: l.expose });
+    if (F.blur) { const half: [number, number] = [Math.ceil(this.w / 2), Math.ceil(this.h / 2)], step = this.h / 640; P.blur.run(r, this.soft[1], half, { pic: this.done }, { way: [step / half[0], 0] }); P.blur.run(r, this.soft[0], half, { pic: this.soft[1] }, { way: [0, step / half[1]] }); P.blur.run(r, this.soft[1], half, { pic: this.soft[0] }, { way: [(step * 2) / half[0], 0] }); P.blur.run(r, this.soft[0], half, { pic: this.soft[1] }, { way: [0, (step * 2) / half[1]] }); }
+    const W = this.engine.getRenderWidth(true), H = this.engine.getRenderHeight(true);
+    P.present.run(r, null, size, { pic: this.done, geo, soft: this.soft[0] }, { screen: [W, H], zoom: this.scale, nudge: [nx, ny], margin: [(this.w - W / this.scale) / 2, (this.h - H / this.scale) / 2], blurry: F.blur, focal: chest.d, vignette: F.vignette });
+  }
+}
