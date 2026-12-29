@@ -1,5 +1,5 @@
 /** What people say. Short, because it has to be read over somebody's head while walking. */
-import { pick } from './rng';
+import { nextRandom, pick } from './rng';
 import type { Folk, Person, Trade, World } from './types';
 
 export function note(w: World, kind: World['events'][number]['kind'], at: { x: number; z: number; id?: number }, n = 1, s = '') { w.events.push({ kind, x: at.x, z: at.z, n, s, who: at.id ?? 0 }); }
@@ -13,6 +13,7 @@ const HELLO: Record<Trade, string[]> = {
   washer: ['Mud. Always mud.', 'Wipe your feet, wherever they are going.', 'That coat wants a wash.', 'I have found more gold in pockets than they have in the creek.'],
   smith: ['Picks, shoes, hinges. No swords.', 'Mind the sparks.', 'If it bends, bring it here.', 'Hot work.'],
   lady: ['Do stand downwind.', 'I own half this street. Which half is a matter for the courts.', 'Charming. What is that smell?', 'You there. Hm. No.'],
+  bandit: ['You are lost, friend.'],
   drover: ['Whistle and she will come.', 'Never stand behind one.', 'A horse knows an honest hand.', 'Good legs on that one.'],
 };
 const TALK = [
@@ -24,10 +25,14 @@ const LINES = {
   shove: ['Oi!', 'Watch it!', 'Were you raised in a barn?', 'Use your eyes!'], hurt: ['Ow! My nose!', 'Murder! Nearly!', 'Get off me!'], thief: ['Stop, thief!', 'Thief! Thief!', 'Out! Out! Hue and cry!'],
   brute: ['Out! Out! Stop that brute!', 'Hue and cry! Hue and cry!', 'Seize them!'], join: ['Out! Out!', 'Which way?', 'After them!', 'Hue and cry!', 'There! That hat!'], fetch: ['Reeve! Reeve!', 'Fetch the reeve!'], reeve: ['Stand, in the name of the law!', 'Hold there!', 'You! Stay where you are!'],
   lost: ['Where did they go?', 'Lost them.', 'Check behind the tavern.', 'They cannot have gone far.'], jump: ['Whoa!', 'Mind the street!', 'Mad thing!', 'Slow that beast!'], jeer: ['Boo!', 'Have a turnip!', 'That is for my onions!', 'Shame!', 'Good arm, Bess!', 'Aim for the hat!'],
+  blade: ['Put that away!', 'Easy, now.', 'No need for steel.', 'I want no part of this.'], warn: ['Blades stay in their belts. Put it up.', 'Sheathe that. I will not ask twice.'], murder: ['Murder! Murder!', 'Blood in the street!', 'Murder! Hue and cry!'],
+  bandit: ['Your purse or your throat!', 'Wrong trail, friend.', 'Leave the boots on. I want them clean.', 'Get them!', 'That coat is mine.'], quit: ['Not worth it.', 'Let them run.', 'Gone. Back to the fire.'],
+  hero: ['The last stranger thinned out the bandits. You have a hat to live up to.', 'Trail has been quieter since that other one.'],
   grab: ['Got you!', 'Hold still!', 'Here! I have them!'], rain: ['Here it comes.', 'Under cover, quick.', 'Lovely. More mud.'], night: ['Late to be about.', 'Lamps do not see everything.', 'Get indoors.'],
 };
 /** A line nobody else is in the middle of saying. */
 const fresh = (w: World, list: string[]) => { const left = list.filter((s) => !w.folk.some((f) => f.sayT > 0 && f.said === s)); return pick(w, left.length ? left : list); };
 export const line = (w: World, k: keyof typeof LINES) => fresh(w, LINES[k]);
 export const chatter = (w: World) => fresh(w, TALK);
-export const hello = (w: World, f: Folk) => f.wary > 0 ? pick(w, WARY) : (w.sky.hour > 21.5 || w.sky.hour < 4.5) && f.trade !== 'digger' ? line(w, 'night') : pick(w, HELLO[f.trade]);
+const TALE = ['The last one with a hat like that killed # .', 'We buried # because of a stranger. Keep your distance.', 'You are not another of that sort, are you? Poor # .'];
+export const hello = (w: World, f: Folk) => w.tale.kind !== 'none' && nextRandom(w) < 0.35 ? (w.tale.kind === 'hero' ? line(w, 'hero') : pick(w, TALE).replace('# .', `${w.tale.victim}.`).replace('#', w.tale.victim)) : f.wary > 0 ? pick(w, WARY) : (w.sky.hour > 21.5 || w.sky.hour < 4.5) && f.trade !== 'digger' ? line(w, 'night') : pick(w, HELLO[f.trade]);

@@ -28,6 +28,8 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/horse.ts` | Riding, and horses left to themselves |
 | `src/sim/crime.ts` | Witnesses, the hue and cry, the chase and the stocks |
 | `src/sim/hero.ts` | What a player can do |
+| `src/sim/fight.ts` | Swords, arrows, wounds, dying, and the next stranger |
+| `src/sim/bandits.ts` | The camps, the ambush on the road, and how bandits fight |
 | `src/sim/say.ts` | Every line anybody says |
 | `src/render/view.ts` | Each frame, in order: shadows, photographs of people, the scene, finishing |
 | `src/render/shaders.ts` | The light and all the finishing steps |
@@ -42,6 +44,8 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 - Everything that changes lives on `World`, as plain data that survives JSON: no `Map`, `undefined`, `Infinity` or `NaN`. The path search keeps scratch arrays outside it, which is fine because nothing is remembered between searches.
 - `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
 - `players` is a list. Never assume there is only one inside `src/sim`.
+
+**Anyone can die.** A dead townsperson keeps their place in `w.folk` and is lying there, then buried, then replaced by a newcomer with the same id and job. Anything that looks for a person must skip the `dead` ones. Fists never kill: only `wound` does. After changing damage or timing, look at the balance tests in `tests/fight.test.ts`, where bots fight one, two and four bandits.
 
 **Only gold is gold.** Do not use saturated yellow for anything else. The palette in `palette.ts` makes lookalikes expensive on purpose.
 

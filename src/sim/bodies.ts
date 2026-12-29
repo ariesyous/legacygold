@@ -1,5 +1,5 @@
 /** How bodies get about: bumping into things, walking, and what can be seen from where. */
-import { BLOCKS, EDGE, POSTS, TALL, wading } from './town';
+import { BLOCKS, EDGE, footing, POSTS, TALL, wading } from './town';
 import { type Body, clamp, type Person, smooth, STEP, type World, wrap } from './types';
 
 export const RADIUS = 0.32;
@@ -43,6 +43,12 @@ export function clear(x: number, z: number, r: number): boolean {
   return !c.b.some((b) => Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < r) && !c.p.some((q) => Math.hypot(x - q.x, z - q.z) < r + q.r);
 }
 
+/** Whether an arrow would stick in something here. `up` is its height above the ground. */
+export function stops(x: number, z: number, up: number): boolean {
+  const c = near.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); if (!c) return false;
+  return (up < 1.05 && c.b.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) || c.p.some((q) => (q.tall || up < 0.8) && Math.hypot(x - q.x, z - q.z) < q.r);
+}
+
 /** Walk toward a heading at a speed, turning and gathering pace as a person would. */
 export function walk(b: Body, dx: number, dz: number, want: number) {
   const l = Math.hypot(dx, dz), top = l > 0.01 ? want * (wading(b.x, b.z) ? 0.5 : 1) : 0;
@@ -79,6 +85,11 @@ export function open(ax: number, az: number, bx: number, bz: number): boolean {
   }
   return true;
 }
+/** An arrow would get from one to the other: no walls, no trees, and no hill in between. */
+export function shot(a: { x: number; z: number }, b: { x: number; z: number }): boolean {
+  if (!open(a.x, a.z, b.x, b.z)) return false; const n = Math.ceil(apart(a, b) / 0.4), ya = footing(a.x, a.z) + 1.4, yb = footing(b.x, b.z) + 1.1;
+  for (let i = 1; i < n; i++) { const t = i / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, up = ya + (yb - ya) * t - footing(x, z); if (up < 0.2 || stops(x, z, up)) return false; } return true;
+}
 /** How dark it is, 0 to 1. */
 export const dark = (hour: number) => clamp(1 - smooth(5.4, 7, hour) + smooth(17.6, 19.4, hour), 0, 1);
 /** How far off somebody can be made out just now. Darkness, fog and trees all hide you. */
@@ -86,6 +97,8 @@ export function sight(w: World, at: { x: number; z: number }) {
   const s = w.sky, deep = smooth(72, 92, Math.hypot(at.x, at.z));
   return 30 * (1 - 0.5 * dark(s.hour)) * (1 - 0.55 * s.fog) * (1 - 0.25 * s.rain) * (1 - 0.45 * deep);
 }
+/** On the ground, for now or for good. */
+export const lying = (a: Person) => a.act === 'down' || a.act === 'dead';
 export function sees(w: World, a: Person, b: { x: number; z: number }, wide = 1.75) {
-  const d = apart(a, b); return d < sight(w, b) && a.act !== 'down' && (d < 2.2 || ahead(a, b, wide)) && open(a.x, a.z, b.x, b.z);
+  const d = apart(a, b); return d < sight(w, b) && !lying(a) && (d < 2.2 || ahead(a, b, wide)) && open(a.x, a.z, b.x, b.z);
 }

@@ -96,7 +96,7 @@ export function go(w: World, f: Folk, tx: number, tz: number, pace: number, tol 
   if (f.stuck < 5) {
     const lean = (ox: number, oz: number, r: number, k0: number) => { const x = f.x - ox, z = f.z - oz, e = Math.hypot(x, z); if (e < r && e > 0.01 && (x * dx + z * dz < 0 || e < 0.8)) { const k = (r - e) * k0; dx += ((x + z * 0.7) / e) * k; dz += ((z - x * 0.7) / e) * k; } };
     for (const o of w.players) lean(o.x, o.z, 1.5, 1.1);
-    for (const o of w.folk) if (o !== f && !o.inside && !o.horse) lean(o.x, o.z, 1.5, 1.1);
+    for (const l of [w.folk, w.bandits]) for (const o of l) if (o !== f && !o.inside && !o.horse && !o.dead) lean(o.x, o.z, 1.5, 1.1);
     for (const h of w.horses) if (h.id !== f.horse) lean(h.x, h.z, 2.2, 1);
   }
   walk(f, dx, dz, pace); return false;

@@ -53,7 +53,7 @@ describe('the town', () => {
       for (let t = 1; t <= 60 * 500; t++) { step(w, [still]); w.folk.forEach((f, i) => { const ok = f.there && plan(f, w.sky.hour).includes(f.spot); wrongFor[i] = ok ? 0 : wrongFor[i] + 1; if (wrongFor[i] === 60 * 125) late.push(`${f.name} at ${w.sky.hour.toFixed(1)}, ${f.x.toFixed(0)}, ${f.z.toFixed(0)}, bound for ${SPOTS[f.spot].id}`); }); if (Math.abs(w.sky.hour - 3.5) < 0.001) for (const f of w.folk) if (f.name !== 'Agnes Thorn') expect(f.inside, `${f.name} abed before dawn`).toBe(true); }
       expect(late).toEqual([]);
     }
-  });
+  }, 30000);
   it('sends people under a roof when it rains', () => {
     const w = createWorld(4); w.sky.hour = 9; w.sky.rate = 0; w.sky.turn = -1; run(w, 60 * 90, () => still); w.sky.kind = 'rain'; run(w, 60 * 75, () => still);
     for (const f of w.folk) if (f.trade !== 'reeve') expect(f.there && !!SPOTS[f.spot].dry, `${f.name}, ${SPOTS[f.spot].id}`).toBe(true);

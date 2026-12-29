@@ -1,13 +1,15 @@
 /** Makes a world and moves it on, one sixtieth of a second at a time. No graphics, no clock, no chance outside `w.rng`. */
-import { apart, RADIUS, sees, settle, walk } from './bodies';
+import { bandits, makeBandits } from './bandits';
+import { apart, lying, RADIUS, sees, settle, walk } from './bodies';
 import { gather, quiet, stepCry, stepThrown, uproar } from './crime';
-import { act, day, greet, live, makeFolk, rouse } from './folk';
-import { GRIT, hero } from './hero';
+import { makePlayer, mend, stepArrows } from './fight';
+import { act, BODY, day, ghost, greet, live, makeFolk, rouse } from './folk';
+import { hero } from './hero';
 import { carry, horseOf, idle, makeHorses } from './horse';
 import { fresh } from './paths';
 import { nextRandom, range } from './rng';
 import { line, say } from './say';
-import { NUGGETS, START } from './town';
+import { NUGGETS } from './town';
 import { type Body, clamp, type Folk, type InputFrame, type Person, type Sky, STEP, type World } from './types';
 
 export { RADIUS, settle } from './bodies';
@@ -19,10 +21,10 @@ export function createWorld(seed: number): World {
   const w: World = {
     seed, rng: seed | 0, tick: 0,
     sky: { hour: 16.6, rate: 24 / DAY, kind: 'clear', turn: 100, rain: 0, fog: 0, wet: 0.35 },
-    players: [{ id: 1, x: START.x, z: START.z, px: START.x, pz: START.z, facing: START.facing, pf: START.facing, speed: 0, gone: 0, name: 'You', act: 'none', t: 0, grit: GRIT, stun: 0, horse: 0, said: '', sayT: 0, purse: 12, offer: null, held: 0, stocks: 0, heal: 0 }],
-    folk: [], horses: [], cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
+    players: [makePlayer(1, 0)],
+    folk: [], horses: [], bandits: [], ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
   };
-  w.folk = makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); return w;
+  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); return w;
 }
 
 function weather(w: World) {
@@ -43,7 +45,7 @@ function weather(w: World) {
 /** Jump clear of a horse that is coming too fast to stop. */
 function dodge(w: World, f: Folk): boolean {
   if (f.mode === 'dodge') { walk(f, f.jx, f.jz, 5.2); if ((f.modeT -= STEP) <= 0) { live(f); if (f.knows && w.cry.on && (f.bold || f.trade === 'reeve')) f.mode = 'chase'; } return true; }
-  if (f.inside || f.horse || f.act === 'down' || f.mode === 'gather') return false;
+  if (f.inside || f.horse || lying(f) || f.mode === 'gather') return false;
   for (const h of w.horses) {
     if (!h.rider || h.speed < 4.5) continue; const dx = f.x - h.x, dz = f.z - h.z, sx = Math.sin(h.facing), cz = Math.cos(h.facing), on = dx * sx + dz * cz, side = dx * cz - dz * sx;
     if (on < 0.3 || on > h.speed * 0.62 || Math.abs(side) > 1.35) continue;
@@ -52,6 +54,7 @@ function dodge(w: World, f: Folk): boolean {
   return false;
 }
 function folk(w: World, f: Folk) {
+  if (f.dead) { ghost(w, f); return; } mend(f, BODY[f.trade] ?? 4);
   if (f.act === 'down') { if (f.stun <= 0) { f.grit = f.trade === 'reeve' ? 4 : 3; rouse(f); f.mode = f.knows && w.cry.on && f.bold ? 'chase' : 'live'; } return; }
   if (f.stun > 0) { walk(f, 0, 0, 0); return; }
   if (f.wary > 0) f.wary -= STEP;
@@ -65,18 +68,19 @@ function folk(w: World, f: Folk) {
 
 export function step(w: World, inputs: InputFrame[]) {
   w.tick++; w.events = []; fresh();
-  const people: Person[] = [...w.players, ...w.folk];
+  const people: Person[] = [...w.players, ...w.folk, ...w.bandits];
   for (const b of [...people, ...w.horses]) { b.px = b.x; b.pz = b.z; b.pf = b.facing; }
   for (const p of people) { p.t += STEP; if (p.stun > 0) p.stun -= STEP; if (p.sayT > 0) p.sayT -= STEP; if (p.act === 'hurt' && p.stun <= 0) act(p, 'none'); }
   weather(w);
   w.players.forEach((q, i) => hero(w, q, inputs[i] ?? { mx: 0, mz: 0, run: false }));
-  for (const f of w.folk) folk(w, f);
+  for (const f of w.folk) folk(w, f); bandits(w);
   for (const h of w.horses) idle(w, h);
   for (const p of people) { const h = horseOf(w, p.horse); if (h) carry(p, h); }
-  stepCry(w); stepThrown(w); for (const n of w.nuggets) if (n.back > 0) n.back -= STEP;
+  stepCry(w); stepThrown(w); stepArrows(w); for (const n of w.nuggets) if (n.back > 0) n.back -= STEP;
   // Nobody stands inside anybody else, apart from those who have been trying to get past for too long.
-  const all: Body[] = [...w.players.filter((p) => !p.horse && !p.stocks), ...w.folk.filter((f) => !f.inside && !f.horse && f.stuck < 5 && f.act !== 'down' && f.mode !== 'gather')];
+  const all: Body[] = [...w.players.filter((p) => !p.horse && !p.stocks && !p.dead), ...[...w.folk, ...w.bandits].filter((f) => !f.inside && !f.horse && f.stuck < 5 && !lying(f) && f.mode !== 'gather')];
   const still = (b: Body) => { const a = (b as Person).act; return a === 'sit' || a === 'swing' || a === 'stoop'; };
+  for (const p of w.players) if (!p.horse) for (const g of w.graves) { const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < 0.65 && d > 1e-6) { p.x += ((p.x - g.x) / d) * (0.65 - d); p.z += ((p.z - g.z) / d) * (0.65 - d); } }
   for (let i = 0; i < all.length; i++) {
     const a = all[i];
     for (let j = i + 1; j < all.length; j++) { const b = all[j], d = apart(a, b); if (d < 0.6 && d > 1e-6) { const k = (0.6 - d) / d / 2, x = (b.x - a.x) * k, z = (b.z - a.z) * k, sa = still(a) ? 0 : still(b) ? 2 : 1, sb = still(b) ? 0 : still(a) ? 2 : 1; a.x -= x * sa; a.z -= z * sa; b.x += x * sb; b.z += z * sb; } }

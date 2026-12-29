@@ -159,11 +159,19 @@ export class View {
     for (const m of this.everything) { m.setArray4('lampP', at); m.setArray3('lampC', col); }
   }
 
+  /** Where an arrow has to be pointed to land where the middle of the picture is. */
+  aim(w: World): { yaw: number; pitch: number } {
+    const me = w.players[0], s = this.shot, from = footing(me.x, me.z) + (me.horse ? 2.35 : 1.45), list = [...w.folk, ...w.bandits].filter((f) => !f.inside && !f.dead); let d = 4, x = 0, y = 0, z = 0;
+    for (; d < 60; d += 0.4) { x = s.eye[0] + s.fwd[0] * d; y = s.eye[1] + s.fwd[1] * d; z = s.eye[2] + s.fwd[2] * d; if (y < footing(x, z) + 0.05 || list.some((f) => Math.hypot(f.x - x, f.z - z) < 0.5 && y < footing(f.x, f.z) + (f.horse ? 2.9 : 1.9))) break; }
+    // The hand makes up for about half of the drop, and the rest is up to you.
+    const flat = Math.hypot(x - me.x, z - me.z) || 1; return { yaw: Math.atan2(x - me.x, z - me.z), pitch: Math.atan2(y - from + 2.4 * (flat / 44) ** 2, flat) };
+  }
+
   /** Draw one frame. `k` is how far we are between two steps, and `time` only drives things that flicker and sway. */
   render(w: World, k: number, time: number, dt: number, turn: { x: number; y: number; quarter: number }) {
     this.fit();
     const L = this.look, F = L.finish, me = w.players[0], s = this.shot, x = me.px + (me.x - me.px) * k, z = me.pz + (me.z - me.pz) * k, y = footing(x, z), l = lightAt(w.sky);
-    const { nx, ny, ax, ay } = L.frame({ x, y, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, ride: me.horse ? clamp((me.speed - 4) / 6.5, 0, 1) : -1, front: me.stocks > 0, shake: this.shake, dt, w: this.w, h: this.h }, s); s.settle();
+    const { nx, ny, ax, ay } = L.frame({ x, y, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, ride: me.horse ? clamp((me.speed - 4) / 6.5, 0, 1) : -1, front: me.stocks > 0, aim: me.pull > 0, shake: this.shake, dt, w: this.w, h: this.h }, s); s.settle();
     this.actors.update(w, k, L, s); this.things.update(w, time); this.shake *= Math.exp(-dt * 9); if (this.shake < 0.004) this.shake = 0;
 
     // The sun looks at the ground in front of the camera, and only ever moves by whole pixels of its own picture.

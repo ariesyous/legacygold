@@ -2,15 +2,17 @@
 
 The start of a lo-fi open world game for the browser, set in Cutpurse Creek, a muddy medieval gold-rush town. Built with [Babylon.js](https://www.babylonjs.com).
 
-It is a playable demo: one town, twenty-five people with names and jobs, a horse called Farthing, and a law that everybody has to help enforce.
+It is a playable demo: one town, twenty-six people with names and jobs, two camps of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce.
 
 ## What there is to do
 
 - **Watch.** People get up, work, eat, drink, shelter from the rain and go to bed. A day lasts eight minutes.
 - **Ride.** Whistle, and Farthing comes to you. A gallop is twice as fast as a run and turns wide. People jump clear if they can.
+- **Fight.** You carry a sword and a bow. Up to three quick swings run together, the third knocks people back, and it all works from the saddle. Arrows drop as they fly, and can be picked up again or bought from the fletcher. Bandits camp at Crow Hollow and Burnt Oak, off the ring trail, and wait by the road after dark.
 - **Do wrong.** Pick a pocket from behind, lift something from a stall, steal a horse, shove or punch. There is also some gold lying about, which is nobody's.
 - **Face the hue and cry.** There are no wanted stars. A crime only matters if somebody sees or hears it. They shout, whoever hears them shouts too, and the alarm spreads from mouth to mouth. Some give chase, some run for the reeve's men, and the reeve's men have horses.
 - **Get out of it.** Stay out of sight for twelve seconds, pay the fine to a reeve's man, or break free when they grab you. If they take you, you lose your purse and spend a while in the stocks, where the street throws vegetables.
+- **Live with it.** Fists only knock people out, but blades and arrows kill, and anyone can die. The dead stay dead: they get a grave by the chapel, and in a day or two a newcomer walks in and takes the job. There is no fine for murder. If you die yourself, another stranger arrives next morning, and the town remembers the last one.
 
 ## Controls
 
@@ -19,7 +21,10 @@ It is a playable demo: one town, twenty-five people with names and jobs, a horse
 | Walk or ride | WASD | Left stick | Left thumb |
 | Run or gallop | Shift or Space | A or right trigger | Run, or push the stick all the way |
 | Use: mount, talk, take, pay | E or Enter | X | Tap the prompt |
-| Punch, shove | F, Q | B, left bumper | Punch, Shove |
+| Draw or put away the sword | X | Right bumper | Sword |
+| Swing or punch | F, or click with the sword out | B | Swing or Punch |
+| Aim the bow, let go to shoot | Hold right mouse or G | Hold left trigger | Bow, which aims for you |
+| Shove | Q | Left bumper | Shove |
 | Whistle | R | Y | Whistle |
 | Look round | Drag, or arrows | Right stick | Drag on the right |
 | Change look | 1, 2, 3 | | In the Look bench |

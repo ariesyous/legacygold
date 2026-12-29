@@ -1,7 +1,7 @@
 /** Everything here is plain data, so a World can be saved, sent and compared as JSON. */
 
 /** What one player asks for in one step. Directions are in the world, so the simulation never hears about cameras. */
-export interface InputFrame { mx: number; mz: number; run: boolean; /** True only on the step the button went down. */ use?: boolean; hit?: boolean; shove?: boolean; whistle?: boolean }
+export interface InputFrame { mx: number; mz: number; run: boolean; /** True only on the step the button went down. */ use?: boolean; hit?: boolean; shove?: boolean; whistle?: boolean; /** Take the sword out or put it away. */ draw?: boolean; /** Held for as long as the bow is drawn. Letting go looses the arrow, toward `yaw` and `pitch`, or at the nearest enemy if `seek` is set. */ aim?: boolean; yaw?: number; pitch?: number; seek?: boolean }
 
 /** Someone who walks. `px`, `pz` and `pf` are where they were a step ago, for smooth drawing. Facing 0 looks along +z. */
 export interface Body {
@@ -11,20 +11,29 @@ export interface Body {
   gone: number;
 }
 /** What somebody is busy doing, which is mostly what they look like. */
-export type Act = 'none' | 'talk' | 'swing' | 'stoop' | 'drink' | 'sit' | 'punch' | 'shove' | 'hurt' | 'down' | 'cower' | 'cry' | 'stocks' | 'throw' | 'ride';
+export type Act = 'none' | 'talk' | 'swing' | 'stoop' | 'drink' | 'sit' | 'punch' | 'shove' | 'hurt' | 'down' | 'cower' | 'cry' | 'stocks' | 'throw' | 'ride' | 'draw' | 'slash' | 'strike' | 'aim' | 'dead';
+export type Arm = 'none' | 'sword' | 'club' | 'bow' | 'spear';
 export interface Person extends Body {
   name: string;
   /** `t` is how long the act has gone on. `grit` is how many more blows they can take. `stun` counts down while they cannot do anything. */
   act: Act; t: number; grit: number; stun: number;
   /** The id of the horse under them, or 0. */ horse: number;
+  /** Wounds they can still take. Only steel and arrows cost any. `calm` is seconds since the last one. */ hp: number; calm: number;
+  /** What they fight with, whether it is in their hand, and seconds until they can use it again. */ arm: Arm; out: boolean; cool: number;
+  /** Seconds since they died, or 0 for the living. */ dead: number;
+  /** Which face and clothes they have. */ look: number;
   /** The last thing they said, and how long it still hangs in the air. */ said: string; sayT: number;
 }
-export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle';
+export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle' | 'loot' | 'buy';
 export interface Player extends Person {
   purse: number;
   /** What the Use button would do just now, and to whom. */ offer: { use: Use; to: number; text: string } | null;
   /** How close they are to being collared, 0 to 1, and seconds still to serve in the stocks. */ held: number; stocks: number;
   heal: number;
+  arrows: number; /** Seconds the bow has been drawn, and where it points. */ pull: number; ay: number; ap: number;
+  /** Which of the three swings this is, whether another was asked for, and seconds left of one made from the saddle. */ swing: number; more: boolean; cut: number;
+  /** Seconds a reeve's man has been looking at a bare blade. */ warned: number;
+  /** What will be said of them. */ deeds: { folk: number; bandits: number; victim: string }; by: string;
 }
 /** live: going about the day. cry: shouting. fetch: running for a reeve's man. chase, flee, gather (at the stocks), dodge: as they sound. */
 export type Mode = 'live' | 'cry' | 'fetch' | 'chase' | 'flee' | 'gather' | 'dodge';
@@ -39,16 +48,21 @@ export interface Folk extends Person {
   /** They know what you did, and saw or heard it. */ knows: boolean;
   /** Seconds they will go on thinking badly of you. */ wary: number;
   /** The way they jumped. */ jx: number; jz: number;
+  /** For the dead: seconds until somebody takes their place. */ back: number;
 }
+/** A bandit is a person with a camp in place of a day. Camp 2 is the road after dark. */
+export interface Bandit extends Folk { camp: number }
+export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; harm: number; by: number; name: string; /** Seconds it will go on lying there, or 0 in flight. */ rest: number }
+export interface Grave { name: string; x: number; z: number }
 export interface Horse extends Body { name: string; /** 0 for one tied up in the street, a player's id, or a reeve's man's id. */ owner: number; rider: number; mode: 'wait' | 'come'; way: [number, number][]; wayT: number; hx: number; hz: number; hf: number; coat: number }
-export type EventKind = 'step' | 'hoof' | 'splash' | 'whistle' | 'neigh' | 'swish' | 'thud' | 'fall' | 'shout' | 'bell' | 'coin' | 'throw' | 'splat' | 'say' | 'clink' | 'caught' | 'free' | 'away' | 'note';
+export type EventKind = 'step' | 'hoof' | 'splash' | 'whistle' | 'neigh' | 'swish' | 'thud' | 'fall' | 'shout' | 'bell' | 'coin' | 'throw' | 'splat' | 'say' | 'clink' | 'caught' | 'free' | 'away' | 'note' | 'steel' | 'slash' | 'cut' | 'slain' | 'pull' | 'loose' | 'stuck' | 'died';
 /** Something that happened during a step, for eyes and ears. `n` is a strength or a choice, and `s` is words for the screen. */
 export interface Ev { kind: EventKind; x: number; z: number; n: number; s: string; who: number }
 export interface Thrown { x: number; y: number; z: number; vx: number; vy: number; vz: number; kind: number }
 /** The hue and cry. In law everyone who hears it must take it up, so it goes from mouth to mouth instead of appearing from nowhere. */
-export interface Cry { on: boolean; /** Whose blood is up for. */ who: number; heat: number; t: number; /** Seconds since anyone in it could see you. */ lost: number; x: number; z: number; voices: number; what: string }
+export interface Cry { on: boolean; /** Whose blood is up for. */ who: number; heat: number; t: number; /** Seconds since anyone in it could see you. */ lost: number; x: number; z: number; voices: number; what: string; /** 1 once steel has drawn blood, 2 once it has killed. */ blood: number }
 export interface Nugget { x: number; z: number; y: number; back: number }
-export type Trade = 'digger' | 'merchant' | 'reeve' | 'monk' | 'washer' | 'smith' | 'lady' | 'drover';
+export type Trade = 'digger' | 'merchant' | 'reeve' | 'monk' | 'washer' | 'smith' | 'lady' | 'drover' | 'bandit';
 
 export type Weather = 'clear' | 'rain' | 'fog';
 export interface Sky {
@@ -58,7 +72,7 @@ export interface Sky {
   /** 0 to 1. Rain and fog ease in and out; wet lags behind rain, so puddles outlast it. */
   rain: number; fog: number; wet: number;
 }
-export interface World { seed: number; rng: number; tick: number; sky: Sky; players: Player[]; folk: Folk[]; horses: Horse[]; cry: Cry; thrown: Thrown[]; nuggets: Nugget[]; /** Cleared at the start of every step. */ events: Ev[] }
+export interface World { seed: number; rng: number; tick: number; sky: Sky; players: Player[]; folk: Folk[]; horses: Horse[]; bandits: Bandit[]; /** Seconds until the road is dangerous again. */ ambush: number; arrows: Arrow[]; graves: Grave[]; /** What the last stranger is remembered for. */ tale: { kind: 'none' | 'murder' | 'hero'; victim: string }; cry: Cry; thrown: Thrown[]; nuggets: Nugget[]; /** Cleared at the start of every step. */ events: Ev[] }
 
 export const STEP = 1 / 60;
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);

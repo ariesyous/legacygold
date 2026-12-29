@@ -1,31 +1,36 @@
 /** The cast: how each person is put together, and how they move. People face +z with their feet at 0, about 1.8 m tall. */
-import type { Act, Trade } from '../../sim/types';
+import { clamp, type Act, type Arm, type Trade } from '../../sim/types';
 import { type Geo, Kind, type Paint, rand, tone } from '../geo';
 import { T } from '../textures';
 
-export const BONES = 15;
-const [HIPS, TORSO, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, CAPE, TOOL, BACK, MUG] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+export const BONES = 18;
+const [HIPS, TORSO, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, CAPE, TOOL, BACK, MUG, BLADE, BOW, BELT] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 /** Each bone's parent and where it joins on. */
 type Joints = [number, number, number, number][];
 const JOINTS: [number, number, number, number][] = [
   [-1, 0, 0.87, 0], [HIPS, 0, 0.05, 0], [TORSO, 0, 0.53, 0.01], [TORSO, -0.225, 0.45, 0], [ARM_L, 0, -0.29, 0], [TORSO, 0.225, 0.45, 0], [ARM_R, 0, -0.29, 0],
   [HIPS, -0.105, 0, 0], [LEG_L, 0, -0.41, 0], [HIPS, 0.105, 0, 0], [LEG_R, 0, -0.41, 0], [TORSO, 0, 0.46, -0.1],
   // Things in the hand and things on the back, which come and go.
-  [FORE_R, 0, 0, 0], [TORSO, 0, 0, 0], [FORE_R, 0, 0, 0],
+  [FORE_R, 0, -0.28, 0], [TORSO, 0, 0, 0], [FORE_R, 0, 0, 0], [FORE_R, 0, -0.28, 0], [FORE_L, 0, -0.28, 0], [HIPS, 0, 0, 0],
 ];
 
 export interface Look {
   skin: number; hair: number; tunic: number; legs: number; boots: number;
   hat: 'none' | 'brim' | 'hood' | 'coif' | 'helm' | 'veil' | 'cap' | 'tonsure'; hatC: number;
   skirt: 'none' | 'tunic' | 'coat' | 'robe'; skirtC: number;
-  cape?: number; scarf?: number; apron?: number; beard?: boolean; tool?: 'pick' | 'fork' | 'staff' | 'spear' | 'basket' | 'hammer' | 'sword'; stout: number; tall: number;
+  cape?: number; scarf?: number; apron?: number; beard?: boolean; tool?: 'pick' | 'fork' | 'staff' | 'spear' | 'basket' | 'hammer' | 'sword'; arms?: Arm[]; mask?: number; stout: number; tall: number;
 }
 const SKINS = [0xd9a27c, 0xc48a62, 0x9a6848, 0x74492f, 0xe0b08c], HAIRS = [0x3a2a22, 0x6a4428, 0x8a5a38, 0x2a2630, 0x8d8780];
 
 /** You: a wide hat and an oilskin coat, the outline of every stranger who ever rode into a town like this. */
-export const HERO: Look = { skin: 0xcf9870, hair: 0x3a2a22, tunic: 0x54707a, legs: 0x4d4038, boots: 0x33261f, hat: 'brim', hatC: 0x47352a, skirt: 'coat', skirtC: 0x3c5a66, cape: 0x3c5a66, scarf: 0xb0402c, tool: 'sword', stout: 1, tall: 1 };
+export const HERO: Look = { skin: 0xcf9870, hair: 0x3a2a22, tunic: 0x54707a, legs: 0x4d4038, boots: 0x33261f, hat: 'brim', hatC: 0x47352a, skirt: 'coat', skirtC: 0x3c5a66, cape: 0x3c5a66, scarf: 0xb0402c, tool: 'sword', arms: ['sword', 'bow'], stout: 1, tall: 1 };
+/** Every stranger after the first is somebody else, but the hat and the coat are always of a kind. */
+export function hero(n: number): Look {
+  if (!n) return HERO; const r = (k: number) => rand(n * 17 + k), from = (l: number[], k: number) => l[Math.floor(r(k) * l.length)], coat = [0x6a3b35, 0x4a5a3c, 0x5a4a6a, 0x4f4a44, 0x3c5a66][n % 5];
+  return { ...HERO, skin: from(SKINS, 1), hair: from(HAIRS, 2), skirtC: coat, cape: coat, tunic: from([0x7d5a44, 0x54707a, 0x6a6048], 3), hatC: from([0x47352a, 0x5a4a3c, 0x33303a, 0x6a4a34], 4), scarf: from([0xb0402c, 0x4d6a5c, 0xc8bca2, 0x5f4a6a], 5), beard: r(6) > 0.6, stout: 0.95 + r(7) * 0.12, tall: 0.96 + r(8) * 0.07 };
+}
 
-export function lookOf(trade: Trade, n: number): Look {
+export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
   const r = (k: number) => rand(n * 13 + k), from = <V,>(l: V[], k: number) => l[Math.floor(r(k) * l.length)];
   const base: Look = { skin: from(SKINS, 1), hair: from(HAIRS, 2), tunic: from([0x7d5a44, 0x6a6048, 0x84705a, 0x5f5e58], 3), legs: from([0x4a4038, 0x5a4a3c, 0x3f434c], 4), boots: 0x3a2b22, hat: 'none', hatC: 0x6a553f, skirt: 'tunic', skirtC: 0, stout: 0.94 + r(5) * 0.16, tall: 0.95 + r(6) * 0.09 };
   const out = ((): Partial<Look> => {
@@ -37,6 +42,7 @@ export function lookOf(trade: Trade, n: number): Look {
       case 'washer': return { tunic: 0x9c8f7a, skirt: 'robe', skirtC: 0x6d5560, apron: 0xc8bca2, hat: 'coif', hatC: 0xc8bca2, tool: 'basket' };
       case 'smith': return { tunic: 0x5c5650, apron: 0x6a4630, hat: 'none', tool: 'hammer', stout: 1.18 };
       case 'lady': return { tunic: 0x6d2f42, skirt: 'robe', cape: 0x3a2c40, hat: 'veil', hatC: 0xc9bfae };
+      case 'bandit': return { tunic: from([0x4a4f3c, 0x5a4038, 0x43444e], 7), legs: 0x3a332e, skirt: from(['tunic', 'coat'] as const, 8) as Look['skirt'], skirtC: from([0x3f3a34, 0x4d3a30, 0x384038], 9), hat: from(['hood', 'brim', 'hood', 'none'] as const, 10) as Look['hat'], hatC: from([0x3a3a34, 0x4a332c, 0x2f3138], 11), mask: from([0x7a2f28, 0x2f2b30, 0x5f5546], 12), scarf: 0x4d2f2a, beard: r(13) > 0.7, arms: [arm] };
       case 'drover': return { tunic: 0x7a6a50, hat: 'brim', hatC: 0x7d6648, skirt: 'coat', skirtC: 0x5d4b3a, tool: 'fork', scarf: from([0x8a4a36, 0x4d6a5c], 7), beard: r(8) > 0.6 };
     }
   })();
@@ -59,6 +65,7 @@ export function person(g: Geo, row: number, l: Look) {
   on(HEAD); g.place(0, 0, 0, 0, () => {
   g.tube(0, 0, 0, 0.055, 0.055, 0.055, 0.055, 0.12, 6, S); g.ball(0, 0.155, 0.01, 0.112, 0.142, 0.122, S, { n: 8 }); g.box(0, 0.14, 0.135, 0.035, 0.05, 0.04, S);
   for (const e of [-1, 1]) g.box(e * 0.045, 0.172, 0.122, 0.03, 0.026, 0.02, { c: 0x1c1720, t: T.skin });
+  if (l.mask !== undefined) { g.ball(0, 0.095, 0.035, 0.118, 0.085, 0.112, C(l.mask), { n: 8 }); }
   if (l.beard) { g.ball(0, 0.075, 0.06, 0.1, 0.09, 0.085, H, { n: 7 }); }
   if (l.hat !== 'helm' && l.hat !== 'coif' && l.hat !== 'veil') { g.ball(0, 0.185, -0.025, 0.125, 0.135, 0.125, H, { n: 8 }); if (l.hat === 'tonsure') g.ball(0, 0.245, -0.02, 0.085, 0.09, 0.085, S, { n: 7 }); }
   const K = C(l.hatC);
@@ -78,14 +85,24 @@ export function person(g: Geo, row: number, l: Look) {
   }
   if (l.cape !== undefined) { on(TORSO).tube(0, 0.41, -0.01, 0.285 * s, 0.185, 0.13, 0.11, 0.2, 8, C(tone(l.cape, 1.12))); on(CAPE); for (const [y0, y1, a, b, c] of [[0, -0.42, 0.2, 0.235, 1], [-0.42, -0.88, 0.235, 0.31, 0.86]]) { const z = (y: number) => -0.05 + y * 0.1; g.convex([[-a * s, y0, z(y0)], [a * s, y0, z(y0)], [b * s, y1, z(y1)], [-b * s, y1, z(y1)], [-a * 0.7 * s, y0, z(y0) - 0.09], [a * 0.7 * s, y0, z(y0) - 0.09], [b * 0.7 * s, y1, z(y1) - 0.1], [-b * 0.7 * s, y1, z(y1) - 0.1]], [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]], [0, 0, 0], C(tone(l.cape, c)), { round: true }); } }
   const hand = -0.28;
-  if (l.tool === 'pick') { on(TOOL).pole([0, hand, -0.32], [0, hand, 0.62], 0.024, W); g.pole([0, hand - 0.3, 0.52], [0, hand, 0.62], 0.032, M); g.pole([0, hand, 0.62], [0, hand + 0.28, 0.54], 0.032, M); on(BACK).pole([0.22, -0.18, -0.2], [-0.16, 0.62, -0.18], 0.022, W); g.pole([-0.36, 0.44, -0.18], [-0.14, 0.62, -0.19], 0.03, M); g.pole([-0.14, 0.62, -0.19], [0.1, 0.68, -0.18], 0.03, M); g.box(-0.04, 0.2, -0.17, 0.26, 0.28, 0.1, C(0x6a5a44)); }
-  if (l.tool === 'fork') { on(TOOL).pole([0, hand, -0.4], [0, hand, 0.95], 0.022, W); for (const x of [-0.08, 0, 0.08]) g.pole([x, hand, 0.95], [x, hand - 0.03, 1.25], 0.012, M); }
+  if (l.tool === 'pick') { on(TOOL).pole([0, 0, -0.32], [0, 0, 0.62], 0.024, W); g.pole([0, -0.3, 0.52], [0, 0, 0.62], 0.032, M); g.pole([0, 0, 0.62], [0, 0.28, 0.54], 0.032, M); on(BACK).pole([0.22, -0.18, -0.2], [-0.16, 0.62, -0.18], 0.022, W); g.pole([-0.36, 0.44, -0.18], [-0.14, 0.62, -0.19], 0.03, M); g.pole([-0.14, 0.62, -0.19], [0.1, 0.68, -0.18], 0.03, M); g.box(-0.04, 0.2, -0.17, 0.26, 0.28, 0.1, C(0x6a5a44)); }
+  if (l.tool === 'fork') { on(TOOL).pole([0, 0, -0.4], [0, 0, 0.95], 0.022, W); for (const x of [-0.08, 0, 0.08]) g.pole([x, 0, 0.95], [x, -0.03, 1.25], 0.012, M); }
   on(MUG).tube(0, hand, 0.09, 0.055, 0.055, 0.062, 0.062, 0.14, 7, { c: 0x8c6a48, t: T.planks }); g.box(0, hand + 0.07, 0.09, 0.1, 0.03, 0.1, C(0xd8ccb0));
-  if (l.tool === 'staff') on(TOOL).pole([0.02, hand - 0.62, 0.1], [0, hand + 0.95, 0.06], 0.024, W);
-  if (l.tool === 'spear') { on(TOOL).pole([0.02, hand - 0.6, 0.08], [0, hand + 1.45, 0.04], 0.022, W); g.convex([[-0.05, 0, 0], [0.05, 0, 0], [0, 0, 0.02], [0, 0, -0.02], [0, 0.26, 0], [0, -0.06, 0]], [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [0, 2, 5], [2, 1, 5], [1, 3, 5], [3, 0, 5]], [0, hand + 1.5, 0.04], M); }
+  if (l.tool === 'staff') on(TOOL).pole([0.02, -0.62, 0.1], [0, 0.95, 0.06], 0.024, W);
+  if (l.tool === 'spear') { on(TOOL).pole([0.02, -0.6, 0.08], [0, 1.45, 0.04], 0.022, W); g.convex([[-0.05, 0, 0], [0.05, 0, 0], [0, 0, 0.02], [0, 0, -0.02], [0, 0.26, 0], [0, -0.06, 0]], [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [0, 2, 5], [2, 1, 5], [1, 3, 5], [3, 0, 5]], [0, 1.5, 0.04], M); }
   if (l.tool === 'basket') { on(FORE_L).tube(0.02, hand - 0.08, 0.08, 0.13, 0.16, 0.18, 0.21, 0.17, 8, { c: 0x94744e, t: T.straw }); g.ball(0.02, hand + 0.02, 0.08, 0.15, 0.08, 0.17, C(0xb8b2a4), { n: 7 }); }
   if (l.tool === 'hammer') { on(FORE_R).pole([0, hand, -0.06], [0, hand, 0.34], 0.02, W); g.box(0, hand, 0.34, 0.09, 0.17, 0.09, M); }
-  if (l.tool === 'sword') { on(HIPS).box(-0.21 * s, -0.16, -0.12, 0.045, 0.74, 0.06, { c: 0x33261f, t: T.skin }, { rx: 0.5 }); g.box(-0.21 * s, 0.14, 0.045, 0.06, 0.035, 0.17, M, { rx: 0.5 }); g.box(-0.21 * s, 0.22, 0.09, 0.035, 0.15, 0.035, W, { rx: 0.5 }); }
+  if (l.arms?.includes('sword')) {
+    // Too broad and too bright for a real sword, so that it still reads as one at three pixels wide.
+    on(BLADE).box(0, 0, 0, 0.035, 0.04, 0.22, W); g.box(0, 0, 0.12, 0.2, 0.05, 0.04, M); g.box(0, 0, 0.53, 0.03, 0.085, 0.8, { c: 0xcfd6e0, t: T.skin, k: Kind.metal }); g.box(0, 0, 0.96, 0.025, 0.045, 0.1, { c: 0xcfd6e0, t: T.skin, k: Kind.metal });
+  }
+  if (l.arms?.includes('club')) { on(BLADE).pole([0, 0, -0.14], [0, 0, 0.42], 0.03, W); g.pole([0, 0, 0.36], [0, 0, 0.78], 0.062, W); for (const a of [0, 2.1, 4.2]) g.box(Math.sin(a) * 0.07, Math.cos(a) * 0.07, 0.66, 0.04, 0.04, 0.05, M); }
+  if (l.arms?.includes('bow')) {
+    const Y: Paint = { c: 0x7a5234, t: T.beam }, string: Paint = { c: 0xd8ccb0, t: T.skin }; on(BOW); for (const e of [-1, 1]) { g.pole([0, 0, 0], [0, 0.05, e * 0.36], 0.028, Y); g.pole([0, 0.05, e * 0.36], [0, 0.24, e * 0.66], 0.02, Y); g.pole([0, 0.24, e * 0.66], [0, 0.5, 0], 0.008, string); } g.pole([0, -0.14, 0], [0, 0.5, 0], 0.012, string);
+    if (l.tool === 'sword') { on(BACK).pole([0.3, -0.24, -0.17], [0.12, 0.2, -0.22], 0.024, Y); g.pole([0.12, 0.2, -0.22], [-0.24, 0.62, -0.17], 0.024, Y); g.pole([0.3, -0.24, -0.17], [-0.24, 0.62, -0.17], 0.008, string); }
+    on(TORSO).pole([0.16, 0.02, -0.19], [0.24, 0.42, -0.21], 0.06, { c: 0x4a3226, t: T.skin }); for (const [x, y] of [[0.22, 0.55], [0.27, 0.53], [0.25, 0.6]]) g.pole([x - 0.02, y - 0.15, -0.21], [x, y, -0.21], 0.016, C(0xc8bca2));
+  }
+  if (l.tool === 'sword') { on(HIPS).box(-0.21 * s, -0.16, -0.12, 0.045, 0.74, 0.06, { c: 0x33261f, t: T.skin }, { rx: 0.5 }); on(BELT); g.box(-0.21 * s, 0.14, 0.045, 0.06, 0.035, 0.17, M, { rx: 0.5 }); g.box(-0.21 * s, 0.22, 0.09, 0.035, 0.15, 0.035, W, { rx: 0.5 }); }
 }
 
 /** One pose: a turn about x, y and z for each bone, and how far the hips have moved. */
@@ -119,17 +136,39 @@ export function pose(speed: number, frame: number, tick: number, l: Look): Pose 
   return { r, y: (run ? -0.03 + Math.abs(c) * 0.075 : -0.022 + Math.abs(c) * 0.026), z: 0 };
 }
 
+/** What a body has in its hands, beyond what it is doing. */
+export interface Extra { out?: boolean; swing?: number; /** Seconds left of a swing from the saddle. */ cut?: number; /** Whether a bow is drawn, how far round from where they face, and how high. */ bow?: boolean; twist?: number; pitch?: number }
 const LONG: Look['tool'][] = ['staff', 'spear'];
 /** What somebody looks like while they are doing something. `t` is how long they have been at it, and `up` is the pose they would otherwise be in. */
-export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift = 0): Pose {
+export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift = 0, x: Extra = {}): Pose {
   const long = LONG.includes(l.tool), hide: number[] = [];
   if (act !== 'drink') hide.push(MUG);
-  if (long ? !['none', 'talk', 'cry', 'hurt'].includes(act) : act !== 'swing') hide.push(TOOL);
+  const bends = act === 'aim' || !!x.bow, archer = l.arms?.length === 1 && l.arms[0] === 'bow', steel = !!x.out && !!l.arms?.some((a) => a !== 'bow') && !bends && act !== 'dead' && act !== 'down';
+  if (!steel) hide.push(BLADE); else hide.push(BELT); if (!(bends || (archer && x.out && act !== 'dead'))) hide.push(BOW); else hide.push(BACK);
+  if (long ? !['none', 'talk', 'cry', 'hurt', 'strike'].includes(act) : act !== 'swing') hide.push(TOOL);
   if (!long && act === 'swing') hide.push(BACK);
-  if (act === 'none') return { ...up, hide };
+  if (act === 'none' && !steel) return { ...up, hide };
   const r = [...up.r], set = (b: number, x: number, y = 0, z = 0) => { r[b * 3] = x; r[b * 3 + 1] = y; r[b * 3 + 2] = z; }, legs = (a: number, k: number, wide = 0) => { set(LEG_L, a, 0, -wide); set(LEG_R, a, 0, wide); set(SHIN_L, k); set(SHIN_R, k); };
   const beat = Math.floor(t * 6) + n * 3, odd = beat % 2; let y = up.y, z = up.z; t = Math.floor(t * 15) / 15;
+  if (steel) { set(ARM_R, up.r[ARM_R * 3] * 0.35 - 0.42, 0, 0.22); set(FORE_R, -0.55); set(BLADE, 0.25); }
   switch (act) {
+    // Right to left, back again, and then down through the middle.
+    case 'slash': {
+      const k = t < 0.05 ? 0 : t < 0.12 ? 0.55 : 1, e = x.swing === 1 ? -1 : 1;
+      if (x.swing === 2) { set(TORSO, -0.25 + k * 0.85, 0.15); set(ARM_R, -2.9 + k * 2.1, 0, 0.1); set(FORE_R, -0.7 + k * 0.6); set(ARM_L, -2.4 + k * 1.7, 0.3, 0.1); set(FORE_L, -0.9); set(BLADE, 0.2 + k * 0.7); set(HEAD, 0.1 - k * 0.3); }
+      else { set(TORSO, 0.16, e * (0.85 - k * 1.6)); set(ARM_R, -1.35, e * (0.55 - k * 1.1), 0.1); set(FORE_R, -0.12); set(BLADE, 1.35); set(ARM_L, 0.35, 0, -0.55); set(FORE_L, -0.8); set(HEAD, 0, e * (-0.6 + k * 1.2)); }
+      set(LEG_L, -0.6); set(SHIN_L, 0.55); set(LEG_R, 0.5); set(SHIN_R, 0.15); set(CAPE, 0.45); y -= 0.08; break;
+    }
+    // Everybody else gives you time to see it.
+    case 'strike': {
+      const k = t < 0.36 ? 0 : t < 0.52 ? 1 : 0.7;
+      if (long) { set(TORSO, 0.1 + k * 0.28, 0.75 - k * 1.1); set(ARM_R, k ? -1.35 : 0.35, 0, 0.12); set(FORE_R, k ? -0.1 : -1.75); set(TOOL, Math.PI + (k ? 0 : 0.12)); set(ARM_L, -0.8 - k * 0.3, 0.3, -0.05); set(FORE_L, -0.8); }
+      else { set(TORSO, -0.22 + k * 0.72, 0.4 - k * 0.55); set(ARM_R, -2.75 + k * 1.95, 0, 0.18); set(FORE_R, -0.6 + k * 0.45); set(BLADE, k ? 0.8 : -0.35); set(ARM_L, -0.9 + k * 0.8, 0, -0.35); set(FORE_L, -0.7); }
+      set(LEG_L, -0.25 - k * 0.35); set(SHIN_L, 0.45); set(LEG_R, 0.4); set(SHIN_R, 0.2); y -= 0.05; break;
+    }
+    case 'draw': { set(TORSO, 0.08, -0.3); set(ARM_R, -0.62, -0.75, 0); set(FORE_R, -1.25); set(ARM_L, 0.1, 0, -0.2); if (steel) set(BLADE, -0.6); break; }
+    case 'aim': { const p = x.pitch ?? 0; set(TORSO, -0.03 - p * 0.3, 0.95); set(HEAD, -p * 0.5, -0.85); set(ARM_L, -1.52 - p * 0.7, -1.2); set(FORE_L, -0.04); set(ARM_R, -1.45 - p * 0.5, 0.95, 0); set(FORE_R, t < 0.12 ? -1.2 : -2.35); if (up.r[LEG_L * 3] > -0.2 && up.r[LEG_L * 3] < 0.2) { set(LEG_L, -0.2, 0, -0.1); set(LEG_R, 0.22, 0, 0.14); } break; }
+    case 'dead': { const k = Math.min(1, t / 0.4), e = k * k, over = n % 2 ? 1 : -1; r.fill(0); set(HIPS, over * 1.52 * e, 1.25 * k); set(HEAD, over < 0 ? 0.1 : -0.1, 0.7 * k); set(ARM_L, over < 0 ? -0.15 : -2.2 * k, 0, -0.75 * k); set(ARM_R, over < 0 ? -0.3 : -0.4, 0, 1.0 * k); set(FORE_L, -0.4 * k); set(FORE_R, -0.5 * k); set(LEG_L, 0, 0, -0.2 * k); set(LEG_R, over < 0 ? -0.3 * k : 0, 0, 0.1); set(SHIN_R, 0.5 * k); y = -0.68 * e; z = 0; break; }
     case 'talk': { const g = Math.floor(beat / 3) % 5; if (!long) { set(ARM_R, [-0.5, -0.7, -0.15, -0.55, -0.1][g], 0, [0.15, 0.3, 0.1, 0.2, 0.1][g]); set(FORE_R, [-1.3, -0.9, -0.3, -1.5, -0.2][g]); } set(ARM_L, [-0.1, -0.5, -0.4, -0.1, -0.6][g], 0, -0.15); set(FORE_L, [-0.3, -1, -1.2, -0.3, -1.3][g]); set(HEAD, 0.02 + odd * 0.05, [0, 0.12, 0, -0.12, 0.05][g]); break; }
     case 'cry': { set(ARM_L, -2.1, 0.5, -0.2); set(FORE_L, -1.6); if (!long) { set(ARM_R, -2.5 + odd * 0.35, 0, 0.25); set(FORE_R, -0.25); } set(TORSO, -0.08 + odd * 0.05); set(HEAD, -0.15); break; }
     case 'swing': {
@@ -147,7 +186,10 @@ export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift 
     case 'cower': { set(TORSO, 0.75); set(HEAD, 0.4); legs(-1.1, 1.5, 0.05); set(ARM_L, -2.2, 0, 0.2); set(ARM_R, -2.2, 0, -0.2); set(FORE_L, -1.5); set(FORE_R, -1.5); y -= 0.3; break; }
     // Bent double, with head and hands through the board.
     case 'stocks': { const w = Math.sin(t * 9) * Math.max(0, 0.5 - t) * 0.5; set(TORSO, 0.98, w); set(HEAD, -0.72 + (odd && beat % 9 < 2 ? 0.1 : 0), beat % 22 < 6 ? 0.35 : beat % 22 < 11 ? -0.3 : 0); set(ARM_L, -2.45, 0, 0.38); set(ARM_R, -2.45, 0, -0.38); set(FORE_L, -0.15); set(FORE_R, -0.15); legs(-0.28, 0.42, 0.08); y -= 0.1; break; }
-    case 'ride': { legs(-1.02, 1.1, 0.42); set(TORSO, 0.1 + lift * 1.6, 0); set(HEAD, -0.05 - lift); set(ARM_L, -0.62, 0, 0.06); set(ARM_R, -0.62, 0, -0.06); set(FORE_L, -0.85); set(FORE_R, -0.85); set(CAPE, 0.12 + lift * 5); break; }
+    case 'ride': { legs(-1.02, 1.1, 0.42); set(TORSO, 0.1 + lift * 1.6, 0); set(HEAD, -0.05 - lift); set(ARM_L, -0.62, 0, 0.06); set(ARM_R, -0.62, 0, -0.06); set(FORE_L, -0.85); set(FORE_R, -0.85); set(CAPE, 0.12 + lift * 5);
+      if (x.bow) { const w = clamp(x.twist ?? 0, -2.1, 2.1), p = x.pitch ?? 0; set(TORSO, 0.02 - p * 0.3, clamp(w + 0.95, -1.9, 1.9)); const q = w - clamp(w + 0.95, -1.9, 1.9); set(ARM_L, -1.52 - p * 0.7, q); set(FORE_L, -0.04); set(ARM_R, -1.45, q + 1.9); set(FORE_R, -2.35); set(HEAD, 0, q + 0.1); }
+      else if (x.cut) { const k = clamp((0.34 - x.cut) / 0.16, 0, 1); set(TORSO, 0.2, 0.9 - k * 1.5); set(ARM_R, -1.0, 0.8 - k * 0.9, 0.55); set(FORE_R, -0.1); set(BLADE, 1.35); }
+      else if (steel) { set(ARM_R, -0.75, 0.35, 0.35); set(FORE_R, -0.5); set(BLADE, 0.1); } break; }
   }
   return { r, y, z, hide };
 }

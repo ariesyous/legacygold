@@ -1,5 +1,6 @@
 import type { View } from '../render/view';
-import { COLD, fine, SENTENCE } from '../sim/crime';
+import { cold, fine, SENTENCE } from '../sim/crime';
+import { MOST, WHOLE } from '../sim/fight';
 import { footing, placeAt } from '../sim/town';
 import type { Ev, Person, World } from '../sim/types';
 import { clock } from './panel';
@@ -10,28 +11,35 @@ const pence = (n: number) => (n === 1 ? '1 penny' : `${n} pence`);
 
 /** Words on top of the picture: where you are, what you could do, what people are saying, and how much trouble you are in. */
 export class Hud {
-  private tags: { box: HTMLElement; name: HTMLElement; words: HTMLElement; was: string; w: number; h: number }[] = []; private noteT = 0; private place = ''; private placeT = 0;
+  private tags: { box: HTMLElement; name: HTMLElement; words: HTMLElement; was: string; w: number; h: number }[] = []; private noteT = 0; private grave = ''; private place = ''; private placeT = 0;
   constructor(private view: View, private world: World) {
     for (let i = 0; i < 6; i++) { const box = document.createElement('div'), name = document.createElement('span'), words = document.createElement('q'); box.className = 'tag'; box.append(name, words); $('tags').append(box); this.tags.push({ box, name, words, was: '', w: 0, h: 0 }); }
   }
+  private up = 0; private off = 0;
   note(s: string) { text($('note'), s); $('note').classList.add('on'); this.noteT = 2.4; }
   happen(e: Ev) {
-    const c = $('curtain');
+    const c = $('curtain'), fall = (title: string, words: string, secs: number) => { text($('fate'), title); text($('verdict'), words); c.classList.remove('lift'); c.hidden = false; void c.offsetWidth; clearTimeout(this.up); clearTimeout(this.off); this.up = window.setTimeout(() => c.classList.add('lift'), secs * 1000); this.off = window.setTimeout(() => { c.hidden = true; }, secs * 1000 + 1200); };
+    if (e.kind === 'died') fall(e.n ? 'Taken' : 'Dead', `${e.s} Next morning, another stranger steps down in Penny Street.`, 4);
+    if (e.kind === 'cut' && e.who === this.world.players[0].id) { const h = $('sting'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); }
     if (e.kind === 'note') this.note(e.s);
     if (e.kind === 'coin' && e.s) this.note(e.s);
     if (e.kind === 'away') this.note('They have lost you');
     if (e.kind === 'free') this.note('Let that be a lesson');
-    if (e.kind === 'caught') { text($('verdict'), e.n ? `${e.s}. The reeve keeps your ${pence(e.n)}, and the street keeps you a while.` : `${e.s}. You have no purse to take, so the street will have to do.`); c.classList.remove('lift'); c.hidden = false; void c.offsetWidth; setTimeout(() => c.classList.add('lift'), 1700); setTimeout(() => { c.hidden = true; }, 2900); }
+    if (e.kind === 'caught') fall('Taken', e.n ? `${e.s}. The reeve keeps your ${pence(e.n)}, and the street keeps you a while.` : `${e.s}. You have no purse to take, so the street will have to do.`, 1.7);
   }
   frame(k: number, dt: number, key: string) {
     const w = this.world, me = w.players[0], s = this.view.shot;
     if ((this.noteT -= dt) < 0) $('note').classList.remove('on');
     const o = $('offer'); o.hidden = !me.offer; if (me.offer) { text($('offerK'), key); text($('offerT'), me.offer.text); o.classList.toggle('bad', ['steal', 'pocket', 'lift'].includes(me.offer.use)); }
+    const hurt = me.hp < WHOLE && !me.dead; $('health').hidden = !hurt; if (hurt) { $('healthBar').style.transform = `scaleX(${Math.max(0, me.hp / WHOLE)})`; $('health').classList.toggle('low', me.hp < 3.5); }
+    $('cross').hidden = !(me.pull > 0) || this.view.look.id !== 'behind' || !!me.dead; $('cross').classList.toggle('full', me.pull > 0.7);
+    const ready = me.out || me.pull > 0; $('arrows').hidden = !ready && me.arrows >= MOST / 3; text($('arrows'), me.arrows === 1 ? '1 arrow' : `${me.arrows} arrows`); text($('hitB'), me.out ? 'Swing' : 'Punch'); $('drawB').setAttribute('aria-pressed', String(me.out));
+    const g = w.graves.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 1.7)?.name ?? ''; if (g !== this.grave) { this.grave = g; if (g) this.note(`Here lies ${g}`); }
     // Speech first, then whoever is close enough to know by name.
-    const list = w.folk.filter((f) => !f.inside || f.sayT > 0).map((f) => ({ f: f as Person, d: Math.hypot(f.x - me.x, f.z - me.z), loud: f.mode !== 'live' })).filter((q) => (q.f.sayT > 0 && q.d < (q.loud ? 30 : 15)) || q.d < 3).sort((a, b) => +(b.f.sayT > 0) - +(a.f.sayT > 0) || a.d - b.d);
+    const list = [...w.folk, ...w.bandits].filter((f) => !f.inside || f.sayT > 0).map((f) => ({ f: f as Person, d: Math.hypot(f.x - me.x, f.z - me.z), loud: f.mode !== 'live' })).filter((q) => (q.f.sayT > 0 && q.d < (q.loud ? 30 : 15)) || q.d < (q.f.dead ? 1.5 : 3)).sort((a, b) => +(b.f.sayT > 0) - +(a.f.sayT > 0) || a.d - b.d);
     const used: { x: number; y: number; w: number; h: number }[] = []; let i = 0;
     for (const { f, d } of list) {
-      if (i >= this.tags.length) break; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + (f.horse ? 2.95 : f.act === 'sit' ? 1.75 : f.act === 'down' ? 1 : 2.15), z]); if (p.d < 0.5 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.1) continue;
+      if (i >= this.tags.length) break; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + (f.horse ? 2.95 : f.act === 'sit' ? 1.75 : f.act === 'down' || f.dead ? 1 : 2.15), z]); if (p.d < 0.5 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.1) continue;
       const t = this.tags[i++]; text(t.name, d < 4.5 ? f.name : ''); text(t.words, f.sayT > 0 ? f.said : ''); t.box.hidden = false; const now = `${t.name.textContent}|${t.words.textContent}`; if (now !== t.was || !t.w) { t.was = now; t.w = t.box.offsetWidth; t.h = t.box.offsetHeight; } const bw = t.w, bh = t.h;
       const cx = Math.min(innerWidth - bw / 2 - 8, Math.max(bw / 2 + 8, (p.x * 0.5 + 0.5) * innerWidth)); let y = (0.5 - p.y * 0.5) * innerHeight;
       for (let n = 0; n < 4; n++) { const hit = used.find((u) => Math.abs(u.x - cx) < (u.w + bw) / 2 + 4 && y > u.y - u.h - 3 && y - bh < u.y + 3); if (!hit) break; y = hit.y - hit.h - 4; } if (y - bh < 4) { t.box.hidden = true; continue; } used.push({ x: cx, y, w: bw, h: bh });
@@ -41,8 +49,8 @@ export class Hud {
     const c = w.cry, cry = $('cry'); cry.hidden = !(c.on || me.stocks > 0);
     if (me.stocks > 0) { text($('cryName'), 'In the stocks'); text($('cryText'), `Let out in ${Math.ceil(me.stocks)} seconds`); $('cryBar').style.transform = `scaleX(${me.stocks / SENTENCE})`; }
     else if (c.on) {
-      text($('cryName'), 'Hue and cry'); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : away ? 'Out of sight. Stay hidden' : `${c.voices} ${c.voices === 1 ? 'voice' : 'voices'} after you, fine ${pence(fine(w))}`);
-      $('cryBar').style.transform = `scaleX(${me.held > 0 ? me.held : away ? 1 - c.lost / COLD : 1})`;
+      text($('cryName'), c.blood > 1 ? 'Murder' : 'Hue and cry'); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : away ? 'Out of sight. Stay hidden' : `${c.voices} ${c.voices === 1 ? 'voice' : 'voices'} after you, ${c.blood > 1 ? 'and no fine will do' : `fine ${pence(fine(w))}`}`);
+      $('cryBar').style.transform = `scaleX(${me.held > 0 ? me.held : away ? 1 - c.lost / cold(w) : 1})`;
     }
     cry.classList.toggle('held', me.held > 0); cry.classList.toggle('away', c.lost > 1 && me.stocks <= 0);
     if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); }

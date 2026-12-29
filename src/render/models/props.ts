@@ -52,10 +52,14 @@ const MAKE: Record<Prop['kind'], (g: Geo, n: number, p: Prop) => void> = {
     g.ball(0.7, 0.24, 0.5, 0.12, 0.1, 0.12, { c: 0x7d9a52 }, { n: 6 }); g.ball(-0.6, 0.22, 0.55, 0.1, 0.09, 0.1, { c: 0xa8402e }, { n: 6 });
   },
   stall(g, n) {
-    const A = [0xa8483a, 0x3f6f70, 0x8a5a78][n % 3], B = 0xcbbd9d;
+    const A = [0xa8483a, 0x3f6f70, 0x8a5a78, 0x5a6b45][n % 4], B = 0xcbbd9d;
     g.box(0, 0.5, 0.1, 3, 0.9, 1.1, { ...WOOD, c: 0x6f5642 }); g.box(0, 0.98, 0.1, 3.3, 0.1, 1.4, FLAT);
     for (const s of [-1, 1]) { g.box(s * 1.55, 1.3, 0.75, 0.11, 2.6, 0.11, OLD); g.box(s * 1.55, 1.15, -0.75, 0.11, 2.3, 0.11, OLD); }
     for (let i = 0; i < 6; i++) { g.box(-1.5 + i * 0.6, 2.52, 0, 0.6, 0.06, 2.1, { c: i % 2 ? A : B, t: T.cloth }, { rx: -0.16 }); g.box(-1.5 + i * 0.6, 2.58, 1.08, 0.6, 0.26, 0.05, { c: tone(i % 2 ? A : B, 0.9), t: T.cloth }); }
+    if (n === 3) { // The fletcher: sheaves of arrows on the board, and bows hung from the posts.
+      for (let t = 0; t < 4; t++) for (let i = 0; i < 6; i++) { const x = -1.15 + t * 0.76 + (i % 3) * 0.1, y = 1.09 + Math.floor(i / 3) * 0.08; g.pole([x, y, -0.35], [x, y, 0.5], 0.022, { c: 0x9a7a54, t: T.beam }); g.box(x, y, 0.5, 0.07, 0.07, 0.2, { c: [0xd8ccb0, 0xa8483a, 0xd8ccb0, 0x6a7a86][t], t: T.cloth }); g.box(x, y, -0.38, 0.05, 0.05, 0.09, IRON); }
+      for (const s of [-1, 1]) { g.pole([s * 1.55, 1.15, 0.86], [s * 1.38, 1.65, 0.9], 0.03, BEAM); g.pole([s * 1.38, 1.65, 0.9], [s * 1.55, 2.15, 0.86], 0.03, BEAM); } return;
+    }
     const goods = [[0xa8402e, 0xc06a30, 0x7d9a52], [0x9c9488, 0x6a7a86, 0x7a5a40], [0x7a8f4a, 0xb0603a, 0xd0c090]][n % 3];
     for (let t = 0; t < 3; t++) { g.box(-1 + t, 1.1, 0.25, 0.8, 0.16, 0.8, BEAM); for (let i = 0; i < 9; i++) g.ball(-1.24 + t + (i % 3) * 0.24, 1.23 + rand(i + t) * 0.06, 0.02 + Math.floor(i / 3) * 0.23, 0.12, 0.11, 0.12, { c: tone(goods[t], 0.85 + rand(i * 3 + t) * 0.35) }, { n: 5 }); }
   },

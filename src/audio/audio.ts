@@ -45,7 +45,7 @@ export class Audio {
 
   /** Something happened. */
   hear(e: Ev, w: World) {
-    if (!this.c || this.muted || this.c.state !== 'running') return; const far = { shout: 70, bell: 160, whistle: 90, neigh: 80, hoof: 45, clink: 48, say: 13, thud: 26, fall: 26, splat: 30 }[e.kind as string] ?? 24, { k, p } = this.place(e.x, e.z, far); if (k < 0.004 && !['caught', 'free', 'away', 'coin'].includes(e.kind)) return; const r = 0.92 + Math.random() * 0.16;
+    if (!this.c || this.muted || this.c.state !== 'running') return; const far = { shout: 70, bell: 160, whistle: 90, neigh: 80, hoof: 45, clink: 48, say: 13, thud: 26, fall: 26, splat: 30, cut: 34, slash: 22, steel: 26, loose: 34, stuck: 30, slain: 40 }[e.kind as string] ?? 24, { k, p } = this.place(e.x, e.z, far); if (k < 0.004 && !['caught', 'free', 'away', 'coin', 'died'].includes(e.kind)) return; const r = 0.92 + Math.random() * 0.16;
     switch (e.kind) {
       case 'step': { const g = this.to(k * (0.12 + e.n * 0.16), p), boards = footing(e.x, e.z) > 0.12 && Math.hypot(e.x, e.z) < 75; if (boards) this.tone(g, 'sine', 170 * r, 90, 0.07, 1.2); this.puff(g, 'lowpass', (boards ? 1500 : 800) * r, 200, 0.09, 1); break; }
       case 'hoof': { const g = this.to(k * (0.25 + e.n * 0.5), p); this.tone(g, 'sine', 150 * r, 55, 0.09, 1.1); this.puff(g, 'lowpass', 1300 * r, 260, 0.07, 0.7); this.tone(g, 'sine', 135 * r, 55, 0.08, 0.8, 0.075 + Math.random() * 0.02); break; }
@@ -60,6 +60,14 @@ export class Audio {
       case 'say': if (this.voices < 3) this.voice(this.to(k * 0.32, p), e.who, e.s, false); break;
       case 'bell': { const g = this.to(Math.max(0.12, k) * 0.3, p); for (let i = 0; i < 6; i++) for (const [m, a, s] of [[1, 1, 0.9], [2.42, 0.6, 0.5], [3.9, 0.35, 0.3], [5.4, 0.2, 0.16]]) this.tone(g, 'sine', 620 * m, 618 * m, s, a * 0.5, i * 0.21); break; }
       case 'clink': { const g = this.to(k * 0.24, p); for (const [f, a, s] of [[1720, 1, 0.5], [2890, 0.7, 0.35], [4630, 0.5, 0.18]]) this.tone(g, 'sine', f * r, f * r, s, a, 0, 0.001); this.puff(g, 'highpass', 3000, 2500, 0.03, 0.6); break; }
+      case 'steel': { const g = this.to(k * 0.2, p); this.puff(g, 'bandpass', e.n === 1 ? 2200 : 4200, e.n === 1 ? 5200 : 2000, 0.24, 0.9, 0, 5); if (e.n === 1) for (const f of [2350, 3870, 5600]) this.tone(g, 'sine', f * r, f * r, 0.55, 0.35, 0.16, 0.002); break; }
+      case 'slash': { const g = this.to(k * 0.4, p), deep = e.n === 2 ? 0.7 : 1; this.puff(g, 'bandpass', 650 * deep * r, 2600 * deep, 0.13, 1, 0, 1.6); this.puff(g, 'highpass', 4200, 6000, 0.09, 0.25, 0.02); break; }
+      case 'cut': { const g = this.to(k * 0.75, p); this.puff(g, 'lowpass', 2300 * r, 260, 0.1, 1.1); this.tone(g, 'sine', 190 * r, 60, 0.13, 0.9); this.puff(g, 'bandpass', 3400, 1500, 0.06, 0.5, 0, 2); break; }
+      case 'slain': { const g = this.to(k * 0.6, p); this.tone(g, 'sine', 120, 40, 0.5, 1); this.puff(g, 'lowpass', 600, 140, 0.35, 0.9, 0.24); break; }
+      case 'pull': { const g = this.to(k * 0.16, p); for (let i = 0; i < 5; i++) this.puff(g, 'bandpass', (500 + i * 90) * r, 420 + i * 90, 0.05, 0.9, i * 0.075, 7); break; }
+      case 'loose': { const g = this.to(k * 0.42, p); this.tone(g, 'triangle', 196 * r, 150, 0.22, 1, 0, 0.001); this.tone(g, 'triangle', 392 * r, 330, 0.09, 0.5, 0, 0.001); this.puff(g, 'highpass', 2400, 5200, 0.2, 0.35, 0.02); break; }
+      case 'stuck': { const g = this.to(k * e.n * 0.45, p); this.tone(g, 'sine', 420 * r, 180, 0.06, 1.1, 0, 0.001); this.puff(g, 'lowpass', 1900, 500, 0.05, 0.9); break; }
+      case 'died': { const g = this.to(0.3, 0); [220, 174.6, 146.8, 110].forEach((f, i) => this.pluck(g, f, 1, i * 0.42)); break; }
       case 'coin': { const g = this.to(0.16, 0); for (let i = 0; i < 2 + e.n; i++) { this.tone(g, 'sine', 2100 * (1 + i * 0.12), 2090 * (1 + i * 0.12), 0.28, 0.8, i * 0.07, 0.001); this.tone(g, 'sine', 5300, 5290, 0.12, 0.3, i * 0.07, 0.001); } break; }
       case 'caught': { const g = this.to(0.9, 0); this.tone(g, 'sine', 90, 34, 0.9, 1.2); this.puff(g, 'lowpass', 500, 120, 0.5, 0.8); this.puff(g, 'lowpass', 1800, 400, 0.12, 0.7, 0.55); break; }
       case 'free': case 'away': { const g = this.to(0.13, 0); [293.7, 440, 587.3].forEach((f, i) => this.pluck(g, f, 1, i * 0.13)); break; }

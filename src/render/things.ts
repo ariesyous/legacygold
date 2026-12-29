@@ -2,20 +2,24 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { ground } from '../sim/town';
+import { footing, ground } from '../sim/town';
 import type { World } from '../sim/types';
 import { Geo, Kind } from './geo';
 import { T } from './textures';
 
 const MOST = 24;
-/** Small things that come and go: vegetables in flight, and gold on the ground. */
+/** Small things that come and go: vegetables and arrows in flight, gold on the ground, new graves, and the sweep of a blade. */
 export class Things {
   readonly meshes: Mesh[]; private at: Float32Array[];
   constructor(scene: Scene, mat: ShaderMaterial) {
     const cabbage = new Geo(), turnip = new Geo(), egg = new Geo(), gold = new Geo();
     cabbage.ball(0, 0, 0, 0.15, 0.13, 0.15, { c: 0x7d9a52, t: T.cloth }, { n: 7, rough: 0.3 }); turnip.ball(0, 0, 0, 0.11, 0.11, 0.11, { c: 0xb06a7a, t: T.skin }, { n: 7 }); turnip.cyl(0, 0.14, 0, 0.03, 0.05, 0.12, 5, { c: 0x6f8a4a }); egg.ball(0, 0, 0, 0.06, 0.08, 0.06, { c: 0xe0d8c4, t: T.skin }, { n: 6 });
     gold.box(0.03, 0, 0, 0.19, 0.14, 0.15, { c: 0xf6b81c, k: Kind.gold }, { ry: 0.6, rz: 0.4 }); gold.box(-0.12, -0.03, 0.08, 0.11, 0.1, 0.1, { c: 0xf6b81c, k: Kind.gold }, { ry: 1.2 });
-    this.meshes = [cabbage, turnip, egg, gold].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
+    const arrow = new Geo(), sweep = new Geo(), grave = new Geo(), pale = { c: 0xf2ead8, t: T.skin }, stone = { c: 0x9a9691, t: T.rock };
+    arrow.pole([0, 0, -0.62], [0, 0, 0.06], 0.017, { c: 0x9a7a54, t: T.beam }); arrow.pole([0, 0, 0.02], [0, 0, 0.14], 0.03, { c: 0xa8b0bc, t: T.skin, k: Kind.metal }); arrow.box(0, 0, -0.54, 0.09, 0.012, 0.16, pale); arrow.box(0, 0, -0.54, 0.012, 0.09, 0.16, pale);
+    for (let i = 0; i < 9; i++) { const a = -0.95 + i * 0.24, thick = 0.04 + Math.sin(((i + 0.5) / 9) * Math.PI) * 0.34; sweep.box(Math.sin(a) * 1.35, 0, Math.cos(a) * 1.35, 0.35, 0.02 + thick * 0.22, thick, pale, { ry: a }); }
+    grave.box(0, 0.42, 0, 0.62, 0.85, 0.16, stone); grave.ball(0, 0.86, 0, 0.31, 0.17, 0.08, stone, { n: 8 }); grave.ball(0, 0, 0.95, 0.42, 0.24, 0.9, { c: 0x5a4030, t: T.mud }, { n: 7 });
+    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
     this.at = this.meshes.map((m) => { const a = new Float32Array(MOST * 16); m.thinInstanceSetBuffer('matrix', a, 16, false); return a; });
   }
   update(w: World, time: number) {
@@ -24,6 +28,19 @@ export class Things {
       this.meshes[kind].thinInstanceBufferUpdated('matrix');
     };
     for (let k = 0; k < 3; k++) put(k, w.thrown.filter((t) => t.kind === k).map((t) => ({ ...t, spin: Math.floor(time * 12) * 0.8 })));
+    // These three can point any way: `yaw` round, `pitch` up, `roll` over.
+    const lay = (kind: number, list: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; k?: number }[]) => {
+      const a = this.at[kind]; a.fill(0); list.slice(0, MOST).forEach((q, i) => {
+        const [sy, cy, sp, cp, sr, cr] = [Math.sin(q.yaw), Math.cos(q.yaw), Math.sin(-q.pitch), Math.cos(q.pitch), Math.sin(q.roll), Math.cos(q.roll)], k = q.k ?? 1;
+        const X = [cy * cr + sy * sp * sr, cp * sr, -sy * cr + cy * sp * sr], Y = [-cy * sr + sy * sp * cr, cp * cr, sy * sr + cy * sp * cr], Z = [sy * cp, -sp, cy * cp];
+        a.set([X[0] * k, X[1] * k, X[2] * k, 0, Y[0], Y[1], Y[2], 0, Z[0] * k, Z[1] * k, Z[2] * k, 0, q.x, q.y, q.z, 1], i * 16);
+      }); this.meshes[kind].thinInstanceBufferUpdated('matrix');
+    };
+    lay(4, w.arrows.map((a) => ({ x: a.x, y: a.y, z: a.z, yaw: Math.atan2(a.vx, a.vz), pitch: Math.atan2(a.vy, Math.hypot(a.vx, a.vz)), roll: 0 })));
+    lay(5, w.players.filter((p) => (p.act === 'slash' && p.t > 0.05 && p.t < 0.2) || (p.cut > 0.1 && p.cut < 0.26)).map((p) => {
+      const s = p.horse ? 0 : p.swing, u = p.horse ? (0.26 - p.cut) / 0.16 : (p.t - 0.05) / 0.15; return { x: p.x, z: p.z, y: footing(p.x, p.z) + (p.horse ? 2 : 1.12), yaw: p.facing + (s === 2 ? 0 : (s === 1 ? 1 : -1) * (u - 0.5) * 0.8) + (p.horse ? 0.5 : 0), pitch: s === 2 ? 0 : -0.22, roll: s === 2 ? 1.3 : s === 1 ? -0.42 : 0.42, k: 0.9 + u * 0.2 };
+    }));
+    lay(6, w.graves.map((g, i) => ({ x: g.x, y: ground(g.x, g.z), z: g.z, yaw: Math.PI + ((i * 13) % 5 - 2) * 0.05, pitch: 0, roll: 0 })));
     put(3, w.nuggets.filter((n) => n.back <= 0).map((n) => ({ x: n.x, z: n.z, y: ground(n.x, n.z) + n.y, spin: 0 })));
   }
 }

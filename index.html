@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <title>Legacy Gold</title>
-  <meta name="claude:search" content="Legacy Gold, a playable pixel art demo set in a muddy medieval gold rush town. Walk or ride through Cutpurse Creek by keyboard, controller or touch, meet 25 townsfolk who work, drink and sleep by the clock, and steal, shove or brawl if you dare: anyone who sees you raises the hue and cry. Change the time of day, weather and drawing style." />
+  <meta name="claude:search" content="Legacy Gold, a playable pixel art demo set in a muddy medieval gold rush town. Walk or ride through Cutpurse Creek by keyboard, controller or touch, meet 26 townsfolk who work, drink and sleep by the clock, and fight bandits with sword and bow, or steal and brawl if you dare: anyone who sees you raises the hue and cry. Change the time of day, weather and drawing style." />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#120d10" />
   <meta name="description" content="A medieval gold rush town in pixels, lit for real, where every witness shouts." />
@@ -12,12 +12,14 @@
 <body>
   <canvas id="game" tabindex="0" aria-label="The town of Cutpurse Creek"></canvas>
   <div id="tags"></div>
-  <header id="top"><h1 id="place">Penny Street</h1><p><span id="hourT"></span> <span id="purse"></span></p></header>
+  <header id="top"><h1 id="place">Penny Street</h1><p><span id="hourT"></span> <span id="purse"></span> <span id="arrows"></span></p><i id="health" hidden role="img" aria-label="Health"><i id="healthBar"></i></i></header>
   <div id="cry" role="status" hidden><b id="cryName"></b><span id="cryText"></span><i><i id="cryBar"></i></i></div>
-  <p id="keys"><span><b>WASD</b> walk</span> <span><b>Shift</b> run or gallop</span> <span><b>E</b> use</span> <span><b>F</b> punch</span> <span><b>Q</b> shove</span> <span><b>R</b> whistle</span> <span><b>Drag</b> look</span></p>
+  <p id="keys"><span><b>WASD</b> walk</span> <span><b>Shift</b> run or gallop</span> <span><b>E</b> use</span> <span><b>F</b> punch or swing</span> <span><b>X</b> sword</span> <span><b>Right mouse or G</b> hold to aim the bow</span> <span><b>Q</b> shove</span> <span><b>R</b> whistle</span> <span><b>Drag</b> look</span></p>
+  <div id="cross" hidden></div>
+  <div id="sting"></div>
   <p id="note" role="status"></p>
   <button id="offer" hidden><b id="offerK">E</b><span id="offerT"></span></button>
-  <div id="pad"><button data-b="whistle">Whistle</button><button data-b="shove">Shove</button><button data-b="hit">Punch</button><button data-b="run" aria-pressed="false">Run</button></div>
+  <div id="pad"><button data-b="whistle">Whistle</button><button data-b="shove">Shove</button><button data-b="hit" id="hitB">Punch</button><button data-b="draw" id="drawB" aria-pressed="false">Sword</button><button data-b="bow">Bow</button><button data-b="run" aria-pressed="false">Run</button></div>
   <aside id="side">
     <button id="open" aria-expanded="false" aria-controls="bench">Look bench</button>
     <section id="bench" hidden>
@@ -33,7 +35,7 @@
       <p id="speed"></p>
     </section>
   </aside>
-  <div id="curtain" hidden><h2>Taken</h2><p id="verdict"></p></div>
+  <div id="curtain" hidden><h2 id="fate">Taken</h2><p id="verdict"></p></div>
   <div id="base"><div id="knob"></div></div>
   <div id="sorry" hidden></div>
   <script type="module" src="/src/main.ts"></script>

@@ -12,19 +12,20 @@ function start() {
   const canvas = $('game') as HTMLCanvasElement, world = createWorld(1849), view = new View(canvas, world), input = new Input(canvas, $('base'), $('knob')), audio = new Audio(), panel = new Panel(view, world, (n) => input.turn(n), () => audio.mute()), hud = new Hud(view, world);
   input.onKey = (c) => { if (/^Digit[123]$/.test(c)) panel.choose(+c[5] - 1); if (c === 'KeyH') document.body.classList.toggle('bare'); if (c === 'KeyM') $('quiet').click(); };
   $('offer').onclick = () => { input.tap('use'); canvas.focus(); };
-  for (const b of $('pad').querySelectorAll<HTMLButtonElement>('button')) b.onpointerdown = (e) => { e.preventDefault(); const t = b.dataset.b!; if (t === 'run') { input.hurry = !input.hurry; b.setAttribute('aria-pressed', String(input.hurry)); } else input.tap(t as 'hit'); };
+  for (const b of $('pad').querySelectorAll<HTMLButtonElement>('button')) b.onpointerdown = (e) => { e.preventDefault(); const t = b.dataset.b!; if (t === 'run') { input.hurry = !input.hurry; b.setAttribute('aria-pressed', String(input.hurry)); } else if (t === 'bow') input.shoot(); else input.tap(t as 'hit'); };
 
   canvas.focus({ preventScroll: true });
-  let last = performance.now(), owed = 0, time = 0, fps = 60, since = 0;
+  let last = performance.now(), owed = 0, time = 0, fps = 60, since = 0, stop = 0;
   function frame(dt: number) {
-    const me = world.players[0]; input.free = view.look.id === 'behind';
-    owed = Math.min(owed + dt, 0.1); time += dt; if (time > 50) $('keys').classList.add('off');
-    const f = input.frame(view.look.yaw); let tapped = false;
+    const me = world.players[0]; input.free = view.look.id === 'behind'; input.armed = me.out;
+    if (stop > 0) stop -= dt; else owed = Math.min(owed + dt, 0.1); time += dt; if (time > 50) $('keys').classList.add('off');
+    const f = input.frame(view.look.yaw); if (f.aim && !f.seek) Object.assign(f, view.aim(world)); let tapped = false;
     while (owed >= STEP) {
       step(world, [tapped ? f : { ...f, ...input.taps() }]); tapped = true; owed -= STEP;
       for (const e of world.events) {
         audio.hear(e, world); hud.happen(e);
-        if (e.kind === 'thud' || e.kind === 'fall') { const d = Math.hypot(e.x - me.x, e.z - me.z); if (d < 2.5) view.shake = Math.max(view.shake, 0.09 * e.n); } else if (e.kind === 'splat' && e.who === me.id) view.shake = 0.07;
+        if (e.kind === 'thud' || e.kind === 'fall') { const d = Math.hypot(e.x - me.x, e.z - me.z); if (d < 2.5) view.shake = Math.max(view.shake, 0.09 * e.n); } else if (e.kind === 'cut') { if (e.who === me.id) view.shake = Math.max(view.shake, 0.13); else if (e.s === String(me.id)) { view.shake = Math.max(view.shake, 0.05); stop = 0.05; } } // The world holds its breath for a moment when a blow lands.
+        else if (e.kind === 'splat' && e.who === me.id) view.shake = 0.07;
       }
     }
     view.render(world, owed / STEP, time, dt, input.turned(dt)); hud.frame(owed / STEP, dt, input.useKey); audio.around(world, { x: me.x, z: me.z, yaw: view.look.yaw });

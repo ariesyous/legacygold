@@ -117,8 +117,7 @@ export function noise(x: number, z: number): number {
   return (hash(ix, iz) * (1 - u) + hash(ix + 1, iz) * u) * (1 - v) + (hash(ix, iz + 1) * (1 - u) + hash(ix + 1, iz + 1) * u) * v;
 }
 
-/** Height of the ground. Flat in town, hills all round, and a bed cut for the creek. */
-export function ground(x: number, z: number): number {
+function hills(x: number, z: number): number {
   const r = Math.hypot(x, z * 1.05), off = Math.abs(z - creekZ(x));
   let h = smooth(74, 150, r) * 30 * (0.35 + 0.9 * noise(x * 0.022 + 9, z * 0.022 + 4));
   // The hill the gold came out of. It rises sharply behind the mouth of the mine.
@@ -127,6 +126,12 @@ export function ground(x: number, z: number): number {
   h += (noise(x * 0.09, z * 0.09) - 0.5) * 0.7 * smooth(40, 78, r);
   h *= smooth(6, 30, off);
   return h - 1.35 * (1 - smooth(CREEK - 1.4, CREEK + 1.6, off));
+}
+/** Where bandits live, off the ring trail. */
+export const CAMPS = [{ name: 'Crow Hollow', x: -112, z: 44 }, { name: 'Burnt Oak', x: 110, z: 43 }].map((c) => ({ ...c, y: hills(c.x, c.z) }));
+/** Height of the ground. Flat in town, hills all round, a bed cut for the creek, and level places to camp. */
+export function ground(x: number, z: number): number {
+  let h = hills(x, z); for (const c of CAMPS) { const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz < 400) h += (c.y - h) * (1 - smooth(9, 20, Math.hypot(dx, dz))); } return h;
 }
 export const onBridge = (x: number, z: number) => Math.abs(x - BRIDGE.x) < BRIDGE.half && Math.abs(z - creekZ(BRIDGE.x)) < 6.6;
 export const wading = (x: number, z: number) => Math.abs(z - creekZ(x)) < CREEK && !onBridge(x, z);
@@ -142,7 +147,7 @@ export interface Tree { kind: TreeKind; x: number; z: number; size: number; turn
 
 /** Boxes and circles that stop people. */
 export interface Block { x0: number; x1: number; z0: number; z1: number }
-export interface Post { x: number; z: number; r: number }
+export interface Post { x: number; z: number; r: number; /** Too tall to shoot over. */ tall?: boolean }
 
 const RADIUS: Partial<Record<PropKind, number>> = {
   lamp: 0.2, brazier: 0.45, barrel: 0.45, crate: 0.55, well: 1.15, trough: 0.8, cart: 1.3, hay: 0.8, woodpile: 0.9, spoil: 1.7, barrow: 0.6, sign: 0.2, grave: 0.35, rock: 0.9, stump: 0.4, orecart: 0.9, tent: 1.5, stocks: 0.8, bench: 0.5,
@@ -189,6 +194,13 @@ export const BLOCKS: Block[] = [
   ...PROPS.filter((q) => q.kind === 'sluice').map((q) => ({ x0: q.x - 0.5, x1: q.x + 0.5, z0: q.z - 3.6, z1: q.z + 3.6 })),
 ];
 
+/** Room for those who have not died yet. */
+export const PLOTS: P[] = Array.from({ length: 16 }, (_, i): P => [-73 + (i % 4) * 2.3, 21.8 + Math.floor(i / 4) * 3.1]);
+/** Things put up after the forest had grown, so that they do not move a single tree that they do not stand on. */
+const LATE: Prop[] = [p('stall', 19, -9.5, 0, 3), ...CAMPS.flatMap((c, k) => {
+  const at = (kind: PropKind, a: number, d: number, n = 0, turn = a + Math.PI) => p(kind, c.x + Math.sin(a) * d, c.z + Math.cos(a) * d, turn, n);
+  return [at('brazier', 0, 0), at('tent', 0.7 + k, 6.4, k), at('tent', 2.3 + k, 6.6, 2), at('tent', 3.8 + k, 6.2, 1), at('crate', 1.5 + k, 5.6), at('crate', 1.3 + k, 6.6, 1), at('barrel', 3.05 + k, 6.1), at('woodpile', 4.7 + k, 6.6), at('hitch', 5.5 + k, 8.4)];
+})];
 export const TREES: Tree[] = [], ROCKS: Prop[] = [];
 {
   const s = { rng: 1849 }, r = () => nextRandom(s);
@@ -215,16 +227,19 @@ export const TREES: Tree[] = [], ROCKS: Prop[] = [];
   for (const [x, z, n] of [[-30, 25.5, 0], [35.5, 27, 1], [-68, -12, 2], [1.4, -24.6, 3], [-22, -33, 1]]) TREES.push({ kind: 'oak', x, z, size: 1.15, turn: n, n });
 }
 
+for (const list of [TREES, ROCKS] as { x: number; z: number }[][]) for (let i = list.length - 1; i >= 0; i--) { const t = list[i]; if (CAMPS.some((c) => Math.hypot(c.x - t.x, c.z - t.z) < 11.5) || PLOTS.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 2.4) || Math.hypot(t.x - 19, t.z + 9.5) < 3.4) list.splice(i, 1); }
+PROPS.push(...LATE); BLOCKS.push({ x0: 17.3, x1: 20.7, z0: -10.4, z1: -8.6 });
+
 export const POSTS: Post[] = [
   ...[...PROPS, ...ROCKS].filter((q) => RADIUS[q.kind]).map((q) => ({ x: q.x, z: q.z, r: RADIUS[q.kind]! })),
   ...PROPS.filter((q) => q.kind === 'fence').flatMap((q) => [-0.7, 0, 0.7].map((o) => ({ x: q.x + Math.cos(q.turn) * o, z: q.z - Math.sin(q.turn) * o, r: 0.35 }))),
   ...PROPS.filter((q) => q.kind === 'hitch' || q.kind === 'washing').flatMap((q) => [-1.4, 1.4].map((o) => ({ x: q.x + Math.cos(q.turn) * o, z: q.z - Math.sin(q.turn) * o, r: 0.15 }))),
-  ...TREES.filter((t) => t.kind !== 'bush').map((t) => ({ x: t.x, z: t.z, r: (t.kind === 'oak' ? 0.55 : 0.32) * t.size })),
+  ...TREES.filter((t) => t.kind !== 'bush').map((t) => ({ x: t.x, z: t.z, r: (t.kind === 'oak' ? 0.55 : 0.32) * t.size, tall: true })),
 ];
 
 /** Somewhere to be, and what one does there. `seat` is where the body goes once it has walked up. `dry` is out of the rain. */
 export interface Spot { id: string; x: number; z: number; face: number; act: Act; inside?: boolean; dry?: boolean; loose?: boolean; seat?: P }
-const S = Math.PI, tents = PROPS.filter((q) => q.kind === 'tent'), sluices = PROPS.filter((q) => q.kind === 'sluice');
+const S = Math.PI, tents = PROPS.filter((q) => q.kind === 'tent' && Math.hypot(q.x, q.z) < 74), sluices = PROPS.filter((q) => q.kind === 'sluice');
 const seat = (id: string, x: number, z: number, face: number): Spot => ({ id, x: x + Math.sin(face) * 1.05, z: z + Math.cos(face) * 1.05, face, act: 'sit', seat: [x + Math.sin(face) * 0.05, z + Math.cos(face) * 0.05] });
 export const SPOTS: Spot[] = [
   ...BUILDINGS.map((b, i): Spot => { const [x, z] = facing(b), o = b.kind === 'smithy' || b.kind === 'stable' ? 1.2 : 0.75; return { id: `in${i}`, x: b.x + x * (b.d / 2 + o), z: b.z + z * (b.d / 2 + o), face: b.face * Q + S, act: 'none', inside: true, dry: true }; }),
@@ -235,6 +250,7 @@ export const SPOTS: Spot[] = [
   { id: 'spoilA', x: 66.9, z: 48.6, face: 2.3, act: 'swing' }, { id: 'spoilB', x: 51.8, z: 50.2, face: -2.4, act: 'swing' },
   { id: 'anvil', x: -54, z: -13.35, face: S, act: 'swing', dry: true }, { id: 'staves', x: 61, z: 9, face: 0, act: 'swing', dry: true },
   { id: 'stall0', x: -21, z: -10.7, face: 0, act: 'none', dry: true }, { id: 'stall1', x: -15.6, z: -10.7, face: 0, act: 'none', dry: true }, { id: 'stall2', x: -4.6, z: -11.7, face: 0, act: 'none', dry: true },
+  { id: 'stall3', x: 19, z: -11, face: 0, act: 'none', dry: true },
   { id: 'shopA', x: -21, z: -7.6, face: S, act: 'talk', loose: true }, { id: 'shopB', x: -15.6, z: -7.6, face: S, act: 'talk', loose: true }, { id: 'shopC', x: -4.6, z: -8.6, face: S, act: 'talk', loose: true },
   { id: 'well', x: -4.5, z: -17.85, face: S, act: 'stoop' }, { id: 'wash0', x: -1.5, z: creekZ(-1.5) + 4, face: S, act: 'stoop' }, { id: 'wash1', x: 0.6, z: creekZ(0.6) + 4, face: S, act: 'stoop' },
   { id: 'ale0', x: -13.4, z: 9.1, face: S, act: 'drink', dry: true }, { id: 'ale1', x: -4.4, z: 9.1, face: S - 0.5, act: 'drink', dry: true }, { id: 'ale2', x: -3, z: 9, face: S + 0.6, act: 'drink', dry: true }, { id: 'ale3', x: -11.8, z: 9, face: S + 0.8, act: 'drink', dry: true },
@@ -252,13 +268,15 @@ export const spotOf = (id: string) => { const i = INDEX.get(id); if (i === undef
 /** Where the stocks hold you, and which way you look out of them. */
 export const STOCKS = { x: -10.55, z: -12.95, facing: 0.15 };
 /** Loose gold, for those who look. Height is above the ground. */
-export const NUGGETS: [number, number, number][] = [[9.2, 8.3, 0.76], [62.8, 48.8, 0.1], [54.4, 52.6, 0.1], [23.4, -36, 0.1], [45.9, -37.6, 0.1], [-70.6, 22.4, 0.1], [2.2, -64.4, 0.1]];
+export const NUGGETS: [number, number, number][] = [[9.2, 8.3, 0.76], [62.8, 48.8, 0.1], [54.4, 52.6, 0.1], [23.4, -36, 0.1], [45.9, -37.6, 0.1], [-69.55, 22.4, 0.1], ...CAMPS.map((c): [number, number, number] => [c.x + 2.6, c.z - 3.4, 0.1]), [2.2, -64.4, 0.1]];
 /** Stolen from the front of a stall. */
 export const COUNTERS = PROPS.filter((q) => q.kind === 'stall').map((q) => ({ x: q.x, z: q.z + 1.35 }));
+/** The one that sells arrows. */
+export const FLETCHER = COUNTERS.length - 1;
 /** Names of places, for the corner of the screen. */
 export function placeAt(x: number, z: number): string {
   let best = '', near = 13; for (const b of BUILDINGS) if (b.name) { const d = Math.hypot(b.x - x, b.z - z) - b.w / 2; if (d < near - 7) { near = d + 7; best = b.name; } }
-  if (best) return best; if (Math.hypot(x + 12, z + 15) < 12) return 'The square'; if (Math.hypot(x - MINE.x, z - MINE.z) < 18) return 'The Saint Ore mine'; if (onBridge(x, z)) return 'Penny Bridge';
+  if (best) return best; for (const c of CAMPS) if (Math.hypot(x - c.x, z - c.z) < 17) return c.name; if (Math.hypot(x + 12, z + 15) < 12) return 'The square'; if (Math.hypot(x - MINE.x, z - MINE.z) < 18) return 'The Saint Ore mine'; if (onBridge(x, z)) return 'Penny Bridge';
   if (x > 10 && x < 60 && z < -12 && z > -34) return 'Tent row'; if (Math.abs(z - creekZ(x)) < 9) return 'Cutpurse Creek'; return Math.hypot(x, z) > 74 ? 'The ring trail' : Math.abs(z) < 7 ? 'Penny Street' : 'Back of town';
 }
 

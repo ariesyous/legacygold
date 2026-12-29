@@ -2,9 +2,9 @@
 import { ahead, apart, clear, towards, turnTo, walk } from './bodies';
 import { dismount, driveTo, horseOf, TROT } from './horse';
 import { go } from './paths';
-import { nextRandom, range } from './rng';
+import { nextRandom, pick, range } from './rng';
 import { chatter, hello, line, note, say } from './say';
-import { SPOTS, spotOf } from './town';
+import { PLOTS, SPOTS, spotOf } from './town';
 import { type Act, type Body, type Folk, type Person, STEP, type Trade, type World } from './types';
 
 /** Name, trade, whether they will stand up to you, and the day: an hour, then places to choose from. The last entry is bed, and lasts until morning. */
@@ -24,7 +24,7 @@ const CAST: [string, Trade, boolean, string][] = [
   ['Pell the Younger', 'drover', false, '6.5 hay|yard; 12 shopA|square1; 14 yard|hay; 18 fireB|fireC; 22 in9'],
   ['Sister Maud', 'monk', false, '5.5 chapel; 8.5 well|shopA; 12 in0; 13.5 chapel|graves; 18 in0'],
   ['Widow Tansy', 'washer', true, '7 porchB; 11 shopC|well; 13 porchB; 17 well|shopC; 19 porchB; 21 in6'],
-  ['Agnes Thorn', 'reeve', true, '14 watchF; 17.5 watchE; 20.5 watchB|watchC|watchD; 5 in1'],
+  ['Agnes Thorn', 'reeve', true, '14 watchF; 19.5 watchB|watchC|watchD; 5 in1'],
   ['Dunstan Rook', 'reeve', true, '8 watchF; 13 watchG; 18 watchH; 22.4 in1'],
   ['Osric Coppin', 'smith', false, '7 staves; 12.6 porchC; 13.6 staves; 18 in3|ale1|porchC; 21 in7'],
   ['Peg Lantern', 'digger', true, '5.5 mine; 11.5 spoilA; 14 mine; 17 fireB|fire2; 22 tent7'],
@@ -33,6 +33,7 @@ const CAST: [string, Trade, boolean, string][] = [
   ['Ines of the Ford', 'digger', true, '6 sluice3; 12.1 fireB|fireC; 13 sluice3; 18 in3|ale2|fireB; 22.4 tent9'],
   ['Tam Quill', 'merchant', false, '8 in4; 12 bench1; 13 in4; 17 assay; 19 in3|ale1; 22 in4'],
   ['Joan Withy', 'washer', false, '6.6 wash1; 12.2 line|well; 14.2 wash1; 17.4 line; 19.8 in16'],
+  ['Ysolt Reed', 'merchant', false, '7.6 stall3; 17.7 fireA|bench1; 21.5 in10'],
   ['Rafe Underhill', 'merchant', false, '7.4 stall2; 17.6 square2|bench0; 21.2 in15'],
 ];
 const PLANS = CAST.map(([, , , day]) => day.split(';').map((s) => { const [h, where] = s.trim().split(' '); return { h: +h, spots: where.split('|').map(spotOf) }; }));
@@ -45,24 +46,46 @@ export function plan(f: Folk, hour: number): number[] {
   let best = day[0], late = -1; for (const p of day) if (p.h <= h && p.h > late) { late = p.h; best = p; }
   if (late < 0) best = day.reduce((a, b) => (b.h > a.h ? b : a)); return best.spots;
 }
-const free = (w: World, f: Folk, i: number) => SPOTS[i].inside || SPOTS[i].loose || !w.folk.some((o) => o !== f && o.spot === i);
+const free = (w: World, f: Folk, i: number) => SPOTS[i].inside || SPOTS[i].loose || !w.folk.some((o) => o !== f && !o.dead && o.spot === i);
 export function act(p: Person, a: Act) { if (p.act !== a) { p.act = a; p.t = 0; } }
 /** Get up and stop whatever it was. */
 export function rouse(f: Folk) { if (f.there) { const s = SPOTS[f.spot]; if (s.seat || f.inside) { f.x = s.x; f.z = s.z; } } f.there = f.inside = false; f.way = []; f.stuck = 0; f.sx = f.x; f.sz = f.z; f.chatT = 0; act(f, 'none'); }
 export function live(f: Folk) { f.mode = 'live'; f.modeT = 0; f.way = []; f.stuck = 0; act(f, 'none'); }
 
-export function makeFolk(w: World): Folk[] {
-  const out: Folk[] = [];
-  CAST.forEach(([name, trade, bold], i) => {
-    const f: Folk = {
-      id: FIRST + i, name, trade, bold, x: 0, z: 0, px: 0, pz: 0, facing: 0, pf: 0, speed: 0, gone: 0, act: 'none', t: range(w, 0, 5), grit: trade === 'reeve' ? 4 : 3, stun: 0, horse: 0, said: '', sayT: 0,
-      pace: range(w, 1.35, 1.8), pocket: Math.floor(range(w, 2, trade === 'digger' ? 6 : 13)), mode: 'live', modeT: range(w, 10, 50), spot: 0, way: [], there: true, inside: false, stuck: 0, sx: 0, sz: 0, chat: 0, chatT: 0, shy: range(w, 0, 8), hear: 0, knows: false, wary: 0, jx: 0, jz: 0,
-    };
-    const all = plan(f, w.sky.hour).filter((s) => SPOTS[s].inside || SPOTS[s].loose || !out.some((o) => o.spot === s)); f.spot = all[Math.floor(nextRandom(w) * all.length)] ?? spotOf('square0');
-    const s = SPOTS[f.spot], [x, z] = s.seat ?? [s.x, s.z]; f.x = x; f.z = z; if (s.loose) { const a = i * 2.4; const nx = x + Math.sin(a) * 0.8, nz = z + Math.cos(a) * 0.8; if (clear(nx, nz, 0.35)) { f.x = nx; f.z = nz; } }
-    f.px = f.sx = f.x; f.pz = f.sz = f.z; f.facing = f.pf = s.face; f.inside = !!s.inside; f.act = s.act; out.push(f);
-  });
-  return out;
+/** Somebody new, not yet anywhere. */
+export function somebody(w: World, id: number, name: string, trade: Trade, bold: boolean, look: number): Folk {
+  return {
+    id, name, trade, bold, look, x: 0, z: 0, px: 0, pz: 0, facing: 0, pf: 0, speed: 0, gone: 0, act: 'none', t: range(w, 0, 5), grit: trade === 'reeve' ? 4 : 3, stun: 0, horse: 0, said: '', sayT: 0,
+    hp: BODY[trade] ?? 4, calm: 99, arm: trade === 'reeve' ? 'spear' : 'none', out: false, cool: 0, dead: 0, back: 0,
+    pace: range(w, 1.35, 1.8), pocket: Math.floor(range(w, 2, trade === 'digger' ? 6 : 13)), mode: 'live', modeT: range(w, 10, 50), spot: 0, way: [], there: true, inside: false, stuck: 0, sx: 0, sz: 0, chat: 0, chatT: 0, shy: range(w, 0, 8), hear: 0, knows: false, wary: 0, jx: 0, jz: 0,
+  };
+}
+/** What it takes to kill them, for those who are harder to kill than most. */
+export const BODY: Partial<Record<Trade, number>> = { reeve: 9, smith: 6, bandit: 7 };
+/** Put them where they would be at this hour. */
+export function place(w: World, f: Folk) {
+  const all = plan(f, w.sky.hour).filter((s) => free(w, f, s)); f.spot = all[Math.floor(nextRandom(w) * all.length)] ?? spotOf('square0');
+  const s = SPOTS[f.spot], [x, z] = s.seat ?? [s.x, s.z]; f.x = x; f.z = z; if (s.loose) { const a = (f.id - FIRST) * 2.4, nx = x + Math.sin(a) * 0.8, nz = z + Math.cos(a) * 0.8; if (clear(nx, nz, 0.35)) { f.x = nx; f.z = nz; } }
+  f.px = f.sx = f.x; f.pz = f.sz = f.z; f.facing = f.pf = s.face; f.there = true; f.inside = !!s.inside; f.act = s.act; f.speed = 0; f.mode = 'live'; f.way = []; f.chatT = 0;
+}
+export function makeFolk(w: World) { CAST.forEach(([name, trade, bold], i) => { const f = somebody(w, FIRST + i, name, trade, bold, i); w.folk.push(f); f.spot = -1; place(w, f); }); }
+
+const GIVEN = ['Alys', 'Barnaby', 'Cecily', 'Drogo', 'Edith', 'Fulk', 'Gundred', 'Hawis', 'Isaac', 'Juliana', 'Kit', 'Lettice', 'Milo', 'Orla', 'Perkin', 'Rohese', 'Simkin', 'Thea', 'Ulric', 'Wymond'], FAMILY = ['Ashdown', 'Blackthorn', 'Clay', 'Dray', 'Eastwick', 'Fenn', 'Gall', 'Holloway', 'Ironmonger', 'Kettle', 'Larkin', 'Mould', 'Nettle', 'Oakes', 'Pinch', 'Quarrel', 'Rush', 'Slate', 'Turnpenny', 'Weir'];
+/** The dead lie where they fell for a while, then have a grave. Some days later a stranger walks in and takes up the work. */
+export function ghost(w: World, f: Folk) {
+  f.dead += STEP; f.back -= STEP; const seen = w.players.some((p) => apart(p, f) < 16);
+  if (!f.inside && ((f.dead > 25 && !seen) || f.dead > 120)) bury(w, f);
+  if (f.inside && f.back <= 0) {
+    let name = ''; do name = `${pick(w, GIVEN)} ${pick(w, FAMILY)}`; while (w.folk.some((o) => o.name === name) || w.graves.some((g) => g.name === name));
+    const east = nextRandom(w) < 0.5; Object.assign(f, somebody(w, f.id, name, f.trade, f.trade === 'reeve' || nextRandom(w) < 0.4, 100 + Math.floor(nextRandom(w) * 9000)));
+    f.x = f.px = f.sx = east ? 100 : -99; f.z = f.pz = f.sz = east ? 5.5 : -3; f.facing = f.pf = east ? -1.57 : 1.57; f.there = false; f.spot = plan(f, w.sky.hour)[0];
+  }
+}
+export function bury(w: World, f: Folk) { f.inside = true; dig(w, f.name); }
+/** Another name for the chapel yard. When it is full, the oldest makes room. */
+export function dig(w: World, name: string) {
+  const taken = (x: number, z: number) => w.graves.some((g) => g.x === x && g.z === z); if (w.graves.length >= PLOTS.length) w.graves.shift();
+  const [x, z] = PLOTS.find(([a, b]) => !taken(a, b))!; w.graves.push({ name, x, z });
 }
 
 /** Work you can hear. */
@@ -99,7 +122,7 @@ export function day(w: World, f: Folk) {
   if (f.inside) return;
   f.speed = 0;
   if (s.loose || s.act === 'talk') { // Company, if there is any.
-    const o = w.folk.find((q) => q !== f && q.there && !q.inside && q.mode === 'live' && apart(q, f) < 3.4 && q.act !== 'swing' && q.act !== 'stoop');
+    const o = w.folk.find((q) => q !== f && !q.dead && q.there && !q.inside && q.mode === 'live' && apart(q, f) < 3.4 && q.act !== 'swing' && q.act !== 'stoop');
     if (o) { turnTo(f, towards(f, o), 4); const mine = (Math.floor(w.tick / 210) + f.id) % 2 === 0; act(f, mine ? 'talk' : 'none'); if (mine && f.sayT <= 0 && nextRandom(w) < STEP / 7) say(w, f, chatter(w)); return; }
     turnTo(f, s.face, 4); act(f, 'none'); return;
   }
@@ -108,13 +131,13 @@ export function day(w: World, f: Folk) {
 /** Passing in the street, people sometimes stop. */
 function meet(w: World, f: Folk) {
   f.shy -= STEP; if (f.shy > 0 || w.sky.rain > 0.3 || f.id % 4 !== w.tick % 4) return;
-  const o = w.folk.find((q) => q !== f && q.mode === 'live' && !q.there && !q.inside && !q.horse && q.chatT <= 0 && q.shy <= 0 && apart(q, f) < 1.9 && ahead(f, q, 1.2)); if (!o) return;
+  const o = w.folk.find((q) => q !== f && !q.dead && q.mode === 'live' && !q.there && !q.inside && !q.horse && q.chatT <= 0 && q.shy <= 0 && apart(q, f) < 1.9 && ahead(f, q, 1.2)); if (!o) return;
   if (nextRandom(w) < 0.4) { f.shy = range(w, 8, 20); return; }
   const t = range(w, 4, 7.5); f.chat = o.id; o.chat = f.id; f.chatT = t; o.chatT = t + 0.4; say(w, f, chatter(w));
 }
 /** Notice a stranger who comes close. */
 export function greet(w: World, f: Folk) {
   if (f.mode !== 'live' || f.inside || f.horse || f.sayT > 0) return; if (f.there) f.shy -= STEP; if (f.shy > 0) return;
-  const p = w.players.find((q) => !q.horse && q.stocks <= 0 && apart(q, f) < 2.7 && ahead(f, q, 1.5)); if (!p) return;
+  const p = w.players.find((q) => !q.horse && !q.dead && q.stocks <= 0 && apart(q, f) < 2.7 && ahead(f, q, 1.5)); if (!p) return;
   f.shy = range(w, 25, 60); if (nextRandom(w) < 0.7) say(w, f, hello(w, f));
 }
