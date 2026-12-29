@@ -67,7 +67,8 @@ vec3 lit(vec3 alb, vec3 n, vec3 w, vec3 at, float slack, float wrap, float shine
 }
 vec3 haze(vec3 c, vec3 w){
   float d = persp > 0.5 ? distance(w, eye) : distance(w.xz, focus.xz) * 1.15;
-  float f = 1.0 - exp(-max(0.0, d - fogP.x) * fogP.y);
+  // Everything has gone by the time the picture stops, so that nothing is ever seen to arrive.
+  float f = max(1.0 - exp(-max(0.0, d - fogP.x) * fogP.y), persp > 0.5 ? smoothstep(170.0, 335.0, d) : 0.0);
   // Mist lies in the low places and drifts.
   float low = fogP.z * smoothstep(fogP.w, 0.0, w.y + 0.6) * smoothstep(0.32, 0.75, noise(w.xz * 0.07 + time * vec2(0.05, 0.02)) * 0.7 + noise(w.xz * 0.19 - time * 0.04) * 0.3);
   return mix(c, fogCol, clamp(f + low * (persp > 0.5 ? clamp(d / 26.0, 0.0, 1.0) : 1.0), 0.0, 1.0));

@@ -39,6 +39,22 @@ export function horse(g: Geo, row: number, n: number) {
   }
 }
 
+/** A deer hangs on the same bones as a horse, and is drawn at `DEER_TALL` times the size. */
+export const DEER_TALL = 0.66;
+export function deer(g: Geo, row: number, stag: boolean, n: number) {
+  g.row = row; const c = [0x8a5f42, 0x94694a, 0x7f583e][n % 3], C = (k = 1): Paint => ({ c: tone(c, k), t: T.skin }), P: Paint = { c: 0xcabfa8, t: T.skin }, D: Paint = { c: 0x2a2324, t: T.skin }, on = (b: number) => { g.bone = b; return g; };
+  on(BODY).ball(0, 0, -0.02, 0.25, 0.3, 0.68, C(), { n: 9 }); g.ball(0, 0.03, 0.46, 0.22, 0.32, 0.3, C(1.05), { n: 8 }); g.ball(0, 0.05, -0.52, 0.25, 0.32, 0.33, C(0.96), { n: 8 }); g.ball(0, -0.2, -0.05, 0.17, 0.16, 0.5, P, { n: 7 }); g.ball(0, 0.04, -0.82, 0.15, 0.2, 0.08, P, { n: 7 });
+  if (!stag) for (let i = 0; i < 10; i++) g.box((i % 2 ? 1 : -1) * 0.2, 0.17 + (i % 3) * 0.03, -0.55 + i * 0.11, 0.07, 0.05, 0.06, P);
+  on(NECK).tube(0, 0.24, 0.14, 0.125, 0.2, 0.085, 0.12, 0.78, 8, C(stag ? 0.88 : 1.03), { rx: 0.5 });
+  on(HEAD).ball(0, 0.02, 0.03, 0.095, 0.13, 0.13, C(1.04), { n: 8 }); g.box(0, -0.08, 0.2, 0.11, 0.32, 0.13, C(1.02), { rx: -1.1, taper: 1.2 }); g.ball(0, -0.15, 0.35, 0.055, 0.055, 0.06, D, { n: 6 });
+  for (const s of [-1, 1]) {
+    g.box(s * 0.19, 0.17, -0.03, 0.26, 0.11, 0.05, C(0.92), { rz: s * 0.45, taper: 0.7 }); g.box(s * 0.092, 0.04, 0.09, 0.03, 0.05, 0.05, D);
+    if (stag) { const A: Paint = { c: 0xb09c7c, t: T.beam }; g.pole([s * 0.05, 0.12, -0.02], [s * 0.3, 0.52, -0.2], 0.032, A); g.pole([s * 0.3, 0.52, -0.2], [s * 0.36, 0.98, -0.02], 0.028, A); g.pole([s * 0.16, 0.3, -0.1], [s * 0.2, 0.55, 0.16], 0.024, A); g.pole([s * 0.32, 0.66, -0.15], [s * 0.46, 0.86, 0.14], 0.022, A); g.pole([s * 0.35, 0.82, -0.09], [s * 0.22, 1.08, -0.16], 0.02, A); }
+  }
+  on(TAIL).tube(0, -0.09, -0.04, 0.05, 0.03, 0.06, 0.04, 0.22, 6, P);
+  for (const [a, b, back] of [[FL, FL2, 0], [FR, FR2, 0], [BL, BL2, 1], [BR, BR2, 1]]) { on(a).tube(0, back ? -0.18 : -0.22, 0, 0.05, 0.06, back ? 0.12 : 0.085, back ? 0.18 : 0.11, 0.6, 7, C(0.96)); on(b).tube(0, -0.24, 0, 0.034, 0.036, 0.046, 0.05, 0.52, 6, C(0.82)); g.tube(0, -0.555, 0.015, 0.05, 0.065, 0.038, 0.045, 0.11, 6, D); }
+}
+
 const TAU = Math.PI * 2;
 export type Gait = 'stand' | 'walk' | 'trot' | 'gallop';
 export const gait = (speed: number): Gait => (speed < 0.3 ? 'stand' : speed < 2.7 ? 'walk' : speed < 6 ? 'trot' : 'gallop');
@@ -47,6 +63,13 @@ const STRIDE = { stand: 1, walk: 1.7, trot: 2.7, gallop: 5.2 }, FRAMES = 8;
 const BEATS = { stand: [0, 0, 0, 0], walk: [0.25, 0.75, 0, 0.5], trot: [0, 0.5, 0.5, 0], gallop: [0.5, 0.62, 0, 0.13] };
 export const beat = (gone: number, speed: number) => { const g = gait(speed); return ((Math.floor((gone / STRIDE[g]) * FRAMES) % FRAMES) + 0.5) / FRAMES; };
 
+/** On its side, or with its nose in the grass. */
+export function deerPose(speed: number, at: number, tick: number, dead: number, watching: boolean): Pose {
+  const p = horsePose(speed, at, tick, true), set = (b: number, x: number, y = 0, z = 0) => { p.r[b * 3] = x; p.r[b * 3 + 1] = y; p.r[b * 3 + 2] = z; };
+  if (dead) { const k = clamp(dead / 0.45, 0, 1); set(BODY, 0, 0, 1.5 * k); set(NECK, 0.9 * k, 0.3); for (const [b, a] of [[FL, -0.5], [FR, -0.2], [BL, 0.4], [BR, 0.1]]) set(b, a * k); return { ...p, y: -0.88 * k * k }; }
+  if (gait(speed) === 'stand') { const down = !watching && Math.floor(tick / 45) % 4 !== 0; set(NECK, down ? 1.5 : -0.12, watching ? 0 : Math.floor(tick / 45) % 3 === 1 ? 0.3 : 0); set(HEAD, down ? -0.2 + (tick % 6 < 3 ? 0.08 : 0) : 0.1); }
+  return p;
+}
 export function horsePose(speed: number, at: number, tick: number, led: boolean, air = 0): Pose {
   const r = new Array<number>(36).fill(0), set = (b: number, x: number, y = 0, z = 0) => { r[b * 3] = x; r[b * 3 + 1] = y; r[b * 3 + 2] = z; }, g = gait(speed);
   if (air) { // Gathered and rising, stretched out over the top, then forelegs down first.

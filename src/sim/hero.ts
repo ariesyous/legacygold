@@ -22,6 +22,7 @@ function offer(w: World, p: Player): Player['offer'] {
   const near = w.folk.filter((f) => up(f) && apart(p, f) < 2).sort((a, b) => apart(p, a) - apart(p, b));
   if (w.cry.on && w.cry.who === p.id) { const r = w.folk.find((f) => f.trade === 'reeve' && f.knows && up(f) && apart(p, f) < 4); if (r && w.cry.blood < 2 && p.purse >= fine(w)) return { use: 'fine', to: r.id, text: `Pay ${fine(w)} pence and be done` }; }
   const gone = [...w.folk, ...w.bandits].find((f) => f.dead && !f.inside && f.pocket > 0 && apart(p, f) < 1.6); if (gone) return { use: 'loot', to: gone.id, text: `Take what ${gone.name} carried`, bad: gone.trade !== 'bandit' };
+  const deer = w.deer.findIndex((d) => d.dead > 0 && d.back > 0 && apart(p, d) < 1.7); if (deer >= 0) return { use: 'skin', to: deer, text: 'Take the venison' };
   const n = w.nuggets.findIndex((q) => q.back <= 0 && Math.hypot(q.x - p.x, q.z - p.z) < 1.3); if (n >= 0) return { use: 'nugget', to: n, text: 'Take the gold' };
   const h = w.horses.filter((q) => !q.rider && apart(p, q) < 1.9).sort((a, b) => apart(p, a) - apart(p, b))[0];
   if (h) return h.owner === p.id ? { use: 'mount', to: h.id, text: `Ride ${h.name}` } : { use: 'steal', to: h.id, text: `Steal ${h.name}`, bad: true };
@@ -51,6 +52,7 @@ function use(w: World, p: Player) {
     case 'dismount': dismount(w, p); return;
     case 'mount': if (h) mount(w, p, h); return;
     case 'steal': if (h) { mount(w, p, h); wrong(w, p, 'thief', 2, 0); } return;
+    case 'skin': { const d = w.deer[o.to]; d.back = 0; p.venison++; act(p, 'stoop'); p.stun = 0.9; note(w, 'note', p, 1, 'Venison. Somebody in town will want that'); return; }
     case 'nugget': { const n = w.nuggets[o.to]; n.back = 150; p.purse += 10; act(p, 'stoop'); p.stun = 0.35; note(w, 'coin', p, 2, 'Gold! Worth 10 pence'); return; }
     case 'loot': { const d = [...w.folk, ...w.bandits].find((q) => q.id === o.to)!; p.purse += d.pocket; note(w, 'coin', p, 2, `${d.pocket} pence`); d.pocket = 0; act(p, 'stoop'); p.stun = 0.35; if (d.trade !== 'bandit') wrong(w, p, 'thief', 1, 0); return; }
     case 'buy': if (f && p.purse >= 4) { p.purse -= 4; p.arrows = Math.min(MOST, p.arrows + 6); note(w, 'coin', p, 1, '6 arrows'); say(w, f, 'Straight as a promise.'); f.shy = 20; } return;

@@ -32,7 +32,7 @@ export function hero(n: number): Look {
 
 export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
   const r = (k: number) => rand(n * 13 + k), from = <V,>(l: V[], k: number) => l[Math.floor(r(k) * l.length)];
-  const base: Look = { skin: from(SKINS, 1), hair: from(HAIRS, 2), tunic: from([0x7d5a44, 0x6a6048, 0x84705a, 0x5f5e58], 3), legs: from([0x4a4038, 0x5a4a3c, 0x3f434c], 4), boots: 0x3a2b22, hat: 'none', hatC: 0x6a553f, skirt: 'tunic', skirtC: 0, stout: 0.94 + r(5) * 0.16, tall: 0.95 + r(6) * 0.09 };
+  const chief = trade === 'bandit' && n >= 20000, base: Look = { skin: from(SKINS, 1), hair: from(HAIRS, 2), tunic: from([0x7d5a44, 0x6a6048, 0x84705a, 0x5f5e58], 3), legs: from([0x4a4038, 0x5a4a3c, 0x3f434c], 4), boots: 0x3a2b22, hat: 'none', hatC: 0x6a553f, skirt: 'tunic', skirtC: 0, stout: 0.94 + r(5) * 0.16, tall: 0.95 + r(6) * 0.09 };
   const out = ((): Partial<Look> => {
     switch (trade) {
       case 'digger': return { hat: from(['cap', 'hood', 'brim'] as const, 7) as Look['hat'], hatC: from([0x6a553f, 0x5a5348, 0x7a4436], 8), tool: 'pick', beard: r(9) > 0.35 };
@@ -43,10 +43,12 @@ export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
       case 'smith': return { tunic: 0x5c5650, apron: 0x6a4630, hat: 'none', tool: 'hammer', stout: 1.18 };
       case 'lady': return { tunic: 0x6d2f42, skirt: 'robe', cape: 0x3a2c40, hat: 'veil', hatC: 0xc9bfae };
       case 'bandit': return { tunic: from([0x4a4f3c, 0x5a4038, 0x43444e], 7), legs: 0x3a332e, skirt: from(['tunic', 'coat'] as const, 8) as Look['skirt'], skirtC: from([0x3f3a34, 0x4d3a30, 0x384038], 9), hat: from(['hood', 'brim', 'hood', 'none'] as const, 10) as Look['hat'], hatC: from([0x3a3a34, 0x4a332c, 0x2f3138], 11), mask: from([0x7a2f28, 0x2f2b30, 0x5f5546], 12), scarf: 0x4d2f2a, beard: r(13) > 0.7, arms: [arm] };
+      case 'hermit': return { tunic: 0x5f665a, skirt: 'robe', skirtC: 0x565c50, hat: 'hood', hatC: 0x4a5246, tool: 'staff', hair: 0xb0a89c, beard: true, scarf: 0x7a5a48 };
+      case 'fisher': return { tunic: 0x5f7a78, hat: 'brim', hatC: 0x77705a, skirt: 'coat', skirtC: 0x4d5f60, tool: 'basket', stout: 1.12, scarf: 0x8a5a4a };
       case 'drover': return { tunic: 0x7a6a50, hat: 'brim', hatC: 0x7d6648, skirt: 'coat', skirtC: 0x5d4b3a, tool: 'fork', scarf: from([0x8a4a36, 0x4d6a5c], 7), beard: r(8) > 0.6 };
     }
   })();
-  const l = { ...base, ...out }; if (!l.skirtC) l.skirtC = tone(l.tunic, 0.92); return l;
+  const l: Look = { ...base, ...out, ...(chief ? { hat: 'helm' as const, hatC: 0x6a6a70, cape: 0x7a2a22, skirt: 'coat' as const, skirtC: 0x4a2620, tunic: 0x5a5a60, stout: 1.26, tall: 1.1, beard: r(13) > 0.4, mask: undefined } : {}) }; if (!l.skirtC) l.skirtC = tone(l.tunic, 0.92); return l;
 }
 
 export function person(g: Geo, row: number, l: Look) {

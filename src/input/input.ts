@@ -18,6 +18,8 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).tagName === 'INPUT') return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+      // Tab is the map, unless somebody is using it to get about the buttons.
+      if (e.code === 'Tab') { const on = document.activeElement; if (on && on !== document.body && on !== canvas) return; e.preventDefault(); }
       if (!e.repeat) { this.onKey(e.code); if (e.code === 'KeyZ') this.quarter--; if (e.code === 'KeyC') this.quarter++; const tap = TAPS[e.code]; if (tap) { this.once[tap] = true; this.useKey = 'E'; } }
       this.down.add(e.code);
     });
@@ -56,6 +58,8 @@ export class Input {
     const g = this.pad(); if (g) for (const [b, t] of PAD) { const k = 100 + b; if ((t === 'shove' || t === 'draw') && !this.free) continue; if (g.buttons[b]?.pressed) { if (!this.held.has(k)) { this.once[t] = true; this.useKey = 'X'; } this.held.add(k); } else this.held.delete(k); }
     const out = this.once; this.once = none(); return out;
   }
+  /** The one button that has to work while everything else is stopped. */
+  asked() { const g = this.pad(), on = !!g?.buttons[8]?.pressed, was = this.held.has(108); if (on) this.held.add(108); else this.held.delete(108); return on && !was; }
   private pad() { try { return [...navigator.getGamepads()].find((g) => g && g.mapping === 'standard') ?? null; } catch { return null; } }
 
   /** `yaw` is where the camera looks, so that up on the stick means away from you. */

@@ -8,13 +8,13 @@ import { footing, SPOTS } from '../sim/town';
 import { type Body, type Folk, type Person, type Player, type World, wrap } from '../sim/types';
 import { Geo } from './geo';
 import type { Look as Style } from './looks/look';
-import { beat, gait, horse, HORSE_JOINTS, horsePose, SEAT } from './models/horse';
+import { beat, DEER_TALL, deer, deerPose, gait, horse, HORSE_JOINTS, horsePose, SEAT } from './models/horse';
 import { actPose, BONES, hero, type Look, lookOf, person, pose, solve, strideFrame } from './models/people';
 import { BONE_W } from './shaders';
 import type { Shot } from './shot';
 
 /** One sheet of photographs: how many bodies it can hold, how many squares across, and pixels to a square. */
-export const SHEET = { rows: 64, across: 8, cell: 128 };
+export const SHEET = { rows: 80, across: 9, cell: 128 };
 /** Below the ground, where nothing is drawn. */
 const AWAY = -60;
 
@@ -26,14 +26,14 @@ export class Actors {
   /** Build every body, in the order of the rows they will be moved by. */
   private bodies(w: World) {
     this.key = this.who(w); this.looks = [...w.players.map((p) => hero(p.look)), ...[...w.folk, ...w.bandits].map((f) => lookOf(f.trade, f.look, f.arm))];
-    const g = new Geo(); this.looks.forEach((l, i) => person(g, i, l)); w.horses.forEach((h, i) => horse(g, this.looks.length + i, h.coat)); return g.build('people', this.scene);
+    const g = new Geo(); this.looks.forEach((l, i) => person(g, i, l)); w.horses.forEach((h, i) => horse(g, this.looks.length + i, h.coat)); w.deer.forEach((d, i) => deer(g, this.looks.length + w.horses.length + i, d.stag, i)); return g.build('people', this.scene);
   }
   private who(w: World) { let s = ''; for (const l of [w.players, w.folk, w.bandits]) for (const p of l) s += p.look + ','; return s; }
 
   constructor(private scene: Scene, w: World) {
     this.solid = this.bodies(w);
     const m = (this.flat = new Mesh('pictures', scene)), d = new VertexData(), pos: number[] = [], nor: number[] = [], idx: number[] = [], bone: number[] = [];
-    for (let i = 0; i < this.looks.length + w.horses.length; i++) { pos.push(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0); for (let k = 0; k < 4; k++) { nor.push(0, 0, 1); bone.push(0, i); } idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
+    for (let i = 0; i < this.looks.length + w.horses.length + w.deer.length; i++) { pos.push(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0); for (let k = 0; k < 4; k++) { nor.push(0, 0, 1); bone.push(0, i); } idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
     d.positions = pos; d.normals = nor; d.indices = idx; d.applyToMesh(m); m.setVerticesBuffer(new VertexBuffer(scene.getEngine(), bone, 'bone', false, false, 2));
     m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.doNotSyncBoundingInfo = true;
     this.bones = new RawTexture(this.data, BONE_W, SHEET.rows, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Constants.TEXTURE_NEAREST_SAMPLINGMODE, Constants.TEXTURETYPE_FLOAT);
@@ -62,6 +62,7 @@ export class Actors {
       put(i, b, style.ways, i, !f.inside, f.there && b.act === 'sit' && SPOTS[f.spot!].seat ? 0 : b.act === 'stocks' ? 0.1 : 0);
     });
     w.horses.forEach((h, i) => { solve(this.data, (n + i) * BONE_W * 4, horsePose(h.speed, beat(h.gone, h.speed), Math.floor(w.tick / 5) + i * 53, !!h.rider, h.vy / 4), 1, HORSE_JOINTS); put(n + i, h, 16, n + i, true); });
+    const m = n + w.horses.length, me = w.players[0]; w.deer.forEach((d, i) => { solve(this.data, (m + i) * BONE_W * 4, deerPose(d.speed, beat(d.gone * 1.3, d.speed), Math.floor(w.tick / 5) + i * 31, d.dead, d.mode === 'graze' && Math.hypot(d.x - me.x, d.z - me.z) < 30), DEER_TALL, HORSE_JOINTS); put(m + i, d, 16, m + i, !d.dead || d.back > 0); });
     this.bones.update(this.data);
   }
 }

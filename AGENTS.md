@@ -22,6 +22,7 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/types.ts` | `World`, `InputFrame`, and every body and event |
 | `src/sim/world.ts` | `createWorld` and `step`, which calls everything else in a fixed order |
 | `src/sim/town.ts` | The map as data: buildings, props, roads, the creek, and `SPOTS`, the places people do things |
+| `src/sim/country.ts` | The valley outside town as data: the six places, the lake, the outer roads, signposts and lost gold |
 | `src/sim/bodies.ts` | Walking, bumping into things, and who can see what |
 | `src/sim/paths.ts` | Finding the way (`route`) and following it (`go`) |
 | `src/sim/folk.ts` | The cast and their days. `day` is an ordinary moment in one |
@@ -30,6 +31,8 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/hero.ts` | What a player can do |
 | `src/sim/fight.ts` | Swords, arrows, wounds, dying, and the next stranger |
 | `src/sim/bandits.ts` | The camps, the ambush on the road, and how bandits fight |
+| `src/sim/wild.ts` | Deer |
+| `src/sim/find.ts` | What has been seen of the map, and the places found |
 | `src/sim/say.ts` | Every line anybody says |
 | `src/render/view.ts` | Each frame, in order: shadows, photographs of people, the scene, finishing |
 | `src/render/shaders.ts` | The light and all the finishing steps |
@@ -50,6 +53,10 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 **A tap is always lawful.** An offer marked `bad` only happens after `HOLD` seconds of `using`. In `wrong`, anything under heat 2 is small, and the first of those in a day is only a scolding.
 
 **Height** is `up` on a body. A low thing in `POSTS` or `BLOCKS` has an `h` and can be jumped; without one it is a wall. Moving anybody by hand means setting `up` and `vy` to 0.
+
+**Nothing in town may move.** Woods and rocks come from a seeded sequence, so new land is always added after the old. `tests/valley.test.ts` compares the town with `tests/town.json`.
+
+**Only what is near is drawn.** Land comes in tiles (`land.ts`), each far place is a mesh of its own (`view.ts`), and solid trees and grass are gathered round the player (`forest.ts`). `offRoad`, `shore` and `ground` are called a million times while loading, so keep them cheap.
 
 **Only gold is gold.** Do not use saturated yellow for anything else. The palette in `palette.ts` makes lookalikes expensive on purpose.
 

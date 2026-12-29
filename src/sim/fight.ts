@@ -1,13 +1,14 @@
 /** Steel and arrows: who they reach, what they do, and what happens to the dead. */
 import { ahead, aloft, apart, lying, open, settle, shot, stops, towards, turnTo, walk } from './bodies';
-import { rally } from './bandits';
+import { rally, stout } from './bandits';
 import { quiet, wrong } from './crime';
 import { act, BODY, bury, dig, live, place, rouse } from './folk';
 import { dismount, horseOf } from './horse';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
-import { footing, placeAt, START } from './town';
-import { type Bandit, clamp, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
+import { EDGE, footing, placeAt, START } from './town';
+import { strike } from './wild';
+import { type Bandit, type Body, clamp, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
 /** Wounds a player can take, seconds in a swing, when in it the edge arrives, and arrows to start with. */
 export const WHOLE = 10, SWING = 0.3, LAND = 0.1, QUIVER = 12, MOST = 30;
@@ -19,7 +20,7 @@ export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (w.
 export function makePlayer(id: number, look: number): Player {
   return {
     id, look, x: START.x, z: START.z, px: START.x, pz: START.z, facing: START.facing, pf: START.facing, speed: 0, gone: 0, up: 0, vy: 0, name: 'You', act: 'none', t: 0, grit: 5, stun: 0, horse: 0, said: '', sayT: 0,
-    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, arrows: QUIVER, pull: 0, ay: 0, ap: 0, swing: 0, more: false, cut: 0, warned: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
+    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, swing: 0, more: false, cut: 0, warned: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
   };
 }
 
@@ -52,6 +53,7 @@ function slay(w: World, o: Person, by: string) {
 function cleave(w: World, p: Player) {
   const third = p.swing === 2, reach = p.horse ? 2.5 : third ? 2.2 : 2, wide = p.horse ? 2.2 : 1.15; note(w, 'slash', p, p.swing);
   for (const f of others(w)) if (apart(p, f) < reach && ahead(p, f, wide) && open(p.x, p.z, f.x, f.z)) wound(w, f, p, p.horse || third ? 3 : 2, third || p.horse ? 1.2 : 0.35, third ? 0.8 : 0.42);
+  for (const d of w.deer) if (!d.dead && apart(p, d) < reach + 0.3 && ahead(p, d, wide)) strike(w, d, 3, p.id);
 }
 function swing(w: World, p: Player, n: number) {
   act(p, 'slash'); p.t = 0; p.swing = n; p.more = false;
@@ -76,7 +78,7 @@ export function sheathe(w: World, p: Player) { p.out = !p.out; note(w, 'steel', 
 const flight = (power: number) => 24 + 20 * power;
 const hand = (p: Person) => footing(p.x, p.z) + p.up + (p.horse ? 2.35 : 1.45);
 /** Point at somebody, allowing for the drop and for where they are going. */
-function lead(from: Person, to: Person, v: number): [number, number] {
+function lead(from: Person, to: Body & { horse?: number }, v: number): [number, number] {
   const d0 = apart(from, to), t = d0 / v, x = to.x + Math.sin(to.facing) * to.speed * t, z = to.z + Math.cos(to.facing) * to.speed * t, d = Math.max(0.5, Math.hypot(x - from.x, z - from.z));
   return [Math.atan2(x - from.x, z - from.z), Math.atan2(footing(x, z) + (to.horse ? 2 : 1.1) - hand(from) + 4.9 * (d / v) ** 2, d)];
 }
@@ -90,7 +92,8 @@ export function bow(w: World, p: Player, f: InputFrame): boolean {
     if (p.pull <= 0) note(w, 'pull', p); p.pull += STEP;
     if (f.seek || f.yaw === undefined) {
       const near = others(w).filter((q) => foe(w, p, q) && apart(p, q) < 40 && shot(p, q)).sort((a, b) => apart(p, a) + +!ahead(p, a, 1.6) * 12 - apart(p, b) - +!ahead(p, b, 1.6) * 12)[0];
-      [p.ay, p.ap] = near ? lead(p, near, flight(clamp(p.pull / 0.7, 0.3, 1))) : [p.facing, 0.05];
+      const prey: Body | undefined = near ?? w.deer.filter((d) => !d.dead && apart(p, d) < 45 && ahead(p, d, 1.2)).sort((a, b) => apart(p, a) - apart(p, b))[0];
+      [p.ay, p.ap] = prey ? lead(p, prey, flight(clamp(p.pull / 0.7, 0.3, 1))) : [p.facing, 0.05];
     } else { p.ay = f.yaw; p.ap = clamp(f.pitch ?? 0, -1.2, 1.2); }
     return true;
   }
@@ -126,9 +129,13 @@ export function stepArrows(w: World) {
       if (o.id === a.by || (a.by >= 700 && o.id >= 700)) continue; const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(o.x, o.z) - o.up, low = o.act === 'down';
       if (t < best && Math.hypot(o.x - a.x - dx * t, o.z - a.z - dz * t) < (o.horse ? 0.6 : 0.42) && up > (o.horse ? 0.9 : 0) && up < (o.horse ? 2.9 : low ? 0.5 : 1.9)) { best = t; hit = o; }
     }
+    if (!hit) {
+      const d = w.deer.find((q) => { if (q.dead) return false; const t = clamp(((q.x - a.x) * dx + (q.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(q.x, q.z); return Math.hypot(q.x - a.x - dx * t, q.z - a.z - dz * t) < 0.6 && up > 0 && up < 1.5; });
+      if (d) { strike(w, d, a.harm, a.by); a.x = d.x + dx * 0.6; a.z = d.z + dz * 0.6; a.y = footing(a.x, a.z) + 0.06; a.vy = -3; a.rest = nextRandom(w) < 0.6 ? 90 : -1; continue; }
+    }
     if (hit && open(a.x, a.z, hit.x, hit.z)) { const from = { id: a.by, x: a.x - a.vx, z: a.z - a.vz, name: a.name }; wound(w, hit, from, a.harm, 0.25, 0.35, 5); a.x = hit.x + dx * 0.6; a.z = hit.z + dz * 0.6; a.y = footing(a.x, a.z) + 0.06; a.vy = -3; a.rest = nextRandom(w) < 0.6 ? 90 : -1; continue; }
     if (!open(a.x, a.z, x, z) || stops(x, z, y - footing(x, z))) { a.rest = 90; note(w, 'stuck', a); continue; }
-    a.x = x; a.y = y; a.z = z; if (y <= footing(x, z) + 0.05) { a.y = footing(x, z) + 0.1; a.rest = 90; note(w, 'stuck', a, 0.4); } else if (Math.hypot(x, z) > 160) a.rest = -1;
+    a.x = x; a.y = y; a.z = z; if (y <= footing(x, z) + 0.05) { a.y = footing(x, z) + 0.1; a.rest = 90; note(w, 'stuck', a, 0.4); } else if (Math.hypot(x, z) > EDGE + 20) a.rest = -1;
   }
   w.arrows = w.arrows.filter((a) => a.rest >= 0);
 }
@@ -144,7 +151,7 @@ export function another(w: World, p: Player, taken: boolean) {
   for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back -= night * 20; }
   for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = 0; f.spot = -1; }
   for (const f of w.folk) if (!f.dead) place(w, f);
-  for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === 2) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = BODY.bandit!; } }
+  for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === 2) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }
   const fresh = makePlayer(p.id, p.look + 1); for (const q of w.players) if (q !== p && Math.hypot(q.x - fresh.x, q.z - fresh.z) < 1) fresh.x += 1.2; Object.assign(p, fresh); p.px = p.x; note(w, 'died', p, taken ? 1 : 0, s);
 }
 /** Mend slowly, once nobody has cut you for a while. */

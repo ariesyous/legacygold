@@ -1,5 +1,5 @@
 /** Horses: heavy, quick, and slow to turn once they are going. */
-import { apart, settle } from './bodies';
+import { apart, clear, settle } from './bodies';
 import { plain, seek } from './paths';
 import { note } from './say';
 import { footing, STANDS, wading } from './town';
@@ -54,7 +54,9 @@ export function dismount(w: World, p: Person) {
 export function steer(w: World, h: Horse, f: InputFrame) { const l = Math.min(1, Math.hypot(f.mx, f.mz)); drive(w, h, f.mx, f.mz, l * (f.run ? GALLOP : TROT)); }
 export function whistle(w: World, p: Player) {
   note(w, 'whistle', p); const h = w.horses.find((q) => q.owner === p.id); if (!h || h.rider) return;
-  if (apart(p, h) > 170) { note(w, 'note', p, 1, `${h.name} is too far off to hear`); return; } h.mode = 'come'; h.way = []; h.wayT = 0; note(w, 'neigh', h);
+  // However far off she was left, she turns up. If nobody could see her set out, she has already done most of the way.
+  if (apart(p, h) > 110) for (let i = 0; i < 24; i++) { const a = p.facing + Math.PI + (i % 2 ? 1 : -1) * i * 0.13, r = 75 - i, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (clear(x, z, 1.2) && !wading(x, z)) { h.x = h.px = x; h.z = h.pz = z; h.facing = h.pf = wrap(a + Math.PI); h.speed = 0; break; } }
+  h.mode = 'come'; h.way = []; h.wayT = 0; note(w, 'neigh', h);
 }
 /** Horses with nobody on them. */
 export function idle(w: World, h: Horse) {

@@ -3,14 +3,14 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Mesh as BMesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { BLOCKS, CREEK, creekZ, ground, noise, offRoad, PROPS, TREES, type TreeKind } from '../sim/town';
+import { BLOCKS, CREEK, ground, noise, offRoad, PROPS, shore, TREES, type TreeKind } from '../sim/town';
 import { smooth } from '../sim/types';
 import { Geo, Kind, rand } from './geo';
 import { tree } from './models/trees';
 import { T } from './textures';
 
 const KINDS: TreeKind[] = ['pine', 'birch', 'oak', 'bush', 'dead'], EACH = 4;
-export interface Stand { kind: TreeKind; solid: Mesh; flat: Mesh; cell: [number, number, number, number] }
+export interface Stand { kind: TreeKind; solid: Mesh; flat: Mesh; /** Every one of them, how many of those are close enough to cast a shadow, and where those are written. */ all: Float32Array; near: number; some: Float32Array; cell: [number, number, number, number] }
 /** The sheet the trees are photographed onto, and pixels to the metre on it. */
 export const PLATE = { w: 2048, h: 1024, per: 24 };
 const CELL: Record<TreeKind, [number, number]> = { pine: [190, 320], birch: [150, 250], oak: [230, 240], bush: [70, 60], dead: [110, 170] };
@@ -29,24 +29,53 @@ export function makeForest(scene: Scene): Stand[] {
     const g = new Geo(); tree(g, kind, n);
     const solid = g.build(kind + n, scene), flat = square('flat-' + kind + n, scene), at = TREES.filter((t) => t.kind === kind && t.n === n);
     const spots = new Float32Array(at.flatMap((t) => place(t.x, ground(t.x, t.z) - 0.1, t.z, t.turn, t.size)));
-    for (const m of [solid, flat]) m.thinInstanceSetBuffer('matrix', spots, 16, true);
-    out.push({ kind, solid, flat, cell: [x, y, w, h] }); x += w;
+    flat.thinInstanceSetBuffer('matrix', spots, 16, true); const some = new Float32Array(Math.max(16, spots.length)); solid.thinInstanceSetBuffer('matrix', some, 16, false);
+    out.push({ kind, solid, flat, all: spots, near: 0, some, cell: [x, y, w, h] }); x += w;
   }
   return out;
 }
 
-/** Grass where nobody walks. Each tuft is two crossed sheets that take the colour of the ground they stand on. */
-export function makeGrass(scene: Scene): Mesh {
-  const g = new Geo(), up: [number, number, number] = [0, 1, 0];
-  for (const a of [0.4, 1.97]) g.card([0, 0.26, 0], [Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36], [0, 0.28, 0], up, { c: 0x626640, t: T.tuft, k: Kind.grass });
-  const m = g.build('grass', scene), spots: number[] = [];
-  for (let i = 0; i < 30000 && spots.length < 11000 * 16; i++) {
-    const a = rand(i) * Math.PI * 2, d = Math.sqrt(rand(i + 0.37)) * 128, x = Math.sin(a) * d, z = Math.cos(a) * d;
-    if (noise(x * 0.11, z * 0.11) * 0.8 + noise(x * 0.5, z * 0.5) * 0.3 < 0.42 + rand(i + 0.7) * 0.2) continue;
-    if (offRoad(x, z) < 1.6 || Math.abs(z - creekZ(x)) < CREEK + 0.6 || BLOCKS.some((b) => x > b.x0 - 0.7 && x < b.x1 + 0.7 && z > b.z0 - 0.7 && z < b.z1 + 0.7)) continue;
-    if (PROPS.some((p) => ['tent', 'stall', 'spoil', 'gallows', 'brazier'].includes(p.kind) && Math.hypot(p.x - x, p.z - z) < 2.6)) continue;
-    spots.push(...place(x, ground(x, z) - 0.03, z, rand(i + 0.11) * 6.28, 0.7 + rand(i + 0.23) * 0.6 + smooth(60, 100, d) * 0.3));
+/** Solid trees are only for casting shadows, so only the ones round here are kept up to date. */
+export function gather(stands: Stand[], x: number, z: number, far = 140) {
+  for (const s of stands) {
+    let n = 0; for (let i = 0; i < s.all.length; i += 16) if (Math.abs(s.all[i + 12] - x) < far && Math.abs(s.all[i + 14] - z) < far) { s.some.set(s.all.subarray(i, i + 16), n * 16); n++; }
+    // With none at all Babylon would draw one without a place, so whoever asks has to look at `near`.
+    s.near = n; if (n) { s.solid.thinInstanceCount = n; s.solid.thinInstanceBufferUpdated('matrix'); }
   }
-  m.thinInstanceSetBuffer('matrix', new Float32Array(spots), 16, true);
-  return m;
 }
+
+/** Grass where nobody walks, sown a square at a time as you come near. Each tuft is two crossed sheets that take the colour of the ground they stand on. */
+export class Grass {
+  readonly mesh: Mesh; count = 0;
+  private lots = new Map<string, Float32Array>(); private at = new Float32Array(9000 * 16); private here = ''; private owed: [number, number][] = [];
+  private bare = PROPS.filter((p) => ['tent', 'stall', 'spoil', 'gallows', 'brazier', 'altar', 'chest', 'jetty'].includes(p.kind));
+  constructor(scene: Scene) {
+    const g = new Geo(), up: [number, number, number] = [0, 1, 0];
+    for (const a of [0.4, 1.97]) g.card([0, 0.26, 0], [Math.cos(a) * 0.36, 0, Math.sin(a) * 0.36], [0, 0.28, 0], up, { c: 0x626640, t: T.tuft, k: Kind.grass });
+    this.mesh = g.build('grass', scene); this.mesh.thinInstanceSetBuffer('matrix', this.at, 16, false);
+  }
+  private sow(a: number, b: number): Float32Array {
+    const x0 = a * LOT, z0 = b * LOT, seed = a * 991 + b * 37 + 5000, near = (q: { x: number; z: number }, r: number) => q.x > x0 - r && q.x < x0 + LOT + r && q.z > z0 - r && q.z < z0 + LOT + r, out: number[] = [];
+    const walls = BLOCKS.filter((q) => q.x1 > x0 - 1 && q.x0 < x0 + LOT + 1 && q.z1 > z0 - 1 && q.z0 < z0 + LOT + 1), bare = this.bare.filter((q) => near(q, 3)), far = Math.hypot(x0 + LOT / 2, z0 + LOT / 2);
+    for (let i = 0; i < 210; i++) {
+      const k = seed * 211 + i, x = x0 + rand(k) * LOT, z = z0 + rand(k + 0.37) * LOT;
+      if (noise(x * 0.11, z * 0.11) * 0.8 + noise(x * 0.5, z * 0.5) * 0.3 < 0.42 + rand(k + 0.7) * 0.2 || offRoad(x, z) < 1.6 || shore(x, z) < CREEK + 0.6) continue;
+      if (walls.some((q) => x > q.x0 - 0.7 && x < q.x1 + 0.7 && z > q.z0 - 0.7 && z < q.z1 + 0.7) || bare.some((q) => Math.hypot(q.x - x, q.z - z) < 2.6)) continue;
+      out.push(...place(x, ground(x, z) - 0.03, z, rand(k + 0.11) * 6.28, 0.7 + rand(k + 0.23) * 0.6 + smooth(60, 100, far) * 0.3));
+    }
+    return new Float32Array(out);
+  }
+  /** Call every frame. New squares are sown one at a time, so that nobody feels it. */
+  update(x: number, z: number, all = false) {
+    const a = Math.floor(x / LOT), b = Math.floor(z / LOT), key = `${a},${b}`; let changed = all;
+    if (key !== this.here) {
+      this.here = key; changed = true; this.owed = []; for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) if (Math.hypot(i, j) <= REACH + 0.3 && !this.lots.has(`${a + i},${b + j}`)) this.owed.push([a + i, b + j]);
+      this.owed.sort((p, q) => Math.hypot(p[0] - a, p[1] - b) - Math.hypot(q[0] - a, q[1] - b)); if (this.lots.size > 260) for (const k of this.lots.keys()) { const [i, j] = k.split(',').map(Number); if (Math.hypot(i - a, j - b) > REACH + 3) this.lots.delete(k); }
+    }
+    for (let n = all ? 999 : 1; n > 0 && this.owed.length; n--) { const [i, j] = this.owed.shift()!; this.lots.set(`${i},${j}`, this.sow(i, j)); changed = true; }
+    if (!changed || (this.owed.length % 4 && !all)) return; let n = 0;
+    for (let i = -REACH; i <= REACH; i++) for (let j = -REACH; j <= REACH; j++) { const l = this.lots.get(`${a + i},${b + j}`); if (l && l.length && n + l.length <= this.at.length) { this.at.set(l, n); n += l.length; } }
+    this.count = n / 16; if (this.count) { this.mesh.thinInstanceCount = this.count; this.mesh.thinInstanceBufferUpdated('matrix'); }
+  }
+}
+const LOT = 20, REACH = 4;

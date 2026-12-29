@@ -6,11 +6,13 @@ import { makePlayer, mend, stepArrows } from './fight';
 import { act, BODY, day, ghost, greet, live, makeFolk, rouse } from './folk';
 import { hero } from './hero';
 import { carry, horseOf, idle, makeHorses } from './horse';
+import { find } from './find';
 import { fresh } from './paths';
 import { nextRandom, range } from './rng';
 import { line, say } from './say';
 import { NUGGETS } from './town';
 import { type Body, clamp, type Folk, type InputFrame, type Person, type Sky, STEP, type World } from './types';
+import { makeDeer, wild } from './wild';
 
 export { RADIUS, settle } from './bodies';
 export { RUN, WALK } from './hero';
@@ -22,9 +24,9 @@ export function createWorld(seed: number): World {
     seed, rng: seed | 0, tick: 0,
     sky: { hour: 16.6, rate: 24 / DAY, kind: 'clear', turn: 100, rain: 0, fog: 0, wet: 0.35 },
     players: [makePlayer(1, 0)],
-    folk: [], horses: [], bandits: [], ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
+    folk: [], horses: [], bandits: [], deer: [], seen: new Array<number>(32).fill(0), found: [], ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
   };
-  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); return w;
+  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); makeDeer(w); return w;
 }
 
 function weather(w: World) {
@@ -69,11 +71,11 @@ function folk(w: World, f: Folk) {
 export function step(w: World, inputs: InputFrame[]) {
   w.tick++; w.events = []; fresh();
   const people: Person[] = [...w.players, ...w.folk, ...w.bandits];
-  for (const b of [...people, ...w.horses]) { b.px = b.x; b.pz = b.z; b.pf = b.facing; }
+  for (const b of [...people, ...w.horses, ...w.deer]) { b.px = b.x; b.pz = b.z; b.pf = b.facing; }
   for (const p of people) { p.t += STEP; if (p.stun > 0) p.stun -= STEP; if (p.sayT > 0) p.sayT -= STEP; if (p.act === 'hurt' && p.stun <= 0) act(p, 'none'); }
   weather(w);
   w.players.forEach((q, i) => hero(w, q, inputs[i] ?? { mx: 0, mz: 0, run: false }));
-  for (const f of w.folk) folk(w, f); bandits(w);
+  for (const f of w.folk) folk(w, f); bandits(w); wild(w); find(w);
   for (const h of w.horses) { idle(w, h); if (!w.players.some((p) => p.id === h.rider)) fall(h, false); }
   for (const p of people) { const h = horseOf(w, p.horse); if (h) carry(p, h); }
   stepCry(w); stepThrown(w); stepArrows(w); for (const n of w.nuggets) if (n.back > 0) n.back -= STEP;

@@ -1,5 +1,5 @@
 /** Every sound is made here out of noise and simple waves. Nothing is recorded, and nothing is downloaded. */
-import { BUILDINGS, creekZ, footing, PROPS } from '../sim/town';
+import { BUILDINGS, CREEK, footing, PROPS, shore } from '../sim/town';
 import { clamp, type Ev, type World } from '../sim/types';
 
 const TAVERN = BUILDINGS.find((b) => b.kind === 'tavern')!, FIRES = PROPS.filter((p) => p.kind === 'brazier');
@@ -70,6 +70,7 @@ export class Audio {
       case 'died': { const g = this.to(0.3, 0); [220, 174.6, 146.8, 110].forEach((f, i) => this.pluck(g, f, 1, i * 0.42)); break; }
       case 'coin': { const g = this.to(0.16, 0); for (let i = 0; i < 2 + e.n; i++) { this.tone(g, 'sine', 2100 * (1 + i * 0.12), 2090 * (1 + i * 0.12), 0.28, 0.8, i * 0.07, 0.001); this.tone(g, 'sine', 5300, 5290, 0.12, 0.3, i * 0.07, 0.001); } break; }
       case 'caught': { const g = this.to(0.9, 0); this.tone(g, 'sine', 90, 34, 0.9, 1.2); this.puff(g, 'lowpass', 500, 120, 0.5, 0.8); this.puff(g, 'lowpass', 1800, 400, 0.12, 0.7, 0.55); break; }
+      case 'found': { const g = this.to(0.22, 0); [146.8, 220, 293.7, 349.2, 440].forEach((f, i) => this.pluck(g, f, 1, i * 0.16)); break; }
       case 'free': case 'away': { const g = this.to(0.13, 0); [293.7, 440, 587.3].forEach((f, i) => this.pluck(g, f, 1, i * 0.13)); break; }
       default: break;
     }
@@ -82,7 +83,7 @@ export class Audio {
     this.ears = ears; if (!this.c || this.muted) return; const c = this.c, s = w.sky, { x, z } = ears, me = w.players[0];
     const set = (n: string, k: number, p = 0) => { this.beds[n].gain.gain.setTargetAtTime(k, c.currentTime, 0.25); this.beds[n].pan!.pan.setTargetAtTime(p, c.currentTime, 0.2); };
     const out = clamp((Math.hypot(x, z) - 55) / 60, 0, 1), light = clamp((s.hour - 5.2) * 0.8, 0, 1) * clamp((19.5 - s.hour) * 0.8, 0, 1), day = light * (1 - s.rain) * (1 - s.fog * 0.6);
-    set('wind', 0.05 + out * 0.09 + s.rain * 0.05 - s.fog * 0.03); set('rain', s.rain * 0.075); set('roof', s.rain * 0.05); const cz = creekZ(x), cr = this.place(x, cz, 34); set('creek', cr.k * 0.13, cr.p);
+    set('wind', 0.05 + out * 0.09 + s.rain * 0.05 - s.fog * 0.03); set('rain', s.rain * 0.075); set('roof', s.rain * 0.05); const wet = Math.max(0, shore(x, z) - CREEK), gx = shore(x + 1, z) - shore(x - 1, z), gz = shore(x, z + 1) - shore(x, z - 1), gl = Math.hypot(gx, gz) || 1, cr = this.place(x - (gx / gl) * wet, z - (gz / gl) * wet, 34); set('creek', cr.k * 0.13, cr.p);
     set('rush', me.horse ? clamp((me.speed - 5) / 6, 0, 1) * 0.11 : 0);
     const fire = FIRES.map((f) => ({ f, ...this.place(f.x, f.z, 13) })).sort((a, b) => b.k - a.k)[0]; set('fire', fire.k * 0.1, fire.p); if (fire.k > 0.03) this.every('crackle', 0.16, () => this.puff(this.to(fire.k * 0.4, fire.p), 'bandpass', 1500 + Math.random() * 2200, 1200, 0.025, 1, 0, 2));
     // The tavern fills up in the evening, and somebody in there owns a lute.

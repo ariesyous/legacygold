@@ -35,6 +35,8 @@ const CAST: [string, Trade, boolean, string][] = [
   ['Joan Withy', 'washer', false, '6.6 wash1; 12.2 line|well; 14.2 wash1; 17.4 line; 19.8 in16'],
   ['Ysolt Reed', 'merchant', false, '7.6 stall3; 17.7 fireA|bench1; 21.5 in10'],
   ['Rafe Underhill', 'merchant', false, '7.4 stall2; 17.6 square2|bench0; 21.2 in15'],
+  ['Old Wenna', 'hermit', true, '6 hermit0; 9 hermit1; 11.5 hermit0; 15 hermit2; 17 hermit0; 22 in19'],
+  ['Eel Magge', 'fisher', false, '5.4 jetty; 12 lakeseat; 13.5 jetty; 17.5 lakeline; 19 lakeseat; 21.2 in18'],
 ];
 const PLANS = CAST.map(([, , , day]) => day.split(';').map((s) => { const [h, where] = s.trim().split(' '); return { h: +h, spots: where.split('|').map(spotOf) }; }));
 const DRY = SPOTS.flatMap((s, i) => (s.dry ? [i] : []));
@@ -61,7 +63,7 @@ export function somebody(w: World, id: number, name: string, trade: Trade, bold:
   };
 }
 /** What it takes to kill them, for those who are harder to kill than most. */
-export const BODY: Partial<Record<Trade, number>> = { reeve: 9, smith: 6, bandit: 7 };
+export const BODY: Partial<Record<Trade, number>> = { reeve: 9, smith: 6, bandit: 7, hermit: 6 };
 /** Put them where they would be at this hour. */
 export function place(w: World, f: Folk) {
   const all = plan(f, w.sky.hour).filter((s) => free(w, f, s)); f.spot = all[Math.floor(nextRandom(w) * all.length)] ?? spotOf('square0');

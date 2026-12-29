@@ -2,12 +2,14 @@
 
 The start of a lo-fi open world game for the browser, set in Cutpurse Creek, a muddy medieval gold-rush town. Built with [Babylon.js](https://www.babylonjs.com).
 
-It is a playable demo: one town, twenty-six people with names and jobs, two camps of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce.
+It is a playable demo: one town in a valley half a kilometre across, twenty-eight people with names and jobs, three bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce.
 
 ## What there is to do
 
 - **Watch.** People get up, work, eat, drink, shelter from the rain and go to bed. A day lasts eight minutes.
 - **Ride.** Whistle, and Farthing comes to you. A gallop is twice as fast as a run and turns wide. People jump clear if they can.
+- **Explore.** Six places lie out past the ring trail: a ruined abbey, a lake, a hermit's hut, a drowned mine, a ring of stones and a hill fort that would rather you did not come. The map starts blank and fills in where you have been. Follow the signposts, or don't.
+- **Hunt.** Deer graze in the clearings. Walk up slowly, because they hear running from a long way off and hooves from further.
 - **Fight.** You carry a sword and a bow. Up to three quick swings run together, the third knocks people back, and it all works from the saddle. Arrows drop as they fly, and can be picked up again or bought from the fletcher. Bandits camp at Crow Hollow and Burnt Oak, off the ring trail, and wait by the road after dark.
 - **Do wrong.** Pick a pocket from behind, lift something from a stall, steal a horse, shove or punch. Anything against the law has to be held down for half a second, so a tap is always honest. There is also some gold lying about, which is nobody's.
 - **Jump.** Over fences, crates and troughs, on to barrels, and on horseback too.
@@ -30,6 +32,7 @@ It is a playable demo: one town, twenty-six people with names and jobs, two camp
 | Shove | Q | Left bumper | Shove |
 | Whistle | R | Y | Whistle |
 | Look round | Drag, or arrows | Right stick | Drag on the right |
+| Map | Tab | Back | Tap the name of the place |
 | Change look | 1, 2, 3 | | In the Look bench |
 | Turn the camera in looks 2 and 3 | Z, C | Bumpers | In the Look bench |
 | Mute, hide everything | M, H | | |

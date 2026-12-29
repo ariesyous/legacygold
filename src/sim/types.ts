@@ -25,14 +25,14 @@ export interface Person extends Body {
   /** Which face and clothes they have. */ look: number;
   /** The last thing they said, and how long it still hangs in the air. */ said: string; sayT: number;
 }
-export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle' | 'loot' | 'buy';
+export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle' | 'loot' | 'buy' | 'skin';
 export interface Player extends Person {
   purse: number;
   /** What the Use button would do just now, and to whom. */ offer: { use: Use; to: number; text: string; /** Against the law, so it has to be held. */ bad?: boolean } | null; /** Seconds it has been held. */ hold: number;
   /** How close they are to being collared, 0 to 1, and seconds still to serve in the stocks. */ held: number; stocks: number; /** How long this spell in them is, and how many there have been. */ term: number; times: number;
   /** Seconds that people will remember a first small wrong, and before another accident with a blade is forgiven. */ slip: number; spared: number;
   heal: number;
-  arrows: number; /** Seconds the bow has been drawn, and where it points. */ pull: number; ay: number; ap: number;
+  arrows: number; /** Deer they are carrying the better part of. */ venison: number; /** Seconds the bow has been drawn, and where it points. */ pull: number; ay: number; ap: number;
   /** Which of the three swings this is, whether another was asked for, and seconds left of one made from the saddle. */ swing: number; more: boolean; cut: number;
   /** Seconds until a reeve's man will bother you again about a bare blade. */ warned: number;
   /** What will be said of them. */ deeds: { folk: number; bandits: number; victim: string }; by: string;
@@ -52,19 +52,21 @@ export interface Folk extends Person {
   /** The way they jumped. */ jx: number; jz: number;
   /** For the dead: seconds until somebody takes their place. */ back: number;
 }
-/** A bandit is a person with a camp in place of a day. Camp 2 is the road after dark. */
+/** A deer: where it lives, and where it is wandering to. */
+export interface Deer extends Body { hp: number; dead: number; back: number; mode: 'graze' | 'bolt'; modeT: number; hx: number; hz: number; gx: number; gz: number; stag: boolean }
+/** A bandit is a person with a camp in place of a day. Camp 2 is the road after dark, and 3 is the fort. */
 export interface Bandit extends Folk { camp: number }
 export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; harm: number; by: number; name: string; /** Seconds it will go on lying there, or 0 in flight. */ rest: number }
 export interface Grave { name: string; x: number; z: number }
 export interface Horse extends Body { name: string; /** 0 for one tied up in the street, a player's id, or a reeve's man's id. */ owner: number; rider: number; mode: 'wait' | 'come'; way: [number, number][]; wayT: number; hx: number; hz: number; hf: number; coat: number }
-export type EventKind = 'step' | 'hoof' | 'splash' | 'whistle' | 'neigh' | 'swish' | 'thud' | 'fall' | 'shout' | 'bell' | 'coin' | 'throw' | 'splat' | 'say' | 'clink' | 'caught' | 'free' | 'away' | 'note' | 'steel' | 'slash' | 'cut' | 'slain' | 'pull' | 'loose' | 'stuck' | 'died';
+export type EventKind = 'step' | 'hoof' | 'splash' | 'whistle' | 'neigh' | 'swish' | 'thud' | 'fall' | 'shout' | 'bell' | 'coin' | 'throw' | 'splat' | 'say' | 'clink' | 'caught' | 'free' | 'away' | 'note' | 'steel' | 'slash' | 'cut' | 'slain' | 'pull' | 'loose' | 'stuck' | 'died' | 'found';
 /** Something that happened during a step, for eyes and ears. `n` is a strength or a choice, and `s` is words for the screen. */
 export interface Ev { kind: EventKind; x: number; z: number; n: number; s: string; who: number }
 export interface Thrown { x: number; y: number; z: number; vx: number; vy: number; vz: number; kind: number }
 /** The hue and cry. In law everyone who hears it must take it up, so it goes from mouth to mouth instead of appearing from nowhere. */
 export interface Cry { on: boolean; /** Whose blood is up for. */ who: number; heat: number; t: number; /** Seconds since anyone in it could see you. */ lost: number; x: number; z: number; voices: number; what: string; /** 1 once steel has drawn blood, 2 once it has killed. */ blood: number }
 export interface Nugget { x: number; z: number; y: number; back: number }
-export type Trade = 'digger' | 'merchant' | 'reeve' | 'monk' | 'washer' | 'smith' | 'lady' | 'drover' | 'bandit';
+export type Trade = 'digger' | 'merchant' | 'reeve' | 'monk' | 'washer' | 'smith' | 'lady' | 'drover' | 'bandit' | 'hermit' | 'fisher';
 
 export type Weather = 'clear' | 'rain' | 'fog';
 export interface Sky {
@@ -74,7 +76,7 @@ export interface Sky {
   /** 0 to 1. Rain and fog ease in and out; wet lags behind rain, so puddles outlast it. */
   rain: number; fog: number; wet: number;
 }
-export interface World { seed: number; rng: number; tick: number; sky: Sky; players: Player[]; folk: Folk[]; horses: Horse[]; bandits: Bandit[]; /** Seconds until the road is dangerous again. */ ambush: number; arrows: Arrow[]; graves: Grave[]; /** What the last stranger is remembered for. */ tale: { kind: 'none' | 'murder' | 'hero'; victim: string }; cry: Cry; thrown: Thrown[]; nuggets: Nugget[]; /** Cleared at the start of every step. */ events: Ev[] }
+export interface World { seed: number; rng: number; tick: number; sky: Sky; players: Player[]; folk: Folk[]; horses: Horse[]; bandits: Bandit[]; deer: Deer[]; /** What has been seen: a row of the map to each number, a bit to each square. And the places found. */ seen: number[]; found: string[]; /** Seconds until the road is dangerous again. */ ambush: number; arrows: Arrow[]; graves: Grave[]; /** What the last stranger is remembered for. */ tale: { kind: 'none' | 'murder' | 'hero'; victim: string }; cry: Cry; thrown: Thrown[]; nuggets: Nugget[]; /** Cleared at the start of every step. */ events: Ev[] }
 
 export const STEP = 1 / 60;
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);

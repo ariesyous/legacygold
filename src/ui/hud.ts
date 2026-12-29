@@ -1,6 +1,7 @@
 import type { View } from '../render/view';
 import { cold, fine } from '../sim/crime';
 import { MOST, WHOLE } from '../sim/fight';
+import { SIGNS } from '../sim/country';
 import { HOLD } from '../sim/hero';
 import { footing, placeAt } from '../sim/town';
 import type { Ev, Person, World } from '../sim/types';
@@ -16,12 +17,13 @@ export class Hud {
   constructor(private view: View, private world: World) {
     for (let i = 0; i < 6; i++) { const box = document.createElement('div'), name = document.createElement('span'), words = document.createElement('q'); box.className = 'tag'; box.append(name, words); $('tags').append(box); this.tags.push({ box, name, words, was: '', w: 0, h: 0 }); }
   }
-  private up = 0; private off = 0;
+  private up = 0; private off = 0; private gone = 0; private sign = '';
   note(s: string) { text($('note'), s); $('note').classList.add('on'); this.noteT = 2.4; }
   happen(e: Ev) {
     const c = $('curtain'), fall = (title: string, words: string, secs: number) => { text($('fate'), title); text($('verdict'), words); c.classList.remove('lift'); c.hidden = false; void c.offsetWidth; clearTimeout(this.up); clearTimeout(this.off); this.up = window.setTimeout(() => c.classList.add('lift'), secs * 1000); this.off = window.setTimeout(() => { c.hidden = true; }, secs * 1000 + 1200); };
     if (e.kind === 'died') fall(e.n ? 'Taken' : 'Dead', `${e.s} Next morning, another stranger steps down in Penny Street.`, 4);
     if (e.kind === 'cut' && e.who === this.world.players[0].id) { const h = $('sting'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); }
+    if (e.kind === 'found') { const [name, word] = e.s.split('|'), f = $('found'); text($('foundName'), name); text($('foundWord'), word); f.hidden = true; void f.offsetWidth; f.hidden = false; clearTimeout(this.gone); this.gone = window.setTimeout(() => { f.hidden = true; }, 5000); }
     if (e.kind === 'note') this.note(e.s);
     if (e.kind === 'coin' && e.s) this.note(e.s);
     if (e.kind === 'away') this.note('They have lost you');
@@ -36,6 +38,7 @@ export class Hud {
     $('cross').hidden = !(me.pull > 0) || this.view.look.id !== 'behind' || !!me.dead; $('cross').classList.toggle('full', me.pull > 0.7);
     const ready = me.out || me.pull > 0; $('arrows').hidden = !ready && me.arrows >= MOST / 3; text($('arrows'), me.arrows === 1 ? '1 arrow' : `${me.arrows} arrows`); text($('hitB'), me.out ? 'Swing' : 'Punch'); $('drawB').setAttribute('aria-pressed', String(me.out));
     const g = w.graves.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 1.7)?.name ?? ''; if (g !== this.grave) { this.grave = g; if (g) this.note(`Here lies ${g}`); }
+    const post = SIGNS.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 3.4)?.text ?? ''; if (post !== this.sign) { this.sign = post; if (post) this.note(post); }
     // Speech first, then whoever is close enough to know by name.
     const list = [...w.folk, ...w.bandits].filter((f) => !f.inside || f.sayT > 0).map((f) => ({ f: f as Person, d: Math.hypot(f.x - me.x, f.z - me.z), loud: f.mode !== 'live' })).filter((q) => (q.f.sayT > 0 && q.d < (q.loud ? 30 : 15)) || q.d < (q.f.dead ? 1.5 : 3)).sort((a, b) => +(b.f.sayT > 0) - +(a.f.sayT > 0) || a.d - b.d);
     const used: { x: number; y: number; w: number; h: number }[] = []; let i = 0;

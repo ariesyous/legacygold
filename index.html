@@ -12,9 +12,10 @@
 <body>
   <canvas id="game" tabindex="0" aria-label="The town of Cutpurse Creek"></canvas>
   <div id="tags"></div>
-  <header id="top"><h1 id="place">Penny Street</h1><p><span id="hourT"></span> <span id="purse"></span> <span id="arrows"></span></p><i id="health" hidden role="img" aria-label="Health"><i id="healthBar"></i></i></header>
+  <header id="top"><h1><button id="place" title="Open the map">Penny Street</button></h1><p><span id="hourT"></span> <span id="purse"></span> <span id="arrows"></span></p><i id="health" hidden role="img" aria-label="Health"><i id="healthBar"></i></i></header>
   <div id="cry" role="status" hidden><b id="cryName"></b><span id="cryText"></span><i><i id="cryBar"></i></i></div>
-  <p id="keys"><span><b>WASD</b> walk</span> <span><b>Shift</b> run or gallop</span> <span><b>Space</b> jump</span> <span><b>E</b> use, or hold to do wrong</span> <span><b>F</b> punch or swing</span> <span><b>X</b> sword</span> <span><b>Right mouse or G</b> hold to aim the bow</span> <span><b>Q</b> shove</span> <span><b>R</b> whistle</span> <span><b>Drag</b> look</span></p>
+  <p id="keys"><span><b>WASD</b> walk</span> <span><b>Shift</b> run or gallop</span> <span><b>Space</b> jump</span> <span><b>E</b> use, or hold to do wrong</span> <span><b>F</b> punch or swing</span> <span><b>X</b> sword</span> <span><b>Right mouse or G</b> hold to aim the bow</span> <span><b>Q</b> shove</span> <span><b>R</b> whistle</span> <span><b>Tab</b> map</span> <span><b>Drag</b> look</span></p>
+  <div id="found" role="status" hidden><h2 id="foundName"></h2><p id="foundWord"></p></div>
   <div id="cross" hidden></div>
   <div id="sting"></div>
   <p id="note" role="status"></p>
@@ -36,6 +37,7 @@
     </section>
   </aside>
   <div id="curtain" hidden><h2 id="fate">Taken</h2><p id="verdict"></p></div>
+  <div id="map" hidden><canvas id="sheet" aria-label="A map of what you have seen"></canvas><button id="fold">Fold the map</button></div>
   <div id="base"><div id="knob"></div></div>
   <div id="sorry" hidden></div>
   <script type="module" src="/src/main.ts"></script>

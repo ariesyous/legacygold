@@ -1,3 +1,4 @@
+import { JETTY } from '../../sim/country';
 import type { Prop } from '../../sim/town';
 import { ground, WATER } from '../../sim/town';
 import { type Geo, Kind, type Paint, rand, tone, type V } from '../geo';
@@ -12,6 +13,7 @@ const barrel = (g: Geo, x: number, y: number, z: number, k = 1, lid = true) => {
   if (lid) g.cyl(x, y + 0.965 * k, z, 0.3 * k, 0.3 * k, 0.04, 9, { ...FLAT, c: 0x94795a });
 };
 const crate = (g: Geo, x: number, y: number, z: number, s: number) => { g.box(x, y + s / 2, z, s, s, s, { ...FLAT, c: 0x92775a }); for (const a of [-1, 1]) for (const b of [-1, 1]) g.box(x + (a * s) / 2, y + s / 2, z + (b * s) / 2, 0.1, s + 0.04, 0.1, BEAM); for (const h of [0.05, s - 0.05]) { g.box(x, y + h, z, s + 0.08, 0.09, s + 0.02, BEAM, { turn: true }); g.box(x, y + h, z, s + 0.02, 0.09, s + 0.08, BEAM, { turn: true }); } };
+const PALE: Paint = { c: 0x928e86, t: T.stone }, MOSS: Paint = { c: 0x5f6b5c, t: T.stone }, ROCK: Paint = { c: 0x827d78, t: T.rock };
 const wheel = (g: Geo, x: number, y: number, z: number, r: number, yaw = 0) => g.place(x, y, z, yaw, () => {
   const n = 10; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.box(0, Math.cos(a) * r, Math.sin(a) * r, 0.09, 0.11, (r * 2 * Math.PI) / n + 0.05, BEAM, { rx: -a }); if (i % 2) g.box(0, (Math.cos(a) * r) / 2, (Math.sin(a) * r) / 2, 0.06, r, 0.07, BEAM, { rx: -a + Math.PI }); }
   g.cyl(0, 0, 0, 0.13, 0.13, 0.2, 6, IRON, { rz: Math.PI / 2 });
@@ -28,9 +30,9 @@ const MAKE: Record<Prop['kind'], (g: Geo, n: number, p: Prop) => void> = {
     g.box(0, 2.98, -0.85, 0.05, 0.2, 0.05, IRON); g.box(0, 2.84, -0.85, 0.36, 0.1, 0.36, IRON, { taper: 0.5 }); g.box(0, 2.58, -0.85, 0.25, 0.4, 0.25, FIRE); g.box(0, 2.35, -0.85, 0.32, 0.07, 0.32, IRON);
     g.mark('lamp', 0, 2.5, -0.85, 0);
   },
-  brazier(g) {
+  brazier(g, n) {
     for (let i = 0; i < 3; i++) { const a = i * 2.1; g.pole([Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42], [Math.sin(a) * 0.2, 0.75, Math.cos(a) * 0.2], 0.035, IRON); }
-    g.cyl(0, 0.82, 0, 0.26, 0.42, 0.34, 8, IRON); g.cyl(0, 0.98, 0, 0.36, 0.3, 0.1, 7, FIRE); g.mark('flame', 0, 1.05, 0, 0); g.mark('lamp', 0, 1.6, 0, 2);
+    g.cyl(0, 0.82, 0, 0.26, 0.42, 0.34, 8, IRON); if (n) { g.cyl(0, 0.96, 0, 0.36, 0.3, 0.06, 7, { c: 0x2a2628, t: T.rock }); return; } g.cyl(0, 0.98, 0, 0.36, 0.3, 0.1, 7, FIRE); g.mark('flame', 0, 1.05, 0, 0); g.mark('lamp', 0, 1.6, 0, 2);
   },
   barrel: (g, n) => { if (n) { barrel(g, 0, 0, 0, 0.92, false); g.cyl(0, 0.84, 0, 0.28, 0.28, 0.04, 9, WATERY); } else barrel(g, 0, 0, 0); },
   crate: (g) => { crate(g, 0, 0, 0, 0.85); g.place(0.12, 0.88, -0.05, 0.5, () => crate(g, 0, 0, 0, 0.5)); },
@@ -100,12 +102,13 @@ const MAKE: Record<Prop['kind'], (g: Geo, n: number, p: Prop) => void> = {
     for (const s of [-1, 1]) { for (let i = 0; i <= 5; i++) { const t = (i / 5) * 2 - 1, y = 0.5 * (1 - t * t); g.box(s * 1.75, y - 0.1, (t * (L - 0.6)) / 2, 0.17, 2.1, 0.17, BEAM); } for (let i = 0; i < 5; i++) { const a = (i / 5) * 2 - 1, b = ((i + 1) / 5) * 2 - 1, f = (t: number): V => [s * 1.75, 0.95 + 0.5 * (1 - t * t), (t * (L - 0.6)) / 2]; g.pole(f(a), f(b), 0.07, OLD); } }
     for (const z of [-2.6, 2.6]) g.box(0, -0.9, z, 3, 1.9, 0.4, BEAM);
   },
-  mine(g) {
+  mine(g, old) {
     // The mouth looks out at +z. Rock is piled round and over it.
     const R: Paint = { c: 0x7d756e, t: T.rock }, D: Paint = { c: 0x5f5650, t: T.rock };
     g.box(0, 1.6, -1.9, 3.1, 3.2, 0.3, { c: 0x0b0a10 }); g.box(0, 0.05, -0.6, 3, 0.1, 3, SOIL);
     for (const s of [-1, 1]) { g.box(s * 1.45, 1.5, 0.5, 0.34, 3, 0.34, BEAM); g.box(s * 1.45, 1.5, -1.2, 0.3, 3, 0.3, BEAM); g.ball(s * 3.7, 1.2, -1.6, 2.3, 3.4, 2.5, R, { n: 9, rough: 0.4 }); g.ball(s * 6.4, 0.6, -3, 2.6, 2.8, 2.9, D, { n: 8, rough: 0.45 }); g.ball(s * 2.6, 4.6, -3, 2.6, 2.4, 2.7, D, { n: 8, rough: 0.4 }); }
     g.ball(0, 5, -2.6, 3, 2, 2.4, R, { n: 9, rough: 0.4 }); g.box(0, 3.15, 0.5, 3.9, 0.36, 0.4, BEAM, { turn: true }); g.box(0, 3.15, -1.2, 3.6, 0.3, 0.3, BEAM, { turn: true });
+    if (old) { for (const [x, r] of [[-0.6, 0.7], [0.7, -0.5]]) g.box(x, 1.7, 0.9, 0.2, 3.1, 0.07, OLD, { rz: r }); return; }
     for (const x of [-0.42, 0.42]) g.box(x, 0.12, 5, 0.08, 0.08, 14, IRON); for (let i = 0; i < 16; i++) g.box(0, 0.07, -1.5 + i * 0.84, 1.3, 0.08, 0.22, BEAM);
     // One bright seam, just inside.
     for (let i = 0; i < 6; i++) g.box(1.22 - (i % 2) * 0.05, 1 + i * 0.26, -0.5 + rand(i) * 0.5, 0.14, 0.12 + rand(i + 9) * 0.1, 0.16, GOLD, { rx: i });
@@ -121,6 +124,38 @@ const MAKE: Record<Prop['kind'], (g: Geo, n: number, p: Prop) => void> = {
   nugget(g, n) { if (!n) { barrel(g, 0, 0, 0, 0.8, false); g.cyl(0, 0.68, 0, 0.26, 0.26, 0.04, 9, SOIL); } },
   orecart: (g) => { g.box(0, 0.75, 0, 1.05, 0.75, 1.5, { ...IRON, c: 0x5a5048 }, { taper: 1.14 }); for (const s of [-1, 1]) for (const z of [-0.45, 0.45]) g.cyl(s * 0.45, 0.28, z, 0.2, 0.2, 0.1, 8, IRON, { rz: Math.PI / 2 }); g.ball(0, 1.1, 0, 0.5, 0.3, 0.7, { c: 0x7d756e, t: T.rock }, { n: 8, rough: 0.5 }); for (let i = 0; i < 4; i++) g.box(-0.3 + i * 0.2, 1.33, -0.3 + rand(i) * 0.6, 0.12, 0.1, 0.12, GOLD, { ry: i }); },
   washing: (g) => { for (const s of [-1, 1]) g.box(s * 1.9, 1.1, 0, 0.12, 2.2, 0.12, BEAM); g.box(0, 2.05, 0, 3.8, 0.03, 0.03, { c: 0xb8a684 }); [0xcbbd9d, 0x7a5a6a, 0xb8b2a4, 0x5f7a78].forEach((c, i) => g.box(-1.3 + i * 0.86, 1.55, 0.03, 0.62, 0.95 - (i % 2) * 0.25, 0.04, { c, t: T.cloth }, { rx: 0.08 * (i % 2 ? 1 : -1) })); },
+  // ---- Out in the valley
+  ruin(g, n) {
+    if (n === 5) { // The west door, the only part anybody still draws.
+      for (const s of [-1, 1]) { g.box(s * 1.55, 2.3, 0, 1.1, 4.6, 0.84, PALE); g.box(s * 1.55, 0.15, 0, 1.3, 0.3, 1.05, MOSS); g.box(s * 1.55, 3.1, 0, 1.24, 0.18, 0.98, PALE); for (const [x, y, r] of [[0.86, 3.6, 0.5], [0.42, 4.1, 1]]) g.box(s * x, y, 0, 0.52, 0.72, 0.8, PALE, { rz: s * r }); } g.box(0, 4.75, 0, 1.9, 0.5, 0.8, PALE); g.box(0.5, 5.15, 0, 0.8, 0.45, 0.7, MOSS); return;
+    }
+    const high = [[3.6, 4.3, -1, 3.5, 2.5], [0.9, 0.75, 0.5, 0.85, 1], [5, 4.6, 3.8, 2.8, 2], [2.2, 3, -1, 4.1, 4.7], [3, 2.3, 1.9, 2.7, 3.6]][n];
+    high.forEach((h, i) => { const x = (i - 2) * 0.9, P = i % 2 ? PALE : { ...PALE, c: tone(PALE.c, 0.93) };
+      if (h < 0) { g.box(x, 0.75, 0, 0.92, 1.5, 0.72, P); g.box(x, 3.55, 0, 0.92, 0.6, 0.72, P); g.box(x, 1.55, 0, 1.05, 0.12, 0.9, MOSS); for (const s of [-1, 1]) g.box(x + s * 0.3, 3.1, 0, 0.3, 0.5, 0.7, P, { rz: s * 0.6 }); }
+      else { g.box(x, h / 2, 0, 0.92, h, 0.72, P); if (rand(n * 9 + i) > 0.35) g.box(x + 0.1, h + 0.1, 0.05, 0.5, 0.28, 0.5, MOSS, { ry: 0.3 }); } });
+    g.box(0, 0.14, 0, 4.6, 0.28, 0.98, MOSS); for (let i = 0; i < 4; i++) g.box((rand(n + i) - 0.5) * 4, 0.14, (i % 2 ? 1 : -1) * (0.8 + rand(n * 3 + i) * 0.7), 0.4, 0.3, 0.34, PALE, { ry: i * 1.3, rz: 0.2 });
+  },
+  pillar(g, n) {
+    const h = n === 1 ? 0.7 : n === 2 ? 3 : 4.8; g.box(0, 0.16, 0, 1.1, 0.32, 1.1, MOSS); g.cyl(0, 0.32 + h / 2, 0, 0.42, 0.38, h, 8, PALE);
+    if (n === 2) g.box(0.06, 3.4, 0, 0.5, 0.4, 0.5, PALE, { rz: 0.5, ry: 0.4 }); if (n === 1) { g.cyl(1.4, 0.4, 0.5, 0.4, 0.4, 1.3, 8, PALE, { rx: Math.PI / 2, ry: 0.7 }); } if (!n) { g.cyl(0, 5.2, 0, 0.4, 0.62, 0.3, 8, PALE); g.box(0, 5.5, 0, 1.15, 0.34, 1.15, PALE); g.box(0.15, 5.95, 0.1, 0.7, 0.7, 0.6, MOSS, { rz: 0.15 }); }
+  },
+  altar(g, n) { if (n) { g.ball(-0.5, 0.2, 0, 0.35, 0.42, 0.45, ROCK, { n: 7, rough: 0.4 }); g.ball(0.5, 0.2, 0.05, 0.35, 0.42, 0.42, ROCK, { n: 7, rough: 0.4 }); g.box(0, 0.58, 0, 1.7, 0.2, 1, ROCK, { taper: 0.9 }); } else { g.box(0, 0.1, 0, 2.6, 0.2, 1.7, MOSS); g.box(0, 0.55, 0, 1.7, 0.8, 0.8, PALE); g.box(0, 1, 0, 2.1, 0.16, 1.05, PALE); } },
+  menhir(g, n) {
+    if (n === 8) { g.box(0, 0.42, 0, 1, 0.8, 3.2, ROCK, { rx: 0.05, rz: 0.12, taper: 0.86 }); return; }
+    const h = 2.7 + rand(n * 5) * 1.3, w = 0.9 + rand(n * 3) * 0.4; g.box(0, h / 2 - 0.2, 0, w, h, 0.62, { ...ROCK, c: tone(ROCK.c, 0.86 + rand(n) * 0.24) }, { taper: 0.62 + rand(n * 7) * 0.2, rx: (rand(n) - 0.5) * 0.24, rz: (rand(n + 2) - 0.5) * 0.2 }); g.ball(0, 0, 0.1, w * 0.8, 0.2, 0.6, { c: 0x5a6040, t: T.dirt }, { n: 7, rough: 0.4 });
+    g.box(w * 0.1, h * 0.55, 0.3, 0.3, 0.05, 0.05, { c: 0xb8b2a6, t: T.rock }, { rz: 0.8 }); g.box(-w * 0.05, h * 0.5, 0.3, 0.05, 0.34, 0.05, { c: 0xb8b2a6, t: T.rock });
+  },
+  jetty(g, _, p) {
+    const y = JETTY.y - ground(p.x, p.z), l = JETTY.z1 - JETTY.z0; for (let i = 0; i < 29; i++) g.box((rand(i) - 0.5) * 0.12, y - 0.05, -l / 2 + (i + 0.5) * (l / 29), 1.95, 0.09, l / 29 - 0.05, { ...FLAT, c: tone(0x86715a, 0.8 + rand(i * 3) * 0.35) });
+    for (let i = 0; i < 5; i++) for (const s of [-1, 1]) g.box(s * 0.92, y - 0.7 + (i ? 0 : 0.4), -l / 2 + 0.3 + i * 3.4, 0.17, 2.4 + (i ? 0 : 0.8), 0.17, BEAM); for (const s of [-1, 1]) g.box(s * 0.8, y - 0.17, 0, 0.12, 0.16, l, BEAM); g.mark('lamp', 0.92, y + 1.5, -l / 2 + 0.3, 1); g.box(0.92, y + 1.35, -l / 2 + 0.3, 0.2, 0.28, 0.2, FIRE);
+  },
+  boat(g) { g.box(0, 0.12, 0, 0.9, 0.1, 2.8, FLAT); for (const s of [-1, 1]) { g.box(s * 0.56, 0.36, 0, 0.09, 0.52, 2.6, FLAT, { rz: -s * 0.32, turn: true }); g.box(s * 0.3, 0.36, 1.62, 0.09, 0.5, 0.95, FLAT, { ry: -s * 0.72, turn: true }); } g.box(0, 0.36, -1.35, 1.1, 0.5, 0.09, FLAT); for (const z of [-0.6, 0.5]) g.box(0, 0.42, z, 1.1, 0.06, 0.26, OLD); g.pole([-0.2, 0.5, -1.2], [0.3, 0.6, 1.4], 0.03, OLD); },
+  stake(g, n) { for (let i = -1; i <= 1; i++) { const h = 2.9 + rand(n * 3 + i) * 0.6, P = { c: tone(0x6d5643, 0.82 + rand(n + i * 7) * 0.34), t: T.bark }; g.cyl(i * 0.74, h / 2 - 0.4, 0, 0.2, 0.18, h, 6, P); g.cyl(i * 0.74, h - 0.4 + 0.22, 0, 0.18, 0.02, 0.44, 6, { ...P, c: 0xa88c68 }); } g.box(0, 1.5, -0.2, 2.25, 0.13, 0.1, BEAM); },
+  tower(g) {
+    for (const a of [-1, 1]) for (const b of [-1, 1]) g.pole([a * 1.35, -0.3, b * 1.35], [a * 1.05, 6.8, b * 1.05], 0.13, BEAM); g.box(0, 4.6, 0, 2.7, 0.14, 2.7, FLAT); for (const [x, z, w, d] of [[0, 1.3, 2.7, 0.1], [0, -1.3, 2.7, 0.1], [1.3, 0, 0.1, 2.7], [-1.3, 0, 0.1, 2.7]]) g.box(x, 5.15, z, w, 0.8, d, FLAT, { turn: true });
+    for (const s of [-1, 1]) { g.box(0, 7.2, s * 0.68, 3.1, 0.1, 1.7, { c: 0x6b5444, t: T.shingle }, { rx: s * 0.6 }); g.pole([-1.3, 0.4, s * 1.3], [1.2, 3.8, s * 1.16], 0.06, OLD); g.pole([1.6, 0, s * 0.22], [1.25, 4.6, s * 0.22], 0.045, OLD); } for (let i = 0; i < 9; i++) g.box(1.57 - i * 0.036, 0.4 + i * 0.5, 0, 0.05, 0.05, 0.44, OLD); g.box(0, 6.1, 0, 0.2, 0.3, 0.2, FIRE); g.mark('lamp', 0, 6, 0, 0);
+  },
+  chest(g) { g.box(0, 0.26, 0, 1.05, 0.52, 0.62, FLAT); g.place(0, 0.52, -0.31, 0, () => g.box(0, 0.32, -0.12, 1.07, 0.62, 0.16, FLAT, { rx: -0.35, turn: true })); for (const x of [-0.44, 0, 0.44]) g.box(x, 0.26, 0, 0.09, 0.55, 0.66, IRON); for (let i = 0; i < 9; i++) g.box((rand(i) - 0.5) * 0.8, 0.54, (rand(i + 4) - 0.5) * 0.44, 0.13, 0.07, 0.11, GOLD, { ry: i }); },
 };
 
 export function prop(g: Geo, p: Prop) {

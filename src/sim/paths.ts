@@ -1,23 +1,25 @@
-/** Finding the way. The town is cut into half-metre squares once, and people look for the cheapest line across them. */
+/** Finding the way. The valley is cut into half-metre squares once, and people look for the cheapest line across them. */
 import { clear, RADIUS, walk } from './bodies';
 import { offRoad, wading } from './town';
 import { type Folk, STEP, type World } from './types';
 
-const S = 0.5, N = 560, HALF = N / 2, slim = new Float32Array(N * N), broad = new Float32Array(N * N);
-let made = false, cost = slim;
-const cell = (v: number) => Math.round(v / S) + HALF, metre = (i: number) => (i - HALF) * S;
-/** What it costs to cross a square: the street is easiest, the creek is a last resort, and 0 means shut. Horses need more room, so they have a map of their own. */
-function make() {
-  made = true;
-  for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
-    const x = metre(i), z = metre(j), c = clear(x, z, RADIUS + 0.12) ? (wading(x, z) ? 6 : offRoad(x, z) < 0 ? 1 : 1.35) : 0; slim[j * N + i] = c; broad[j * N + i] = c && clear(x, z, 0.85) ? c : 0;
-  }
+const S = 0.5, N = 1120, HALF = N / 2, slim = new Float32Array(N * N).fill(-1), broad = new Float32Array(N * N).fill(-1);
+let wide_ = false;
+const cell = (v: number) => Math.min(N - 1, Math.max(0, Math.round(v / S) + HALF)), metre = (i: number) => (i - HALF) * S;
+/**
+ * What it costs to cross a square: the street is easiest, the creek is a last resort, and 0 means shut. Horses need more room, so they have a map of their own.
+ * A square is only looked at the first time somebody asks about it, because the valley is large and most of it is never crossed.
+ */
+function at(c: number): number { const map = wide_ ? broad : slim, v = map[c]; return v >= 0 ? v : (map[c] = price(c, wide_)); }
+function price(c: number, wide: boolean): number {
+  const i = c % N, j = (c / N) | 0, x = metre(i), z = metre(j); if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) return 0;
+  return clear(x, z, wide ? 0.85 : RADIUS + 0.12) && clear(x, z, RADIUS + 0.12) ? (wading(x, z) ? 6 : offRoad(x, z) < 0 ? 1 : 1.35) : 0;
 }
 /** The nearest open square to a point. */
 function nearest(x: number, z: number): number {
   const i = cell(x), j = cell(z); let best = -1, far = 1e9;
   for (let r = 0; r < 7 && best < 0; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
-    if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const p = i + a, q = j + b; if (p < 1 || q < 1 || p >= N - 1 || q >= N - 1 || !cost[q * N + p]) continue;
+    if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const p = i + a, q = j + b; if (p < 1 || q < 1 || p >= N - 1 || q >= N - 1 || !at(q * N + p)) continue;
     const d = Math.hypot(metre(p) - x, metre(q) - z); if (d < far) { far = d; best = q * N + p; }
   }
   return best;
@@ -25,7 +27,7 @@ function nearest(x: number, z: number): number {
 /** The price of a straight line, or -1 if something is in the way. */
 function straight(a: number, b: number): number {
   const x0 = a % N, y0 = (a / N) | 0, dx = (b % N) - x0, dy = ((b / N) | 0) - y0, l = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(l * 2)); let sum = 0;
-  for (let i = 0; i <= n; i++) { const c = cost[Math.round(y0 + (dy * i) / n) * N + Math.round(x0 + (dx * i) / n)]; if (!c) return -1; sum += c; }
+  for (let i = 0; i <= n; i++) { const c = at(Math.round(y0 + (dy * i) / n) * N + Math.round(x0 + (dx * i) / n)); if (!c) return -1; sum += c; }
   return (sum / (n + 1)) * l;
 }
 
@@ -41,7 +43,7 @@ const STEPS: [number, number][] = [[1, 1], [-1, 1], [N, 1], [-N, 1], [N + 1, Mat
 
 /** The turns to take from one place to another, ending exactly where you asked if that is somewhere you can stand. Null if there is no way. */
 export function route(x: number, z: number, tx: number, tz: number, wide = false): [number, number][] | null {
-  if (!made) make(); cost = wide ? broad : slim;
+  wide_ = wide;
   const a = nearest(x, z), b = nearest(tx, tz); if (a < 0 || b < 0) return null;
   const end: [number, number] = clear(tx, tz, wide ? 0.85 : RADIUS) ? [tx, tz] : [metre(b % N), metre((b / N) | 0)];
   if (a === b) return [end];
@@ -51,9 +53,9 @@ export function route(x: number, z: number, tx: number, tz: number, wide = false
   while (heapAt.length) {
     const c = pop(); if (c === b) { found = true; break; } if (shut[c] === run) continue; shut[c] = run;
     for (let k = 0; k < 8; k++) {
-      const [d, l] = STEPS[k], n = c + d, q = cost[n]; if (!q || shut[n] === run) continue;
-      if (k > 3) { const side = d > 0 ? (d === N + 1 ? 1 : -1) : d === -N + 1 ? 1 : -1; if (!cost[c + side] || !cost[c + (d > 0 ? N : -N)]) continue; }
-      const v = g[c] + l * (q + cost[c]) * 0.5; if (mark[n] === run && v >= g[n]) continue;
+      const [d, l] = STEPS[k], n = c + d, q = at(n); if (!q || shut[n] === run) continue;
+      if (k > 3) { const side = d > 0 ? (d === N + 1 ? 1 : -1) : d === -N + 1 ? 1 : -1; if (!at(c + side) || !at(c + (d > 0 ? N : -N))) continue; }
+      const v = g[c] + l * (q + at(c)) * 0.5; if (mark[n] === run && v >= g[n]) continue;
       g[n] = v; mark[n] = run; from[n] = c; push(n, v + guess(n));
     }
   }
@@ -70,8 +72,8 @@ export function route(x: number, z: number, tx: number, tz: number, wide = false
 
 /** Whether you could walk there in a straight line without wading. */
 export function plain(x: number, z: number, tx: number, tz: number, wide = false): boolean {
-  if (!made) make(); cost = wide ? broad : slim;
-  const a = cell(z) * N + cell(x), b = cell(tz) * N + cell(tx); if (!cost[a] || !cost[b]) return false;
+  wide_ = wide;
+  const a = cell(z) * N + cell(x), b = cell(tz) * N + cell(tx); if (!at(a) || !at(b)) return false;
   const l = Math.hypot(tx - x, tz - z), s = straight(a, b); return s >= 0 && s < l * 2.6 + 2;
 }
 // Looking for a way is the dear part, so only a couple of people may do it in any one step. The rest wait their turn.

@@ -14,6 +14,8 @@ const HELLO: Record<Trade, string[]> = {
   smith: ['Picks, shoes, hinges. No swords.', 'Mind the sparks.', 'If it bends, bring it here.', 'Hot work.'],
   lady: ['Do stand downwind.', 'I own half this street. Which half is a matter for the courts.', 'Charming. What is that smell?', 'You there. Hm. No.'],
   bandit: ['You are lost, friend.'],
+  hermit: ['I came out here for the quiet.', 'You are the third this year. Too many.', 'The stones moved again. Do not tell me they did not.', 'There is a wolf on the east hill, and it wears a hat.', 'Go home. Or sit. But hush.'],
+  fisher: ['Shh. Eels.', 'It is deeper than it looks. So am I.', 'Caught a boot. Good boot.', 'The creek brings me all your rubbish.', 'Something big lives under the rock.'],
   drover: ['Whistle and she will come.', 'Never stand behind one.', 'A horse knows an honest hand.', 'Good legs on that one.'],
 };
 const TALK = [

@@ -28,20 +28,20 @@ describe('walking', () => {
       for (let t = 0; t < 240; t++) { step(w, [{ mx: b.x - me.x, mz: b.z - me.z, run: true }]); expect(me.x > f.x0 && me.x < f.x1 && me.z > f.z0 && me.z < f.z1, `inside ${b.name || b.kind}`).toBe(false); }
     }
   });
-  it('stops at the edge of the map', () => { const w = createWorld(1), me = w.players[0]; w.folk = []; me.x = 130; me.z = 0; run(w, 600, () => ({ mx: 1, mz: 0, run: true })); expect(Math.hypot(me.x, me.z)).toBeLessThanOrEqual(EDGE + 0.01); });
+  it('stops at the edge of the map', () => { const w = createWorld(1), me = w.players[0]; w.folk = []; me.x = 255; me.z = 60; run(w, 600, () => ({ mx: 1, mz: 0, run: true })); expect(Math.hypot(me.x, me.z)).toBeLessThanOrEqual(EDGE + 0.01); });
   it('starts you somewhere clear', () => { const o = { x: START.x, z: START.z }; settle(o); expect(o).toEqual({ x: START.x, z: START.z }); });
   it('comes to rest when you let go', () => { const w = createWorld(1); w.folk = []; run(w, 120, () => ({ mx: 1, mz: 0, run: true })); run(w, 60, () => still); expect(w.players[0].speed).toBe(0); });
 });
 
 describe('the town', () => {
   // Flood the map from where you start, half a metre at a time.
-  const size = 0.5, seen = new Set<string>(), open = (i: number, j: number) => {
-    const x = i * size, z = j * size; if (Math.hypot(x, z) > EDGE) return false;
-    return !BLOCKS.some((b) => x > b.x0 - RADIUS && x < b.x1 + RADIUS && z > b.z0 - RADIUS && z < b.z1 + RADIUS) && !POSTS.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + RADIUS);
-  };
-  const queue: [number, number][] = [[Math.round(START.x / size), Math.round(START.z / size)]]; seen.add(queue[0].join());
-  for (let n = 0; n < queue.length; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = queue[n][0] + a, j = queue[n][1] + b, k = `${i},${j}`; if (Math.abs(i) < 210 && Math.abs(j) < 210 && !seen.has(k) && open(i, j)) { seen.add(k); queue.push([i, j]); } }
-  const reach = (x: number, z: number) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (seen.has(`${Math.round(x / size) + i},${Math.round(z / size) + j}`)) return true; return false; };
+  const size = 0.5, W = 1120, seen = new Uint8Array(W * W), shut = new Uint8Array(W * W), key = (i: number, j: number) => (j + W / 2) * W + i + W / 2, stamp = (x0: number, x1: number, z0: number, z1: number, hit: (x: number, z: number) => boolean) => { for (let j = Math.floor(z0 / size); j <= Math.ceil(z1 / size); j++) for (let i = Math.floor(x0 / size); i <= Math.ceil(x1 / size); i++) if (Math.abs(i) < W / 2 && Math.abs(j) < W / 2 && hit(i * size, j * size)) shut[key(i, j)] = 1; };
+  for (const b of BLOCKS) stamp(b.x0 - RADIUS, b.x1 + RADIUS, b.z0 - RADIUS, b.z1 + RADIUS, (x, z) => x > b.x0 - RADIUS && x < b.x1 + RADIUS && z > b.z0 - RADIUS && z < b.z1 + RADIUS);
+  for (const p of POSTS) { const r = p.r + RADIUS; stamp(p.x - r, p.x + r, p.z - r, p.z + r, (x, z) => Math.hypot(p.x - x, p.z - z) < r); }
+  const open = (i: number, j: number) => Math.hypot(i, j) * size <= EDGE && !shut[key(i, j)];
+  const queue: [number, number][] = [[Math.round(START.x / size), Math.round(START.z / size)]]; seen[key(...queue[0])] = 1;
+  for (let n = 0; n < queue.length; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = queue[n][0] + a, j = queue[n][1] + b, k = key(i, j); if (Math.abs(i) < 540 && Math.abs(j) < 540 && !seen[k] && open(i, j)) { seen[k] = 1; queue.push([i, j]); } }
+  const reach = (x: number, z: number) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (seen[key(Math.round(x / size) + i, Math.round(z / size) + j)]) return true; return false; };
 
   it('lets you walk to every front door', () => { for (const b of BUILDINGS) expect(reach(...doorstep(b)), `${b.name || b.kind} at ${b.x}, ${b.z}`).toBe(true); });
   it('lets you walk to every place anybody has business', () => { for (const q of SPOTS) expect(reach(q.x, q.z), `${q.id} at ${q.x}, ${q.z}`).toBe(true); });
