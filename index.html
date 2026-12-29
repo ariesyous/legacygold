@@ -3,29 +3,37 @@
 <head>
   <meta charset="utf-8" />
   <title>Legacy Gold</title>
-  <meta name="claude:search" content="Legacy Gold, a playable look test for a pixel art game set in a muddy medieval gold rush town. Walk around by keyboard, controller or touch and switch between three styles: a high angled view like a 1990s role-playing game, a blurred toy diorama, and an over the shoulder view. Change the time of day, weather, pixel size and number of colours." />
+  <meta name="claude:search" content="Legacy Gold, a playable pixel art demo set in a muddy medieval gold rush town. Walk or ride through Cutpurse Creek by keyboard, controller or touch, meet 25 townsfolk who work, drink and sleep by the clock, and steal, shove or brawl if you dare: anyone who sees you raises the hue and cry. Change the time of day, weather and drawing style." />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#120d10" />
-  <meta name="description" content="A walk round a medieval gold rush town, drawn three ways in pixels and lit for real." />
+  <meta name="description" content="A medieval gold rush town in pixels, lit for real, where every witness shouts." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'><rect width='16' height='16' fill='%23291a18'/><path d='M5 5h5v1h2v4h-1v2H5v-1H4V7h1z' fill='%23f2b61e'/><path d='M6 6h2v1H6z' fill='%23ffe36a'/><path d='M9 10h2v1H9z' fill='%23c98a12'/></svg>" />
 </head>
 <body>
   <canvas id="game" tabindex="0" aria-label="The town of Cutpurse Creek"></canvas>
-  <div id="name"></div>
-  <header id="top"><h1>Cutpurse Creek</h1><p id="keys">WASD to walk, Shift to run, Q and E to turn</p></header>
+  <div id="tags"></div>
+  <header id="top"><h1 id="place">Penny Street</h1><p><span id="hourT"></span> <span id="purse"></span></p></header>
+  <div id="cry" role="status" hidden><b id="cryName"></b><span id="cryText"></span><i><i id="cryBar"></i></i></div>
+  <p id="keys"><span><b>WASD</b> walk</span> <span><b>Shift</b> run or gallop</span> <span><b>E</b> use</span> <span><b>F</b> punch</span> <span><b>Q</b> shove</span> <span><b>R</b> whistle</span> <span><b>Drag</b> look</span></p>
+  <p id="note" role="status"></p>
+  <button id="offer" hidden><b id="offerK">E</b><span id="offerT"></span></button>
+  <div id="pad"><button data-b="whistle">Whistle</button><button data-b="shove">Shove</button><button data-b="hit">Punch</button><button data-b="run" aria-pressed="false">Run</button></div>
   <aside id="side">
-    <button id="open" aria-expanded="true" aria-controls="bench">Look bench</button>
-    <section id="bench">
+    <button id="open" aria-expanded="false" aria-controls="bench">Look bench</button>
+    <section id="bench" hidden>
+      <div id="looks"></div>
       <p id="says"></p>
+      <div id="turns"><button id="left">Turn left</button><button id="right">Turn right</button></div>
       <label><span class="row">Hour <output id="time"></output></span><input id="hour" type="range" min="0" max="23.99" step="0.05" /></label>
       <button id="stop"></button>
       <div id="sky"><button data-w="clear">Clear</button><button data-w="rain">Rain</button><button data-w="fog">Fog</button></div>
       <label><span class="row">Pixel size <output id="sizeN"></output></span><input id="size" type="range" min="0" max="8" step="1" value="0" /></label>
       <label><span class="row">Old palette <output id="fewN"></output></span><input id="few" type="range" min="0" max="100" step="5" value="100" /></label>
+      <button id="quiet" aria-pressed="false">Mute sound</button>
       <p id="speed"></p>
     </section>
   </aside>
-  <nav id="bar"><button id="left" class="turn" aria-label="Turn left">◄</button><div id="looks"></div><button id="right" class="turn" aria-label="Turn right">►</button></nav>
+  <div id="curtain" hidden><h2>Taken</h2><p id="verdict"></p></div>
   <div id="base"><div id="knob"></div></div>
   <div id="sorry" hidden></div>
   <script type="module" src="/src/main.ts"></script>

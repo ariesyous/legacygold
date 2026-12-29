@@ -122,7 +122,7 @@ export function pose(speed: number, frame: number, tick: number, l: Look): Pose 
 const LONG: Look['tool'][] = ['staff', 'spear'];
 /** What somebody looks like while they are doing something. `t` is how long they have been at it, and `up` is the pose they would otherwise be in. */
 export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift = 0): Pose {
-  const working = act === 'swing' || act === 'stoop', long = LONG.includes(l.tool), hide: number[] = [];
+  const long = LONG.includes(l.tool), hide: number[] = [];
   if (act !== 'drink') hide.push(MUG);
   if (long ? !['none', 'talk', 'cry', 'hurt'].includes(act) : act !== 'swing') hide.push(TOOL);
   if (!long && act === 'swing') hide.push(BACK);

@@ -7,7 +7,7 @@ export const clock = (h: number) => { const m = Math.floor((h % 1) * 60), q = Ma
 /** The bench this demo is judged on: which look, what hour, what weather, how coarse, how few colours. */
 export class Panel {
   private hold = false;
-  constructor(private view: View, private world: World, onTurn: (n: number) => void) {
+  constructor(private view: View, private world: World, onTurn: (n: number) => void, onQuiet: () => boolean) {
     $('looks').innerHTML = LOOKS.map((l, i) => `<button data-i="${i}" aria-pressed="false"><b>${i + 1}</b>${l.name}</button>`).join('');
     for (const b of $('looks').querySelectorAll('button')) b.onclick = () => this.choose(+b.dataset.i!);
     for (const b of $('sky').querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => this.weather(b.dataset.w as Weather);
@@ -19,13 +19,13 @@ export class Panel {
     $('stop').onclick = () => { world.sky.rate = world.sky.rate ? 0 : 24 / 480; this.words(); };
     $('open').onclick = () => this.toggle();
     $('left').onclick = () => onTurn(-1); $('right').onclick = () => onTurn(1);
-    if (innerWidth < 760) this.toggle(false);
+    $('quiet').onclick = () => { $('quiet').setAttribute('aria-pressed', String(onQuiet())); };
     this.choose(0); this.words();
   }
   toggle(on = $('bench').hidden) { $('bench').hidden = !on; $('open').setAttribute('aria-expanded', String(on)); }
   choose(i: number) {
     this.view.settings.look = i; for (const b of $('looks').querySelectorAll('button')) b.setAttribute('aria-pressed', String(+b.dataset.i! === i));
-    $('says').textContent = LOOKS[i].says; this.words();
+    $('says').textContent = LOOKS[i].says; $('turns').hidden = i === 0; this.words();
   }
   weather(k: Weather) { this.world.sky.kind = k; this.world.sky.turn = -1; this.words(); }
   words() {

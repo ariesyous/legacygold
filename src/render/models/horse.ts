@@ -5,26 +5,26 @@ import type { Pose } from './people';
 
 const [BODY, NECK, HEAD, TAIL, FL, FL2, FR, FR2, BL, BL2, BR, BR2] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 export const HORSE_JOINTS: [number, number, number, number][] = [
-  [-1, 0, 1.17, 0], [BODY, 0, 0.12, 0.6], [NECK, 0, 0.68, 0.36], [BODY, 0, 0.24, -0.8],
+  [-1, 0, 1.17, 0], [BODY, 0, 0.12, 0.6], [NECK, 0, 0.5, 0.38], [BODY, 0, 0.24, -0.8],
   [BODY, -0.16, -0.06, 0.5], [FL, 0, -0.5, 0], [BODY, 0.16, -0.06, 0.5], [FR, 0, -0.5, 0], [BODY, -0.17, -0.02, -0.58], [BL, 0, -0.54, 0], [BODY, 0.17, -0.02, -0.58], [BR, 0, -0.54, 0],
 ];
 /** How far up a rider's hips are, and how far back they sit. */
 export const SEAT = { y: 1.56, z: -0.08 };
 interface Coat { c: number; mane: number; sock: number; cloth: number; blaze?: boolean }
 const COATS: Coat[] = [
-  { c: 0x8a4c2c, mane: 0xcdb48c, sock: 0xcbbca4, cloth: 0xa23a2a, blaze: true }, { c: 0x8f9098, mane: 0x4a4a54, sock: 0x5a5a62, cloth: 0x2f4666 }, { c: 0x3d3536, mane: 0x211d22, sock: 0x2c2628, cloth: 0x2f4666 },
+  { c: 0x85583a, mane: 0xd2bd98, sock: 0xcbbca4, cloth: 0xa23a2a, blaze: true }, { c: 0x8f9098, mane: 0x4a4a54, sock: 0x5a5a62, cloth: 0x2f4666 }, { c: 0x3d3536, mane: 0x211d22, sock: 0x2c2628, cloth: 0x2f4666 },
   { c: 0x6b4630, mane: 0x2a2020, sock: 0x33272a, cloth: 0x6a6048 }, { c: 0xb3a590, mane: 0x6a5a4c, sock: 0x7a6a5a, cloth: 0x5a4a66, blaze: true },
 ];
 
 export function horse(g: Geo, row: number, n: number) {
   g.row = row; const q = COATS[n % COATS.length], C = (k = 1): Paint => ({ c: tone(q.c, k), t: T.skin }), M: Paint = { c: q.mane, t: T.straw }, S: Paint = { c: 0x4a3024, t: T.skin }, I: Paint = { c: 0x9aa0ac, t: T.skin, k: Kind.metal }, on = (b: number) => { g.bone = b; return g; };
-  on(BODY).ball(0, -0.02, -0.04, 0.29, 0.33, 0.66, C(), { n: 10 }); g.ball(0, 0.02, 0.45, 0.25, 0.34, 0.32, C(1.04), { n: 9 }); g.ball(0, 0.07, -0.52, 0.29, 0.34, 0.36, C(1.02), { n: 9 }); g.ball(0, 0.22, 0.38, 0.13, 0.16, 0.24, C(), { n: 7 });
+  on(BODY).ball(0, -0.02, -0.04, 0.31, 0.35, 0.68, C(), { n: 10 }); g.ball(0, 0.02, 0.45, 0.275, 0.36, 0.33, C(1.04), { n: 9 }); g.ball(0, 0.07, -0.52, 0.315, 0.37, 0.37, C(1.02), { n: 9 }); g.ball(0, 0.22, 0.38, 0.13, 0.16, 0.24, C(), { n: 7 });
   // Blanket, saddle and girth.
-  g.tube(0, 0.03, -0.06, 0.315, 0.62, 0.3, 0.6, 0.02, 9, { c: q.cloth, t: T.cloth }); g.box(0, 0.3, -0.08, 0.5, 0.07, 0.66, { c: q.cloth, t: T.cloth }, { taper: 0.75 }); for (const s of [-1, 1]) g.box(s * 0.285, 0.12, -0.08, 0.05, 0.36, 0.62, { c: q.cloth, t: T.cloth }, { rz: s * 0.16 });
+  g.tube(0, 0.03, -0.06, 0.33, 0.62, 0.32, 0.6, 0.02, 9, { c: q.cloth, t: T.cloth }); g.box(0, 0.3, -0.08, 0.5, 0.07, 0.66, { c: q.cloth, t: T.cloth }, { taper: 0.75 }); for (const s of [-1, 1]) g.box(s * 0.305, 0.12, -0.08, 0.05, 0.36, 0.62, { c: q.cloth, t: T.cloth }, { rz: s * 0.16 });
   g.box(0, 0.37, -0.08, 0.32, 0.09, 0.46, S, { taper: 0.8 }); g.box(0, 0.44, -0.3, 0.32, 0.15, 0.08, S); g.box(0, 0.45, 0.14, 0.11, 0.15, 0.08, S); g.tube(0, -0.03, 0.1, 0.305, 0.05, 0.305, 0.05, 0.7, 8, S);
   for (const s of [-1, 1]) { g.box(s * 0.33, -0.06, 0.03, 0.03, 0.42, 0.05, S); g.box(s * 0.34, -0.28, 0.03, 0.09, 0.05, 0.13, I); }
-  on(NECK).tube(0, 0.32, 0.15, 0.15, 0.27, 0.095, 0.155, 0.84, 8, C(1.03), { rx: 0.47 });
-  for (let i = 0; i < 6; i++) g.box(i % 2 ? 0.035 : -0.035, 0.1 + i * 0.125, -0.12 + i * 0.064, 0.09, 0.2, 0.13, M, { rx: 0.5 });
+  on(NECK).tube(0, 0.22, 0.16, 0.17, 0.3, 0.105, 0.175, 0.74, 8, C(1.03), { rx: 0.65 });
+  for (let i = 0; i < 6; i++) g.box(i % 2 ? 0.035 : -0.035, 0.12 + i * 0.09, -0.12 + i * 0.075, 0.1, 0.17, 0.15, M, { rx: 0.65 });
   on(HEAD).ball(0, 0, 0.02, 0.105, 0.16, 0.15, C(1.05), { n: 8 }); g.box(0, -0.13, 0.2, 0.15, 0.4, 0.17, C(1.02), { rx: -1.02, taper: 1.18 }); g.ball(0, -0.24, 0.37, 0.085, 0.085, 0.1, C(0.72), { n: 7 });
   if (q.blaze) g.box(0, -0.055, 0.24, 0.05, 0.36, 0.03, { c: 0xe0d6c4, t: T.skin }, { rx: -1.02 });
   for (const s of [-1, 1]) { g.box(s * 0.06, 0.19, -0.02, 0.05, 0.15, 0.05, C(0.9), { taper: 0.2, rz: -s * 0.15 }); g.box(s * 0.1, 0.02, 0.1, 0.03, 0.045, 0.05, { c: 0x17141a }); g.box(s * 0.088, -0.13, 0.2, 0.025, 0.42, 0.035, S, { rx: -1.02 }); }

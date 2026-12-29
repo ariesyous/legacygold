@@ -1,0 +1,58 @@
+# Legacy Gold: notes for coding agents
+
+A lo-fi open world demo for the browser, in TypeScript with Babylon.js and Vite. There is no server. [README.md](README.md) explains the game itself. This file covers what you need to change it safely.
+
+## Commands
+
+```
+npm install
+npm run dev          # play locally
+npm run typecheck    # a second or two
+npm test             # everything, about ten seconds
+npm run build        # type check, then build to dist/
+```
+
+Run `npm test` and `npm run build` before calling a change finished. There is no linter or formatter. **Pushing to `main` publishes the game** to GitHub Pages.
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `src/main.ts` | The frame loop, and who hears about each event |
+| `src/sim/types.ts` | `World`, `InputFrame`, and every body and event |
+| `src/sim/world.ts` | `createWorld` and `step`, which calls everything else in a fixed order |
+| `src/sim/town.ts` | The map as data: buildings, props, roads, the creek, and `SPOTS`, the places people do things |
+| `src/sim/bodies.ts` | Walking, bumping into things, and who can see what |
+| `src/sim/paths.ts` | Finding the way (`route`) and following it (`go`) |
+| `src/sim/folk.ts` | The cast and their days. `day` is an ordinary moment in one |
+| `src/sim/horse.ts` | Riding, and horses left to themselves |
+| `src/sim/crime.ts` | Witnesses, the hue and cry, the chase and the stocks |
+| `src/sim/hero.ts` | What a player can do |
+| `src/sim/say.ts` | Every line anybody says |
+| `src/render/view.ts` | Each frame, in order: shadows, photographs of people, the scene, finishing |
+| `src/render/shaders.ts` | The light and all the finishing steps |
+| `src/render/actors.ts`, `models/` | Bodies: how they are built (`person`, `horse`) and posed (`pose`, `actPose`, `horsePose`) |
+| `src/render/looks/` | One short file per look. `behind.ts` is the one that matters |
+| `src/ui/`, `src/audio/` | Words on the screen, and sounds made from noise and waves |
+
+## Rules that are easy to break
+
+**The simulation must stay deterministic.** Playing together is meant to come later, by sending only inputs.
+- Inside `src/sim`, no `Math.random`, no clocks, and nothing from the browser. Use `nextRandom`, `range` and `pick`.
+- Everything that changes lives on `World`, as plain data that survives JSON: no `Map`, `undefined`, `Infinity` or `NaN`. The path search keeps scratch arrays outside it, which is fine because nothing is remembered between searches.
+- `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
+- `players` is a list. Never assume there is only one inside `src/sim`.
+
+**Only gold is gold.** Do not use saturated yellow for anything else. The palette in `palette.ts` makes lookalikes expensive on purpose.
+
+**Adding a spot** to `SPOTS` needs open ground: two tests check that it can be reached and that nothing stands on it. Everybody in `CAST` needs somewhere different to stand unless the spot is `loose` or `inside`.
+
+**Adding a movement** means one case in `actPose`. Nothing has to be drawn or baked. `BONES` in `people.ts` sets the width of the bone table, and `HORSE_JOINTS` must not be longer than it.
+
+**Backquotes in `shaders.ts`** end the string, even inside a GLSL comment.
+
+## Looking at it
+
+`window.lg` has `world`, `view`, `hud`, `frame` and `step`. Set `lg.held = true` to stop the loop, change `lg.world` as you like, then `lg.view.render(lg.world, 1, 0, 0.016, { x: 0, y: 0, quarter: 0 })`.
+
+Without a graphics card (in a container) a frame takes about 0.2 s, almost all of it drawing. Do not judge speed there: the game's own work is under 2 ms.

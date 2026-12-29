@@ -214,7 +214,9 @@ void main(){
   vec4 a = texture2D(look, uv); if (a.a < 0.5) discard;
   ${FACE} n.x *= vT.z; n = normalize(r * n.x + vec3(0.0, n.y, 0.0) + f * n.z);
   vec3 alb = pow(a.rgb, vec3(2.2)) * (0.85 + 0.3 * hash(floor(vS.xz)));
-  vec3 c = lit(alb, n, vW, vec3(vS.x, vW.y, vS.z) + vec3(sunDir.x, 0.5, sunDir.z) * 2.6 * vN.z, 0.002, 0.3, 0.0) + alb * sunCol * max(0.0, -dot(n, sunDir)) * 0.2;
+  // Follow the light out past its own crown before asking what is in the way, or a flat tree would shade itself in stripes.
+  float out_ = vC.z * sheet.x / sheet.w * 0.58 * vN.z / max(0.4, length(sunDir.xz));
+  vec3 c = lit(alb, n, vW, vec3(vS.x, vW.y, vS.z) + sunDir * out_, 0.002, 0.3, 0.0) + alb * sunCol * max(0.0, -dot(n, sunDir)) * 0.2;
   oN = vec4(n * 0.4, vD); oC = vec4(haze(c, vW), 0.0);
 }`;
 

@@ -1,36 +1,37 @@
 import './ui/style.css';
+import { Audio } from './audio/audio';
 import { Input } from './input/input';
 import { View } from './render/view';
-import { footing } from './sim/town';
 import { STEP } from './sim/types';
 import { createWorld, step } from './sim/world';
+import { Hud } from './ui/hud';
 import { Panel } from './ui/panel';
 
 const $ = (id: string) => document.getElementById(id)!;
 function start() {
-  const canvas = $('game') as HTMLCanvasElement, world = createWorld(1849), view = new View(canvas, world), input = new Input(canvas, $('base'), $('knob')), panel = new Panel(view, world, (n) => input.turn(n));
-  input.onKey = (c) => { if (/^Digit[123]$/.test(c)) panel.choose(+c[5] - 1); if (c === 'KeyH') { const off = !document.body.classList.toggle('bare'); for (const id of ['top', 'side', 'bar']) $(id).hidden = !off; } };
+  const canvas = $('game') as HTMLCanvasElement, world = createWorld(1849), view = new View(canvas, world), input = new Input(canvas, $('base'), $('knob')), audio = new Audio(), panel = new Panel(view, world, (n) => input.turn(n), () => audio.mute()), hud = new Hud(view, world);
+  input.onKey = (c) => { if (/^Digit[123]$/.test(c)) panel.choose(+c[5] - 1); if (c === 'KeyH') document.body.classList.toggle('bare'); if (c === 'KeyM') $('quiet').click(); };
+  $('offer').onclick = () => { input.tap('use'); canvas.focus(); };
+  for (const b of $('pad').querySelectorAll<HTMLButtonElement>('button')) b.onpointerdown = (e) => { e.preventDefault(); const t = b.dataset.b!; if (t === 'run') { input.hurry = !input.hurry; b.setAttribute('aria-pressed', String(input.hurry)); } else input.tap(t as 'hit'); };
 
   canvas.focus({ preventScroll: true });
   let last = performance.now(), owed = 0, time = 0, fps = 60, since = 0;
-  /** Whoever is close enough to talk to has their name over their head. */
-  const label = $('name');
-  function names(k: number) {
-    const me = world.players[0], f = world.folk.map((q) => ({ q, d: Math.hypot(q.x - me.x, q.z - me.z) })).filter((q) => q.d < 3.2).sort((a, b) => a.d - b.d)[0];
-    if (!f) { label.textContent = ''; return; }
-    const x = f.q.px + (f.q.x - f.q.px) * k, z = f.q.pz + (f.q.z - f.q.pz) * k, p = view.shot.project([x, footing(x, z) + 2.25, z]);
-    if (label.textContent !== f.q.name) label.textContent = f.q.name;
-    label.style.transform = `translate(${Math.round((p.x * 0.5 + 0.5) * innerWidth)}px,${Math.round((0.5 - p.y * 0.5) * innerHeight)}px) translate(-50%,-100%)`;
-  }
   function frame(dt: number) {
-    input.free = view.look.id === 'behind';
-    owed = Math.min(owed + dt, 0.1); time += dt;
-    const f = input.frame(view.look.yaw); while (owed >= STEP) { step(world, [f]); owed -= STEP; }
-    view.render(world, owed / STEP, time, dt, input.turned(dt)); names(owed / STEP);
+    const me = world.players[0]; input.free = view.look.id === 'behind';
+    owed = Math.min(owed + dt, 0.1); time += dt; if (time > 50) $('keys').classList.add('off');
+    const f = input.frame(view.look.yaw); let tapped = false;
+    while (owed >= STEP) {
+      step(world, [tapped ? f : { ...f, ...input.taps() }]); tapped = true; owed -= STEP;
+      for (const e of world.events) {
+        audio.hear(e, world); hud.happen(e);
+        if (e.kind === 'thud' || e.kind === 'fall') { const d = Math.hypot(e.x - me.x, e.z - me.z); if (d < 2.5) view.shake = Math.max(view.shake, 0.09 * e.n); } else if (e.kind === 'splat' && e.who === me.id) view.shake = 0.07;
+      }
+    }
+    view.render(world, owed / STEP, time, dt, input.turned(dt)); hud.frame(owed / STEP, dt, input.useKey); audio.around(world, { x: me.x, z: me.z, yaw: view.look.yaw });
     fps += (1 / Math.max(dt, 0.001) - fps) * 0.05; if ((since += dt) > 0.25) { since = 0; panel.tick(fps); }
   }
   /** For looking at one moment closely from a console or a test: hold the loop and call `frame` by hand. */
-  const lab = { world, view, panel, frame, held: false }; Object.assign(window, { lg: lab });
+  const lab = { world, view, panel, hud, frame, step, held: false }; Object.assign(window, { lg: lab });
   view.engine.runRenderLoop(() => { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (!lab.held) frame(dt); });
 }
 try { start(); } catch (e) {

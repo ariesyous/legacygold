@@ -3,7 +3,7 @@ import { clamp, wrap } from '../../sim/types';
 import type { V } from '../geo';
 import type { Look } from './look';
 
-let pitch = 0.16, idle = 0, fx = 0, fy = 0, fz = 0, first = true, up = 0, fast = 0, front = 0;
+let pitch = 0.16, idle = 0, fx = 0, fy = 0, fz = 0, first = true, up = 0, fast = 0, front = 0, was = false;
 /** Over the shoulder with the horizon in view, and everyone a flat picture that turns in eight steps. */
 export const behind: Look = {
   id: 'behind', name: 'Behind', says: 'Over the shoulder, flat pixel people, big sky and deep fog', grain: 420, flat: true, ways: 8, tilt: 0.16, density: 34, reach: 62, yaw: 0.9,
@@ -12,7 +12,7 @@ export const behind: Look = {
     const ease = (v: number, to: number, k: number) => v + (to - v) * (1 - Math.exp(-a.dt * k));
     this.yaw = wrap(this.yaw + a.turnX + (a.quarter * Math.PI) / 4); pitch = clamp(pitch + a.turnY, -0.12, 0.8);
     idle = a.turnX || a.turnY ? 1.4 : idle - a.dt; up = ease(up, a.ride >= 0 ? 1 : 0, 4); fast = ease(fast, Math.max(0, a.ride), 2.5); front = ease(front, a.front ? 1 : 0, 6);
-    if (a.front && first !== true && front < 0.5) this.yaw = wrap(a.facing + Math.PI + 0.45);
+    if (a.front && !was) { this.yaw = wrap(a.facing - 0.75); idle = 1; } was = a.front;
     // Left alone, it drifts round behind you, but never spins when you walk toward it. On a horse it keeps up better, because you cannot turn on the spot.
     if (a.moving && idle <= 0) this.yaw = wrap(this.yaw + Math.sin(wrap(a.facing - this.yaw)) * (0.9 + up * (0.5 + fast * 1.1)) * a.dt);
     const k = first || Math.hypot(a.x - fx, a.z - fz) > 12 ? 1 : 1 - Math.exp(-a.dt * (12 + up * 6)); first = false;

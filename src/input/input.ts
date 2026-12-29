@@ -1,18 +1,20 @@
 import type { InputFrame } from '../sim/types';
 
+type Tap = 'use' | 'hit' | 'shove' | 'whistle';
+const TAPS: Record<string, Tap> = { KeyE: 'use', Enter: 'use', KeyF: 'hit', KeyQ: 'shove', KeyR: 'whistle' }, PAD: [number, Tap][] = [[2, 'use'], [1, 'hit'], [3, 'whistle'], [4, 'shove']];
 /** Reads keyboard, mouse, touch and gamepad, and turns whichever is in use into one InputFrame. */
 export class Input {
   onKey: (code: string) => void = () => {};
   /** The camera can be turned by hand, so dragging and the right stick should do something. */
   free = false;
-  private down = new Set<string>(); private stick = { x: 0, y: 0 }; private drag = { x: 0, y: 0 }; private quarter = 0;
+  private down = new Set<string>(); private stick = { x: 0, y: 0 }; private drag = { x: 0, y: 0 }; private quarter = 0; private once = { use: false, hit: false, shove: false, whistle: false }; /** Whatever was touched last, so that prompts can name the right button. */ useKey = 'E';
   private move = -1; private look = -1; private from = { x: 0, y: 0 }; private last = { x: 0, y: 0 }; private held = new Set<number>();
 
   constructor(canvas: HTMLElement, private base: HTMLElement, private knob: HTMLElement) {
     addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement).tagName === 'INPUT') return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-      if (!e.repeat) { this.onKey(e.code); if (e.code === 'KeyQ') this.quarter--; if (e.code === 'KeyE') this.quarter++; }
+      if (!e.repeat) { this.onKey(e.code); if (e.code === 'KeyZ') this.quarter--; if (e.code === 'KeyC') this.quarter++; const tap = TAPS[e.code]; if (tap) { this.once[tap] = true; this.useKey = 'E'; } }
       this.down.add(e.code);
     });
     addEventListener('keyup', (e) => this.down.delete(e.code));
@@ -37,6 +39,13 @@ export class Input {
   }
 
   turn(n: number) { this.quarter += n; }
+  tap(t: Tap) { this.once[t] = true; }
+  /** Held down by a button on the screen. */ hurry = false;
+  /** Buttons that count once each time they go down. Reading them lets go of them. */
+  taps() {
+    const g = this.pad(); if (g) for (const [b, t] of PAD) { const k = 100 + b; if (t === 'shove' && !this.free) continue; if (g.buttons[b]?.pressed) { if (!this.held.has(k)) { this.once[t] = true; this.useKey = 'X'; } this.held.add(k); } else this.held.delete(k); }
+    const out = this.once; this.once = { use: false, hit: false, shove: false, whistle: false }; return out;
+  }
   private pad() { try { return [...navigator.getGamepads()].find((g) => g && g.mapping === 'standard') ?? null; } catch { return null; } }
 
   /** `yaw` is where the camera looks, so that up on the stick means away from you. */
@@ -46,13 +55,13 @@ export class Input {
     let x = on('KeyD') - on('KeyA') + this.stick.x, y = on('KeyW') - on('KeyS') + this.stick.y; if (!this.free) { x += on('ArrowRight') - on('ArrowLeft'); y += on('ArrowUp') - on('ArrowDown'); }
     if (g) { x += dead(g.axes[0]); y -= dead(g.axes[1]); }
     const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
-    return { mx: Math.cos(yaw) * x + Math.sin(yaw) * y, mz: -Math.sin(yaw) * x + Math.cos(yaw) * y, run: !!on('ShiftLeft', 'ShiftRight', 'Space') || (this.move >= 0 && Math.hypot(this.stick.x, this.stick.y) > 0.92) || !!(g && (g.buttons[0]?.pressed || g.buttons[7]?.pressed)) };
+    return { mx: Math.cos(yaw) * x + Math.sin(yaw) * y, mz: -Math.sin(yaw) * x + Math.cos(yaw) * y, run: this.hurry || !!on('ShiftLeft', 'ShiftRight', 'Space') || (this.move >= 0 && Math.hypot(this.stick.x, this.stick.y) > 0.92) || !!(g && (g.buttons[0]?.pressed || g.buttons[7]?.pressed)) };
   }
   /** How far the camera has been asked to turn since last time. */
   turned(dt: number) {
     const g = this.pad(), dead = (v: number) => (Math.abs(v) < 0.18 ? 0 : v); let { x, y } = this.drag;
     if (this.free) { x += ((this.down.has('ArrowRight') ? 1 : 0) - (this.down.has('ArrowLeft') ? 1 : 0)) * dt * 2; y += ((this.down.has('ArrowDown') ? 1 : 0) - (this.down.has('ArrowUp') ? 1 : 0)) * dt; }
-    if (g) { x += dead(g.axes[2]) * dt * 2.6; y += dead(g.axes[3]) * dt * 1.6; for (const [b, q] of [[4, -1], [5, 1]]) { if (g.buttons[b]?.pressed) { if (!this.held.has(b)) this.quarter += q; this.held.add(b); } else this.held.delete(b); } }
+    if (g) { x += dead(g.axes[2]) * dt * 2.6; y += dead(g.axes[3]) * dt * 1.6; if (!this.free) for (const [b, q] of [[4, -1], [5, 1]]) { if (g.buttons[b]?.pressed) { if (!this.held.has(b)) this.quarter += q; this.held.add(b); } else this.held.delete(b); } }
     const out = { x: this.free ? x : 0, y: this.free ? y : 0, quarter: this.quarter }; this.drag = { x: 0, y: 0 }; this.quarter = 0; return out;
   }
 }

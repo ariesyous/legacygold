@@ -6,9 +6,11 @@ import { go } from './paths';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
 import { footing, STOCKS } from './town';
-import { type Cry, type Folk, type Person, type Player, STEP, type World } from './types';
+import { clamp, type Cry, type Folk, type Person, type Player, STEP, type World } from './types';
 
 export const EARSHOT = 17;
+/** Seconds out of sight before they give up. */
+export const COLD = 12;
 export const quiet = (): Cry => ({ on: false, who: 0, heat: 0, t: 0, lost: 0, x: 0, z: 0, voices: 0, what: '' });
 export const fine = (w: World) => 4 + Math.round(w.cry.heat) * 4;
 const awake = (f: Folk) => !f.inside && f.act !== 'down';
@@ -46,14 +48,14 @@ export function stepCry(w: World) {
   const c = w.cry; for (const f of w.folk) if (f.hear > 0 && f.stun <= 0 && f.act !== 'down') { f.hear -= STEP; if (f.hear <= 0) takeUp(w, f); }
   c.voices = w.folk.filter((f) => f.knows && f.hear <= 0).length; if (!c.on) return;
   const p = w.players.find((q) => q.id === c.who)!; c.t += STEP;
-  if (w.folk.some((f) => f.knows && f.hear <= 0 && awake(f) && sees(w, f, p, 2.1))) { c.x = p.x; c.z = p.z; c.lost = 0; }
+  if (w.folk.some((f) => f.knows && f.hear <= 0 && awake(f) && sees(w, f, p, 1.5))) { c.x = p.x; c.z = p.z; c.lost = 0; }
   else { const was = c.lost; c.lost += STEP * (Math.hypot(p.x, p.z) > 80 ? 1.6 : 1); if (was < 4 && c.lost >= 4) { const f = w.folk.filter((q) => q.mode === 'chase').sort((a, b) => apart(a, p) - apart(b, p))[0]; if (f) say(w, f, line(w, 'lost'), true); } }
-  if (c.lost > 16) hush(w, 'away');
+  if (c.lost > COLD) hush(w, 'away');
 }
 
 /** What each of them does while it lasts. */
 export function uproar(w: World, f: Folk) {
-  const c = w.cry, p = w.players.find((q) => q.id === c.who) ?? w.players[0], saw = c.lost < 0.05 && sees(w, f, p, 2.1);
+  const c = w.cry, p = w.players.find((q) => q.id === c.who) ?? w.players[0], saw = c.lost < 0.05 && sees(w, f, p, 1.5);
   if ((f.mode === 'cry' || f.mode === 'chase') && f.sayT <= 0 && c.lost < 1 && nextRandom(w) < STEP / 3.5) { say(w, f, line(w, f.trade === 'reeve' ? 'reeve' : 'join'), true); spread(w, f); }
   if (f.mode === 'cry') { turnTo(f, towards(f, c)); walk(f, 0, 0, 0); act(f, 'cry'); if ((f.modeT -= STEP) <= 0) live(f); return; }
   if (f.mode === 'flee') { act(f, 'none'); const a = towards(p, f); walk(f, Math.sin(a), Math.cos(a), 4.2); if ((f.modeT -= STEP) <= 0) live(f); return; }
@@ -79,10 +81,11 @@ function chase(w: World, f: Folk, p: Player, saw: boolean) {
   act(f, 'none');
   // A reeve's man with a horse near by would sooner ride than run.
   const own = reeve ? w.horses.find((q) => q.owner === f.id && !q.rider) : undefined;
-  if (own && (p.horse || c.heat >= 2 || c.t > 9) && d > 14 && apart(f, own) < d + 25 && apart(f, own) < 60) { if (go(w, f, own.x, own.z, 4.6, 1.7, 2.5)) { mount(w, f, own); f.way = []; } return; }
+  if (own && (p.horse || c.heat >= 2 || c.t > 25) && d > 14 && apart(f, own) < d + 25 && apart(f, own) < 60) { if (go(w, f, own.x, own.z, 4.6, 1.7, 2.5)) { mount(w, f, own); f.way = []; } return; }
   if (f.modeT > 90) { f.modeT -= STEP; if (go(w, f, f.jx, f.jz, 3, 1, 1.5) || f.modeT <= 90) f.modeT = 0; if (!saw) return; f.modeT = 0; f.way = []; }
+  // Everybody gets winded, so a long run is worth it.
   const lead = saw ? Math.min(0.5, d * 0.05) * p.speed : 0, tx = saw ? p.x + Math.sin(p.facing) * lead : c.x, tz = saw ? p.z + Math.cos(p.facing) * lead : c.z;
-  if (go(w, f, tx, tz, reeve ? 4.62 : 4.3, saw ? 0.75 : 1.5, saw ? 1.2 : 2.5) && !saw) search(w, f);
+  if (go(w, f, tx, tz, (reeve ? 4.5 : 4.2) - clamp((c.t - 10) / 20, 0, 1) * 0.7, saw ? 0.75 : 1.5, saw ? 1.2 : 2.5) && !saw) search(w, f);
 }
 /** Look about near where you were last seen. */
 function search(w: World, f: Folk) { for (let i = 0; i < 6; i++) { const a = range(w, 0, 6.28), r = range(w, 5, 13), x = w.cry.x + Math.sin(a) * r, z = w.cry.z + Math.cos(a) * r; if (clear(x, z, 0.5)) { f.jx = x; f.jz = z; f.modeT = 96; f.way = []; return; } } }

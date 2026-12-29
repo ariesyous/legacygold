@@ -26,6 +26,8 @@ const LINES = {
   lost: ['Where did they go?', 'Lost them.', 'Check behind the tavern.', 'They cannot have gone far.'], jump: ['Whoa!', 'Mind the street!', 'Mad thing!', 'Slow that beast!'], jeer: ['Boo!', 'Have a turnip!', 'That is for my onions!', 'Shame!', 'Good arm, Bess!', 'Aim for the hat!'],
   grab: ['Got you!', 'Hold still!', 'Here! I have them!'], rain: ['Here it comes.', 'Under cover, quick.', 'Lovely. More mud.'], night: ['Late to be about.', 'Lamps do not see everything.', 'Get indoors.'],
 };
-export const line = (w: World, k: keyof typeof LINES) => pick(w, LINES[k]);
-export const chatter = (w: World) => pick(w, TALK);
+/** A line nobody else is in the middle of saying. */
+const fresh = (w: World, list: string[]) => { const left = list.filter((s) => !w.folk.some((f) => f.sayT > 0 && f.said === s)); return pick(w, left.length ? left : list); };
+export const line = (w: World, k: keyof typeof LINES) => fresh(w, LINES[k]);
+export const chatter = (w: World) => fresh(w, TALK);
 export const hello = (w: World, f: Folk) => f.wary > 0 ? pick(w, WARY) : (w.sky.hour > 21.5 || w.sky.hour < 4.5) && f.trade !== 'digger' ? line(w, 'night') : pick(w, HELLO[f.trade]);
