@@ -27,7 +27,9 @@ export class Things {
     const sack = new Geo(), lantern = new Geo(), hide = { c: 0x6e4f3c, t: T.cloth }, iron = { c: 0x4a4a52, t: T.skin, k: Kind.metal };
     sack.ball(0, 0.2, 0, 0.32, 0.24, 0.26, hide, { n: 8, rough: 0.2 }); sack.cyl(0, 0.44, 0, 0.07, 0.13, 0.14, 7, hide); sack.pole([-0.4, 0.1, 0.2], [0.42, 0.5, -0.1], 0.03, { c: 0x86715a, t: T.beam }); sack.box(0.26, 0.1, 0.24, 0.24, 0.14, 0.2, { c: 0x86382a, t: T.cloth }, { ry: 0.5 });
     lantern.box(0, 0, 0, 0.13, 0.17, 0.13, { c: 0xff7e36, k: Kind.flame }); for (const y of [-0.11, 0.11]) lantern.box(0, y, 0, 0.19, 0.04, 0.19, iron); lantern.box(0, 0.19, 0, 0.03, 0.12, 0.03, iron);
-    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
+    // A ball is far too fast to see, so what is drawn is the streak it leaves.
+    const streak = new Geo(); streak.box(0, 0, -1.4, 0.035, 0.035, 2.8, { c: 0xe6e0d2, k: Kind.flame });
+    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
     this.at = this.meshes.map((m) => { const a = new Float32Array(MOST * 16); m.thinInstanceSetBuffer('matrix', a, 16, false); return a; });
   }
   update(w: World, time: number) {
@@ -44,7 +46,8 @@ export class Things {
         a.set([X[0] * k, X[1] * k, X[2] * k, 0, Y[0], Y[1], Y[2], 0, Z[0] * k, Z[1] * k, Z[2] * k, 0, q.x, q.y, q.z, 1], i * 16);
       }); this.meshes[kind].thinInstanceBufferUpdated('matrix');
     };
-    lay(4, w.arrows.map((a) => ({ x: a.x, y: a.y, z: a.z, yaw: Math.atan2(a.vx, a.vz), pitch: Math.atan2(a.vy, Math.hypot(a.vx, a.vz)), roll: 0 })));
+    const fly = (balls: boolean) => w.arrows.filter((a) => a.ball === balls && a.rest >= 0).map((a) => ({ x: a.x, y: a.y, z: a.z, yaw: Math.atan2(a.vx, a.vz), pitch: Math.atan2(a.vy, Math.hypot(a.vx, a.vz)), roll: 0 }));
+    lay(4, fly(false)); lay(9, fly(true));
     lay(5, w.players.filter((p) => (p.act === 'slash' && p.t > 0.05 && p.t < 0.2) || (p.cut > 0.1 && p.cut < 0.26)).map((p) => {
       const s = p.horse ? 0 : p.swing, u = p.horse ? (0.26 - p.cut) / 0.16 : (p.t - 0.05) / 0.15; return { x: p.x, z: p.z, y: footing(p.x, p.z) + (p.horse ? 2 : 1.12), yaw: p.facing + (s === 2 ? 0 : (s === 1 ? 1 : -1) * (u - 0.5) * 0.8) + (p.horse ? 0.5 : 0), pitch: s === 2 ? 0 : -0.22, roll: s === 2 ? 1.3 : s === 1 ? -0.42 : 0.42, k: 0.9 + u * 0.2 };
     }));

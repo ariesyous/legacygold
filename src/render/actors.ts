@@ -52,7 +52,7 @@ export class Actors {
       this.data.set([x, near ? footing(x, z) + y : AWAY, z, style.flat ? face : Math.round(face / turn) * turn, rel, near ? 1 : 0, picture, near && picture === i ? 1 : 0], i * BONE_W * 4 + BONES * 12);
     };
     people.forEach((b, i) => {
-      const l = this.looks[i], up = pose(b.speed, strideFrame(b.gone + i * 0.37, b.speed), Math.floor(w.tick / 5) + i * 37, l), under = b.horse ? w.horses.findIndex((h) => h.id === b.horse) : -1, f = b as Partial<Folk>, y = b as Partial<Player>, extra = { out: b.out, swing: y.swing, cut: y.cut, bow: !!y.pull, twist: wrap((y.ay ?? 0) - b.facing), pitch: y.ap, air: b.vy && !b.horse ? Math.sign(b.vy) : 0 };
+      const l = this.looks[i], up = pose(b.speed, strideFrame(b.gone + i * 0.37, b.speed), Math.floor(w.tick / 5) + i * 37, l), under = b.horse ? w.horses.findIndex((h) => h.id === b.horse) : -1, f = b as Partial<Folk>, y = b as Partial<Player>, extra = { arm: b.arm, out: b.out, swing: y.swing, cut: y.cut, bow: !!y.pull, aim: !!y.aim || !!y.hip, kick: y.kick, load: y.load, twist: wrap((y.ay ?? 0) - b.facing), pitch: y.ap, air: b.vy && !b.horse ? Math.sign(b.vy) : 0 };
       if (under >= 0) {
         const h = w.horses[under], g = gait(h.speed), at = beat(h.gone, h.speed), q = horsePose(h.speed, at, 0, true, h.vy / 4), p = actPose('ride', b.t, { r: new Array<number>(BONES * 3).fill(0), y: 0, z: 0 }, l, i, g === 'gallop' ? 0.17 : g === 'trot' ? 0.04 : 0, extra);
         // Sit where the saddle is, and rise to the trot.

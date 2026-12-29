@@ -17,10 +17,12 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
 import { CLAIM } from '../sim/country';
 import { BUILDINGS, footing, ground, PLACES, PROPS, ROCKS } from '../sim/town';
-import { clamp, type World, wrap } from '../sim/types';
+import { GUNS } from '../sim/feel';
+import { clamp, type Ev, type World, wrap } from '../sim/types';
 import { Actors, SHEET } from './actors';
 import { gather, Grass, makeForest, PLATE, type Stand } from './forest';
 import { makePuffs } from './puffs';
+import { Sparks } from './sparks';
 import { lampAt, lampLit, Things } from './things';
 import { Geo, type Mark } from './geo';
 import { makeLand, makeSplat, makeWater, SPAN, type Tile } from './land';
@@ -64,7 +66,7 @@ export interface Settings { look: number; /** Screen pixels to one of ours, or 0
 export class View {
   readonly engine: Engine; readonly shot = new Shot(); private sun = new Shot();
   settings: Settings = { look: 0, size: 0, palette: 1 };
-  private scene: Scene; private actors: Actors; private things: Things; /** Set by whoever wants the picture to jump, in metres. It dies away by itself. */ shake = 0; private forest: Stand[];
+  private scene: Scene; private actors: Actors; private things: Things; /** Set by whoever wants the picture to jump, in metres. It dies away by itself. */ shake = 0; /** The same for being thrown upward by a gun, in radians. */ kick = 0; /** How far to come in when aiming, and whether the camera is turned by hand. */ zoom = { near: 2.9, view: 0.07 }; hand = false; private sparks: Sparks; private forest: Stand[];
   private everything: ShaderMaterial[] = [];
   private shade: RenderTargetTexture; private photos: MultiRenderTarget; private plates: MultiRenderTarget; private photoMat: ShaderMaterial;
   private main: MultiRenderTarget | null = null; private lit!: RenderTargetTexture; private done!: RenderTargetTexture; private glow: RenderTargetTexture[] = []; private soft: RenderTargetTexture[] = [];
@@ -78,6 +80,8 @@ export class View {
   constructor(readonly canvas: HTMLCanvasElement, world: World) {
     const e = (this.engine = new Engine(canvas, false, { preserveDrawingBuffer: true, stencil: false, powerPreference: 'high-performance', adaptToDeviceRatio: true }, true));
     const s = (this.scene = new Scene(e)); s.autoClear = true; s.clearColor = new Color4(0, 0, 0, 1); s.skipPointerMovePicking = true; s.skipFrustumClipping = true;
+    // Babylon would otherwise listen for the mouse as well, and swallow every press before the game hears of it.
+    s.detachControl();
     // Babylon wants a camera. Ours are worked out by hand, so this one sees nothing.
     const cam = new FreeCamera('none', new Vector3(0, 0, -1), s); cam.inputs.clear(); cam.layerMask = 0;
     const eye = new FreeCamera('all', new Vector3(0, 0, -1), s); eye.inputs.clear(); eye.layerMask = 0xffffffff; s.activeCamera = cam;
@@ -98,7 +102,7 @@ export class View {
     this.land = makeLand(s); const water = makeWater(s); this.grass = new Grass(s); for (const t of this.land) t.mesh.material = land; water.material = creek; this.grass.mesh.material = leafy;
     this.forest = makeForest(s); this.actors = new Actors(s, world); this.actors.solid.material = figure; this.actors.flat.material = sprite; this.things = new Things(s, solid);
     const dome = new Geo().ball(0, 0, 0, 1, 1, 1, { c: 0xffffff }, { n: 12 }).build('dome', s); dome.material = sky; sky.disableDepthWrite = true; this.dome = dome;
-    const puffs = makePuffs(s, this.flames); puffs.material = puff;
+    const puffs = makePuffs(s, this.flames); puffs.material = puff; this.sparks = new Sparks(s); this.sparks.mesh.material = mat('spark', 'spark', true);
 
     const target = (name: string, size: number) => new RenderTargetTexture(name, size, s, { type: BYTE, samplingMode: HARD, generateDepthBuffer: true, generateMipMaps: false });
     const multi = (name: string, w: number, h: number, type: number, clear: () => void) => { const m = new MultiRenderTarget(name, { width: w, height: h }, 2, s, { types: [type, type], samplingModes: [HARD, HARD], generateDepthBuffer: true, generateMipMaps: false, doNotChangeAspectRatio: true }); m.onClearObservable.add(clear); m.activeCamera = eye; return m; };
@@ -119,7 +123,7 @@ export class View {
     this.shade = target('shade', 2048); this.shade.activeCamera = eye; this.shade.onClearObservable.add(() => e.clear(new Color4(1, 1, 1, 1), true, true));
     const trees = this.forest.map((f) => f.solid); this.casters = [houses, props, ...this.things.meshes, this.actors.solid];
     this.shade.setMaterialForRendering([houses, props, ...[...this.out, ...this.plot].map((t) => t.mesh), ...trees, ...this.things.meshes], shade); this.shade.setMaterialForRendering(this.actors.solid, figshade);
-    this.both = [water, houses, props, ...this.things.meshes, puffs]; this.solidOnly = [this.actors.solid]; this.flatOnly = [...this.forest.map((f) => f.flat), this.actors.flat];
+    this.both = [water, houses, props, ...this.things.meshes, puffs, this.sparks.mesh]; this.solidOnly = [this.actors.solid]; this.flatOnly = [...this.forest.map((f) => f.flat), this.actors.flat];
 
     wire(this.everything, { tiles, splat: makeSplat(s), sunMap: this.shade, bones: this.actors.bones });
     feed(this.everything, { span: SPAN });
@@ -165,20 +169,23 @@ export class View {
     for (const m of this.everything) { m.setArray4('lampP', at); m.setArray3('lampC', col); }
   }
 
-  /** Where an arrow has to be pointed to land where the middle of the picture is. */
+  /** Something to see has happened. */
+  happen(e: Ev, w: World) { this.sparks.happen(e, w); }
+
+  /** Where a shot has to be pointed to land where the middle of the picture is. */
   aim(w: World): { yaw: number; pitch: number } {
-    const me = w.players[0], s = this.shot, from = footing(me.x, me.z) + me.up + (me.horse ? 2.35 : 1.45), list = [...w.folk, ...w.bandits].filter((f) => !f.inside && !f.dead); let d = 4, x = 0, y = 0, z = 0;
-    for (; d < 60; d += 0.4) { x = s.eye[0] + s.fwd[0] * d; y = s.eye[1] + s.fwd[1] * d; z = s.eye[2] + s.fwd[2] * d; if (y < footing(x, z) + 0.05 || list.some((f) => Math.hypot(f.x - x, f.z - z) < 0.5 && y < footing(f.x, f.z) + (f.horse ? 2.9 : 1.9))) break; }
-    // The hand makes up for about half of the drop, and the rest is up to you.
-    const flat = Math.hypot(x - me.x, z - me.z) || 1; return { yaw: Math.atan2(x - me.x, z - me.z), pitch: Math.atan2(y - from + 2.4 * (flat / 44) ** 2, flat) };
+    const me = w.players[0], s = this.shot, from = footing(me.x, me.z) + me.up + (me.horse ? 2.35 : 1.45), list = [...w.folk, ...w.bandits].filter((f) => !f.inside && !f.dead); const gun = me.out && (me.arm === 'pistol' || me.arm === 'long') ? GUNS[me.arm] : null; let d = Math.hypot(s.eye[0] - me.x, s.eye[2] - me.z) + 0.9, x = 0, y = 0, z = 0;
+    for (; d < (gun ? 95 : 60); d += 0.2) { x = s.eye[0] + s.fwd[0] * d; y = s.eye[1] + s.fwd[1] * d; z = s.eye[2] + s.fwd[2] * d; if (y < footing(x, z) + 0.05 || list.some((f) => Math.hypot(f.x - x, f.z - z) < 0.32 && y < footing(f.x, f.z) + (f.horse ? 2.9 : 1.9))) break; }
+    // A gun is good enough to hit what it points at. With a bow the hand makes up for about half of the drop, and the rest is up to you.
+    const flat = Math.hypot(x - me.x, z - me.z) || 1; return { yaw: Math.atan2(x - me.x, z - me.z), pitch: Math.atan2(y - from + (gun ? 1.5 * (flat / gun.speed) ** 2 : 2.4 * (flat / 44) ** 2), flat) };
   }
 
   /** Draw one frame. `k` is how far we are between two steps, and `time` only drives things that flicker and sway. */
-  render(w: World, k: number, time: number, dt: number, turn: { x: number; y: number; quarter: number }) {
+  render(w: World, k: number, time: number, dt: number, turn: { x: number; y: number; quarter: number }, gone = dt) {
     this.fit();
     const L = this.look, F = L.finish, me = w.players[0], s = this.shot, x = me.px + (me.x - me.px) * k, z = me.pz + (me.z - me.pz) * k, y = footing(x, z), hop = Math.max(0, me.up - me.vy * (1 - k) / 60), l = lightAt(w.sky);
-    const { nx, ny, ax, ay } = L.frame({ x, y: y + hop * 0.6, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, ride: me.horse ? clamp((me.speed - 4) / 6.5, 0, 1) : -1, front: me.stocks > 0, aim: me.pull > 0, shake: this.shake, dt, w: this.w, h: this.h }, s); s.settle();
-    this.actors.update(w, k, L, s); this.things.update(w, time); this.shake *= Math.exp(-dt * 9); if (this.shake < 0.004) this.shake = 0;
+    const { nx, ny, ax, ay } = L.frame({ x, y: y + hop * 0.6, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, ride: me.horse ? clamp((me.speed - 4) / 6.5, 0, 1) : -1, front: me.stocks > 0, aim: me.aim || me.pull > 0, zoom: this.zoom, hand: this.hand, kick: this.kick, shake: this.shake, dt, w: this.w, h: this.h }, s); s.settle();
+    this.actors.update(w, k, L, s); this.things.update(w, time); this.sparks.update(gone); this.kick *= Math.exp(-dt * 7); this.shake *= Math.exp(-dt * 9); if (this.shake < 0.004) this.shake = 0;
 
     // The sun looks at the ground in front of the camera, and only ever moves by whole pixels of its own picture.
     const u = this.sun, R = L.reach, ahead = s.persp ? R * 0.55 : 0; u.fwd = [-l.sunDir[0], -l.sunDir[1], -l.sunDir[2]]; const q = Math.hypot(u.fwd[0], u.fwd[2]) || 1; u.right = [u.fwd[2] / q, 0, -u.fwd[0] / q];
@@ -194,7 +201,7 @@ export class View {
     // The sun's own drawing uses its own point of view, and so does each photograph.
     const own = this.everything.filter((m) => m.name === 'shade' || m.name === 'figshade'); feed(own, { VP: u.m });
     const people = this.everything.filter((m) => m.name === 'photo' || m.name === 'sprite'); feed(people, { sheet: [SHEET.cell, L.density, SHEET.across, 0], tilt: L.tilt });
-    this.lamps(x, z, l, time, [...w.players.filter(lampLit(w)).map((p): Mark => ({ kind: 'lamp', ...lampAt(p), n: 0, k: 0.55 })), ...(w.claim.stage === 2 ? this.home : [])]);
+    this.lamps(x, z, l, time, [...w.players.filter(lampLit(w)).map((p): Mark => ({ kind: 'lamp', ...lampAt(p), n: 0, k: 0.55 })), ...(w.claim.stage === 2 ? this.home : []), ...this.sparks.lamps]);
 
     // The valley is large, so only what is round here, or in front of the camera, is handed over at all.
     this.grass.update(x, z, Math.hypot(this.last[0] - x, this.last[1] - z) > 60); if (Math.hypot(this.last[0] - x, this.last[1] - z) > 12) { this.last = [x, z]; gather(this.forest, x, z); }

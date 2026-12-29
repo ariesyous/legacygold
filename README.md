@@ -12,7 +12,9 @@ It is a playable demo: one town in a valley half a kilometre across, twenty-eigh
 - **Work, if you like.** People with a light square over their heads want something done: a parcel carried, a camp cleared, a thing found, a deer for the tavern, a debt collected. Ask, and then take it or don't. Three at a time, and the map shows where to go.
 - **Spend it.** Ale at the tavern, a bed at Widow Tansy's, a lantern from Aldous Finch, a bigger quiver from the fletcher, a better saddle from Hamo. There is also a muddy claim by the creek with a fallen tent on it. Dig it once a day, and build a cabin if it suits you.
 - **Hunt.** Deer graze in the clearings. Walk up slowly, because they hear running from a long way off and hooves from further.
-- **Fight.** You carry a sword and a bow. Up to three quick swings run together, the third knocks people back, and it all works from the saddle. Arrows drop as they fly, and can be picked up again or bought from the fletcher. Bandits camp at Crow Hollow and Burnt Oak, off the ring trail, and wait by the road after dark.
+- **Fight.** You carry a knife, a sword, a bow, a two-barrelled pistol and a long gun. The knife is quickest, and kills silently from behind. The sword reaches further and hits everybody in front of you. Arrows are quiet and drop as they fly. Guns are loud, smoky and slow to load, and wake every camp in earshot. The head is worth aiming for. The fletcher sells arrows and shot, and everything works from the saddle.
+- **Answer back.** A light winks on a blade just before it falls. Press melee in that moment to knock it aside and hit back, or roll out of the way.
+- **Find trouble.** Bandits camp at Crow Hollow and Burnt Oak, off the ring trail, and wait by the road after dark.
 - **Do wrong.** Pick a pocket from behind, lift something from a stall, steal a horse, shove or punch. Anything against the law has to be held down for half a second, so a tap is always honest. There is also some gold lying about, which is nobody's.
 - **Jump.** Over fences, crates and troughs, on to barrels, and on horseback too.
 - **Face the hue and cry.** There are no wanted stars. The first small wrong in a day only gets you told off. After that, or for anything serious, the street rises. A crime only matters if somebody sees or hears it. They shout, whoever hears them shouts too, and the alarm spreads from mouth to mouth. Some give chase, some run for the reeve's men, and the reeve's men have horses.
@@ -23,21 +25,26 @@ It is a playable demo: one town in a valley half a kilometre across, twenty-eigh
 
 | | Keyboard and mouse | Gamepad | Touch |
 |---|---|---|---|
+| Look round | Move the mouse. Click to lock the cursor, Esc to rest | Right stick | Drag on the right |
 | Walk or ride | WASD | Left stick | Left thumb |
-| Run or gallop | Shift | Right trigger | Run, or push the stick all the way |
+| Run or gallop | Shift | Press the left stick | Run, or push the stick all the way |
+| Aim | Hold right mouse, or G | Hold left trigger | Aim |
+| Fire, or strike with a blade or fists | Left mouse | Right trigger | Fire |
+| Choose a weapon | Hold Tab, move, let go. Or 1 to 6, or scroll | Hold left bumper, right stick | Arms |
+| Put away, or bring out the last one | Tap Tab, or X | Tap left bumper | Fists, in Arms |
+| Melee with anything in hand, or counter | F | B | Melee |
+| Roll | C, or Space while aiming | Right bumper | Roll |
+| Load | R, or by itself when empty | Y | By itself |
 | Jump | Space | A | Jump |
 | Use: mount, talk, take, pay | E or Enter | X | Tap the prompt |
 | Do wrong: steal, pick a pocket | Hold E or Enter | Hold X | Hold the prompt |
-| Draw or put away the sword | X | Right bumper | Sword |
-| Swing or punch | F, or click with the sword out | B | Swing or Punch |
-| Aim the bow, let go to shoot | Hold right mouse or G | Hold left trigger | Bow, which aims for you |
-| Shove | Q | Left bumper | Shove |
-| Whistle | R | Y | Whistle |
-| Look round | Drag, or arrows | Right stick | Drag on the right |
-| Map | Tab | Back | Tap the name of the place |
-| Change look | 1, 2, 3 | | In the Look bench |
-| Turn the camera in looks 2 and 3 | Z, C | Bumpers | In the Look bench |
-| Mute, hide everything | M, H | | |
+| Shove | Q | | Shove |
+| Whistle | H | Up on the pad | Whistle |
+| Map | M | Back | Tap the name of the place |
+| Turn the camera in the other two looks | Z, C | | In the Look bench |
+| Hide everything | U | | |
+
+Mouse speed, which way is up, mute and the other looks are in the **Look bench**. Shooting without aiming works at once, but strays, most of all when running or in the air. Some pages that hold the game in a frame refuse to lock the cursor. There, moving the mouse still turns you, and leaning on the edge of the window keeps you turning.
 
 ## Rules of the look
 

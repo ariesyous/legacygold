@@ -1,10 +1,11 @@
 /** The cast: how each person is put together, and how they move. People face +z with their feet at 0, about 1.8 m tall. */
+import { ROLL, STRIKE } from '../../sim/feel';
 import { clamp, type Act, type Arm, type Trade } from '../../sim/types';
 import { type Geo, Kind, type Paint, rand, tone } from '../geo';
 import { T } from '../textures';
 
-export const BONES = 18;
-const [HIPS, TORSO, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, CAPE, TOOL, BACK, MUG, BLADE, BOW, BELT] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+export const BONES = 22;
+const [HIPS, TORSO, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, CAPE, TOOL, BACK, MUG, BLADE, BOW, BELT, KNIFE, PISTOL, LONGGUN, SLUNG] = Array.from({ length: BONES }, (_, i) => i);
 /** Each bone's parent and where it joins on. */
 type Joints = [number, number, number, number][];
 const JOINTS: [number, number, number, number][] = [
@@ -12,6 +13,7 @@ const JOINTS: [number, number, number, number][] = [
   [HIPS, -0.105, 0, 0], [LEG_L, 0, -0.41, 0], [HIPS, 0.105, 0, 0], [LEG_R, 0, -0.41, 0], [TORSO, 0, 0.46, -0.1],
   // Things in the hand and things on the back, which come and go.
   [FORE_R, 0, -0.28, 0], [TORSO, 0, 0, 0], [FORE_R, 0, 0, 0], [FORE_R, 0, -0.28, 0], [FORE_L, 0, -0.28, 0], [HIPS, 0, 0, 0],
+  [FORE_R, 0, -0.28, 0], [FORE_R, 0, -0.28, 0], [FORE_R, 0, -0.28, 0], [TORSO, 0, 0, 0],
 ];
 
 export interface Look {
@@ -23,7 +25,7 @@ export interface Look {
 const SKINS = [0xd9a27c, 0xc48a62, 0x9a6848, 0x74492f, 0xe0b08c], HAIRS = [0x3a2a22, 0x6a4428, 0x8a5a38, 0x2a2630, 0x8d8780];
 
 /** You: a wide hat and an oilskin coat, the outline of every stranger who ever rode into a town like this. */
-export const HERO: Look = { skin: 0xcf9870, hair: 0x3a2a22, tunic: 0x54707a, legs: 0x4d4038, boots: 0x33261f, hat: 'brim', hatC: 0x47352a, skirt: 'coat', skirtC: 0x3c5a66, cape: 0x3c5a66, scarf: 0xb0402c, tool: 'sword', arms: ['sword', 'bow'], stout: 1, tall: 1 };
+export const HERO: Look = { skin: 0xcf9870, hair: 0x3a2a22, tunic: 0x54707a, legs: 0x4d4038, boots: 0x33261f, hat: 'brim', hatC: 0x47352a, skirt: 'coat', skirtC: 0x3c5a66, cape: 0x3c5a66, scarf: 0xb0402c, tool: 'sword', arms: ['sword', 'bow', 'knife', 'pistol', 'long'], stout: 1, tall: 1 };
 /** Every stranger after the first is somebody else, but the hat and the coat are always of a kind. */
 export function hero(n: number): Look {
   if (!n) return HERO; const r = (k: number) => rand(n * 17 + k), from = (l: number[], k: number) => l[Math.floor(r(k) * l.length)], coat = [0x6a3b35, 0x4a5a3c, 0x5a4a6a, 0x4f4a44, 0x3c5a66][n % 5];
@@ -98,6 +100,14 @@ export function person(g: Geo, row: number, l: Look) {
     // Too broad and too bright for a real sword, so that it still reads as one at three pixels wide.
     on(BLADE).box(0, 0, 0, 0.035, 0.04, 0.22, W); g.box(0, 0, 0.12, 0.2, 0.05, 0.04, M); g.box(0, 0, 0.53, 0.03, 0.085, 0.8, { c: 0xcfd6e0, t: T.skin, k: Kind.metal }); g.box(0, 0, 0.96, 0.025, 0.045, 0.1, { c: 0xcfd6e0, t: T.skin, k: Kind.metal });
   }
+  // Everything is a little thicker than it ought to be, for the same reason.
+  const iron: Paint = { c: 0x8a929e, t: T.skin, k: Kind.metal }, stock: Paint = { c: 0x7a5234, t: T.beam };
+  if (l.arms?.includes('knife')) { on(KNIFE).box(0, 0, -0.02, 0.035, 0.045, 0.14, W); g.box(0, 0, 0.06, 0.1, 0.04, 0.03, M); g.box(0, 0, 0.21, 0.028, 0.07, 0.28, { c: 0xdfe5ec, t: T.skin, k: Kind.metal }); g.box(0, 0.012, 0.37, 0.022, 0.035, 0.07, { c: 0xdfe5ec, t: T.skin, k: Kind.metal }); }
+  if (l.arms?.includes('pistol')) { on(PISTOL).box(0, -0.05, -0.02, 0.05, 0.15, 0.07, stock, { rx: 0.35 }); g.box(0, 0.045, 0.12, 0.055, 0.055, 0.26, stock); for (const x of [-0.024, 0.024]) g.pole([x, 0.085, 0.02], [x, 0.085, 0.46], 0.022, iron); g.box(0.04, 0.09, 0.03, 0.03, 0.07, 0.09, M); }
+  if (l.arms?.includes('long')) {
+    const gun = () => { g.box(0, -0.03, -0.32, 0.055, 0.15, 0.26, stock); g.box(0, 0.015, -0.1, 0.05, 0.085, 0.26, stock, { rx: 0.12 }); g.box(0, 0.035, 0.3, 0.055, 0.055, 0.62, stock); g.pole([0, 0.075, 0], [0, 0.075, 0.98], 0.026, iron); g.box(0.04, 0.08, 0.02, 0.035, 0.08, 0.12, M); };
+    on(LONGGUN); gun(); on(SLUNG); g.place(0.02, 0.24, -0.27, 0, () => { g.pole([-0.26, -0.42, 0], [-0.1, -0.14, 0], 0.055, stock); g.pole([-0.1, -0.14, 0], [0.14, 0.32, 0], 0.036, stock); g.pole([-0.06, -0.08, -0.02], [0.3, 0.62, -0.02], 0.024, iron); });
+  }
   if (l.arms?.includes('club')) { on(BLADE).pole([0, 0, -0.14], [0, 0, 0.42], 0.03, W); g.pole([0, 0, 0.36], [0, 0, 0.78], 0.062, W); for (const a of [0, 2.1, 4.2]) g.box(Math.sin(a) * 0.07, Math.cos(a) * 0.07, 0.66, 0.04, 0.04, 0.05, M); }
   if (l.arms?.includes('bow')) {
     const Y: Paint = { c: 0x7a5234, t: T.beam }, string: Paint = { c: 0xd8ccb0, t: T.skin }; on(BOW); for (const e of [-1, 1]) { g.pole([0, 0, 0], [0, 0.05, e * 0.36], 0.028, Y); g.pole([0, 0.05, e * 0.36], [0, 0.24, e * 0.66], 0.02, Y); g.pole([0, 0.24, e * 0.66], [0, 0.5, 0], 0.008, string); } g.pole([0, -0.14, 0], [0, 0.5, 0], 0.012, string);
@@ -139,20 +149,33 @@ export function pose(speed: number, frame: number, tick: number, l: Look): Pose 
 }
 
 /** What a body has in its hands, beyond what it is doing. */
-export interface Extra { /** 1 on the way up, -1 on the way down. */ air?: number; out?: boolean; swing?: number; /** Seconds left of a swing from the saddle. */ cut?: number; /** Whether a bow is drawn, how far round from where they face, and how high. */ bow?: boolean; twist?: number; pitch?: number }
+export interface Extra { arm?: Arm; /** Pointing it at something, seconds since it last went off, and seconds left of loading it. */ aim?: boolean; kick?: number; load?: number; /** 1 on the way up, -1 on the way down. */ air?: number; out?: boolean; swing?: number; /** Seconds left of a swing from the saddle. */ cut?: number; /** Whether a bow is drawn, how far round from where they face, and how high. */ bow?: boolean; twist?: number; pitch?: number }
 const LONG: Look['tool'][] = ['staff', 'spear'];
 /** What somebody looks like while they are doing something. `t` is how long they have been at it, and `up` is the pose they would otherwise be in. */
 export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift = 0, x: Extra = {}): Pose {
   const long = LONG.includes(l.tool), hide: number[] = [];
   if (act !== 'drink') hide.push(MUG);
-  const bends = act === 'aim' || !!x.bow, archer = l.arms?.length === 1 && l.arms[0] === 'bow', steel = !!x.out && !!l.arms?.some((a) => a !== 'bow') && !bends && act !== 'dead' && act !== 'down';
-  if (!steel) hide.push(BLADE); else hide.push(BELT); if (!(bends || (archer && x.out && act !== 'dead'))) hide.push(BOW); else hide.push(BACK);
+  const has: Arm = act === 'dead' || act === 'down' || !l.arms?.length ? 'none' : x.out ? x.arm ?? 'none' : (act === 'aim' || x.bow) && x.arm === 'bow' ? 'bow' : 'none', bends = has === 'bow' && (act === 'aim' || !!x.bow || !!x.aim), steel = has === 'sword' || has === 'club' || has === 'knife', edge = has === 'knife' ? KNIFE : BLADE, rifle = has === 'long';
+  if (has !== 'sword' && has !== 'club') hide.push(BLADE); else hide.push(BELT); if (has !== 'bow') hide.push(BOW); else hide.push(BACK); if (has !== 'knife') hide.push(KNIFE); if (has !== 'pistol') hide.push(PISTOL); hide.push(rifle ? SLUNG : LONGGUN);
   if (long ? !['none', 'talk', 'cry', 'hurt', 'strike'].includes(act) : act !== 'swing') hide.push(TOOL);
   if (!long && act === 'swing') hide.push(BACK);
-  if (act === 'none' && !steel && !x.air) return { ...up, hide };
+  if (act === 'none' && (has === 'none' || has === 'bow') && !x.air) return { ...up, hide };
   const r = [...up.r], set = (b: number, x: number, y = 0, z = 0) => { r[b * 3] = x; r[b * 3 + 1] = y; r[b * 3 + 2] = z; }, legs = (a: number, k: number, wide = 0) => { set(LEG_L, a, 0, -wide); set(LEG_R, a, 0, wide); set(SHIN_L, k); set(SHIN_R, k); };
   const beat = Math.floor(t * 6) + n * 3, odd = beat % 2; let y = up.y, z = up.z; t = Math.floor(t * 15) / 15;
-  if (steel) { set(ARM_R, up.r[ARM_R * 3] * 0.35 - 0.42, 0, 0.22); set(FORE_R, -0.55); set(BLADE, 0.25); }
+  if (steel) { set(ARM_R, up.r[ARM_R * 3] * 0.35 - 0.42, 0, 0.22); set(FORE_R, -0.55); set(edge, 0.25); }
+  const kick = Math.max(0, 0.2 - (x.kick ?? 1)) * 1.6, p = (x.pitch ?? 0) + kick;
+  /** Whatever the arm is doing, this points a gun so far above level. */
+  const level = (b: number, u: number) => set(b, -u - r[TORSO * 3] - r[ARM_R * 3] - r[FORE_R * 3]);
+  if (x.load && (has === 'pistol' || rifle)) {
+    // Muzzle up, with the other hand working the rod.
+    const work = Math.floor(t * 6) % 2 ? 0.25 : 0; set(TORSO, 0.1, 0.25); set(HEAD, 0.25, 0.1); set(ARM_R, rifle ? -0.35 : -0.6, -0.3, 0.05); set(FORE_R, -1.15); level(rifle ? LONGGUN : PISTOL, 1.25); set(ARM_L, (rifle ? -1.35 : -0.9) + work, 0.75, 0); set(FORE_L, -0.75 - work);
+  } else if (has === 'pistol') { set(ARM_R, up.r[ARM_R * 3] * 0.35 - 0.4, 0, 0.16); set(FORE_R, -0.6); level(PISTOL, -0.35); }
+  else if (rifle) { set(TORSO, up.r[TORSO * 3], 0.35); set(ARM_R, -0.2, -0.2, 0.12); set(FORE_R, -0.95); level(LONGGUN, 0.6); set(ARM_L, -0.7, 0.55, 0); set(FORE_L, -0.85); }
+  /** Pointing a gun, on foot or from the saddle, turned so far from where the legs are. */
+  const point = (w: number) => {
+    if (rifle) { const a = clamp(w + 0.6, -1.9, 1.9), q = w - a; set(TORSO, 0, a); set(HEAD, -p * 0.7 + 0.08, q, 0.12); set(ARM_R, -0.95 - p, q); set(FORE_R, -1.25); set(LONGGUN, 2.2); set(ARM_L, -1.5 - p, q + 0.66); set(FORE_L, -0.05); }
+    else { const a = clamp(w - 0.4, -1.9, 1.9), q = w - a; set(TORSO, 0, a); set(HEAD, -p * 0.7, q); set(ARM_R, -1.5 - p - kick, q, 0); set(FORE_R, -0.05); set(PISTOL, 1.55); set(ARM_L, 0.15, 0, -0.2); set(FORE_L, -0.4); }
+  };
   // Knees up to clear it, then reaching for the ground.
   if (x.air) { const u = x.air > 0; set(TORSO, u ? 0.22 : 0.05); set(LEG_L, u ? -1.15 : -0.5); set(SHIN_L, u ? 1.35 : 0.35); set(LEG_R, u ? -0.35 : 0.2); set(SHIN_R, u ? 1.2 : 0.55); set(ARM_L, u ? -0.9 : -0.35, 0, u ? -0.45 : -1); set(FORE_L, -0.5); if (!steel) { set(ARM_R, u ? -0.7 : -0.3, 0, u ? 0.5 : 1.05); set(FORE_R, -0.45); } set(CAPE, u ? 0.1 : 0.85); set(HEAD, -0.08); }
   switch (act) {
@@ -165,13 +188,23 @@ export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift 
     }
     // Everybody else gives you time to see it.
     case 'strike': {
-      const k = t < 0.36 ? 0 : t < 0.52 ? 1 : 0.7;
+      const k = t < STRIKE.land - 0.02 ? 0 : t < STRIKE.land + 0.15 ? 1 : 0.7;
       if (long) { set(TORSO, 0.1 + k * 0.28, 0.75 - k * 1.1); set(ARM_R, k ? -1.35 : 0.35, 0, 0.12); set(FORE_R, k ? -0.1 : -1.75); set(TOOL, Math.PI + (k ? 0 : 0.12)); set(ARM_L, -0.8 - k * 0.3, 0.3, -0.05); set(FORE_L, -0.8); }
       else { set(TORSO, -0.22 + k * 0.72, 0.4 - k * 0.55); set(ARM_R, -2.75 + k * 1.95, 0, 0.18); set(FORE_R, -0.6 + k * 0.45); set(BLADE, k ? 0.8 : -0.35); set(ARM_L, -0.9 + k * 0.8, 0, -0.35); set(FORE_L, -0.7); }
       set(LEG_L, -0.25 - k * 0.35); set(SHIN_L, 0.45); set(LEG_R, 0.4); set(SHIN_R, 0.2); y -= 0.05; break;
     }
-    case 'draw': { set(TORSO, 0.08, -0.3); set(ARM_R, -0.62, -0.75, 0); set(FORE_R, -1.25); set(ARM_L, 0.1, 0, -0.2); if (steel) set(BLADE, -0.6); break; }
-    case 'aim': { const p = x.pitch ?? 0; set(TORSO, -0.03 - p * 0.3, 0.95); set(HEAD, -p * 0.5, -0.85); set(ARM_L, -1.52 - p * 0.7, -1.2); set(FORE_L, -0.04); set(ARM_R, -1.45 - p * 0.5, 0.95, 0); set(FORE_R, t < 0.12 ? -1.2 : -2.35); if (up.r[LEG_L * 3] > -0.2 && up.r[LEG_L * 3] < 0.2) { set(LEG_L, -0.2, 0, -0.1); set(LEG_R, 0.22, 0, 0.14); } break; }
+    // Straight in, twice, and then up from below.
+    case 'stab': {
+      const k = t < 0.05 ? 0 : t < 0.15 ? 1 : 0.5, e = x.swing === 1 ? -1 : 1;
+      if (x.swing === 2) { set(TORSO, 0.35 - k * 0.45, -0.4 + k * 0.5); set(ARM_R, 0.35 - k * 1.95, 0, 0.1); set(FORE_R, -0.8 + k * 0.4); set(KNIFE, 0.3 - k * 0.3); } else { set(TORSO, 0.22 + k * 0.12, 0.45 - k * 1.05); set(ARM_R, 0.25 - k * 1.7, k * 0.5 + e * 0.12, 0.08); set(FORE_R, -1.7 + k * 1.6); set(KNIFE, 1.5 - k * 0.15); }
+      set(ARM_L, -0.7, 0, -0.25); set(FORE_L, -1.5); set(HEAD, -0.1, 0.1); set(LEG_L, -0.35 - k * 0.35); set(SHIN_L, 0.55); set(LEG_R, 0.5); set(SHIN_R, 0.2); set(CAPE, 0.4); y -= 0.1; break;
+    }
+    // The other end of whatever it is.
+    case 'butt': { const k = t < 0.1 ? 0 : t < 0.26 ? 1 : 0.4; set(TORSO, 0.05 + k * 0.3, -0.7 + k * 1.3); set(ARM_R, -0.7 - k * 0.6, 0, 0.35); set(FORE_R, -1.6 + k * 0.9); set(ARM_L, -0.9 - k * 0.5, 0.3, 0); set(FORE_L, -1.1 + k * 0.5); if (rifle) level(LONGGUN, 1.4 - k * 1.1); if (has === 'pistol') level(PISTOL, 1.2 - k); set(LEG_L, -0.5); set(SHIN_L, 0.45); set(LEG_R, 0.42); set(SHIN_R, 0.12); y -= 0.05; break; }
+    case 'roll': { const k = clamp(t / ROLL.secs, 0, 1); r.fill(0); set(HIPS, k * TAU); set(TORSO, 0.75); set(HEAD, 0.55); legs(-1.75, 2, 0.1); set(ARM_L, -1.3, 0.3); set(ARM_R, -1.3, -0.3); set(FORE_L, -1.5); set(FORE_R, -1.5); set(CAPE, 0.1); y = -0.5 + Math.abs(k - 0.5) * 0.3; z = 0; break; }
+    case 'draw': { set(TORSO, 0.08, -0.3); set(ARM_R, -0.62, -0.75, 0); set(FORE_R, -1.25); set(ARM_L, 0.1, 0, -0.2); if (steel) set(edge, -0.6); break; }
+    case 'aim': { if (has === 'pistol' || rifle) { if (!x.load) { point(0); if (up.r[LEG_L * 3] > -0.2 && up.r[LEG_L * 3] < 0.2) { set(LEG_L, -0.2, 0, -0.1); set(LEG_R, 0.22, 0, 0.14); } } break; }
+      set(TORSO, -0.03 - p * 0.3, 0.95); set(HEAD, -p * 0.5, -0.85); set(ARM_L, -1.52 - p * 0.7, -1.2); set(FORE_L, -0.04); set(ARM_R, -1.45 - p * 0.5, 0.95, 0); set(FORE_R, t < 0.12 ? -1.2 : -2.35); if (up.r[LEG_L * 3] > -0.2 && up.r[LEG_L * 3] < 0.2) { set(LEG_L, -0.2, 0, -0.1); set(LEG_R, 0.22, 0, 0.14); } break; }
     case 'dead': { const k = Math.min(1, t / 0.4), e = k * k, over = n % 2 ? 1 : -1; r.fill(0); set(HIPS, over * 1.52 * e, 1.25 * k); set(HEAD, over < 0 ? 0.1 : -0.1, 0.7 * k); set(ARM_L, over < 0 ? -0.15 : -2.2 * k, 0, -0.75 * k); set(ARM_R, over < 0 ? -0.3 : -0.4, 0, 1.0 * k); set(FORE_L, -0.4 * k); set(FORE_R, -0.5 * k); set(LEG_L, 0, 0, -0.2 * k); set(LEG_R, over < 0 ? -0.3 * k : 0, 0, 0.1); set(SHIN_R, 0.5 * k); y = -0.68 * e; z = 0; break; }
     case 'talk': { const g = Math.floor(beat / 3) % 5; if (!long) { set(ARM_R, [-0.5, -0.7, -0.15, -0.55, -0.1][g], 0, [0.15, 0.3, 0.1, 0.2, 0.1][g]); set(FORE_R, [-1.3, -0.9, -0.3, -1.5, -0.2][g]); } set(ARM_L, [-0.1, -0.5, -0.4, -0.1, -0.6][g], 0, -0.15); set(FORE_L, [-0.3, -1, -1.2, -0.3, -1.3][g]); set(HEAD, 0.02 + odd * 0.05, [0, 0.12, 0, -0.12, 0.05][g]); break; }
     case 'cry': { set(ARM_L, -2.1, 0.5, -0.2); set(FORE_L, -1.6); if (!long) { set(ARM_R, -2.5 + odd * 0.35, 0, 0.25); set(FORE_R, -0.25); } set(TORSO, -0.08 + odd * 0.05); set(HEAD, -0.15); break; }
@@ -191,9 +224,12 @@ export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift 
     // Bent double, with head and hands through the board.
     case 'stocks': { const w = Math.sin(t * 9) * Math.max(0, 0.5 - t) * 0.5; set(TORSO, 0.98, w); set(HEAD, -0.72 + (odd && beat % 9 < 2 ? 0.1 : 0), beat % 22 < 6 ? 0.35 : beat % 22 < 11 ? -0.3 : 0); set(ARM_L, -2.45, 0, 0.38); set(ARM_R, -2.45, 0, -0.38); set(FORE_L, -0.15); set(FORE_R, -0.15); legs(-0.28, 0.42, 0.08); y -= 0.1; break; }
     case 'ride': { legs(-1.02, 1.1, 0.42); set(TORSO, 0.1 + lift * 1.6, 0); set(HEAD, -0.05 - lift); set(ARM_L, -0.62, 0, 0.06); set(ARM_R, -0.62, 0, -0.06); set(FORE_L, -0.85); set(FORE_R, -0.85); set(CAPE, 0.12 + lift * 5);
-      if (x.bow) { const w = clamp(x.twist ?? 0, -2.1, 2.1), p = x.pitch ?? 0; set(TORSO, 0.02 - p * 0.3, clamp(w + 0.95, -1.9, 1.9)); const q = w - clamp(w + 0.95, -1.9, 1.9); set(ARM_L, -1.52 - p * 0.7, q); set(FORE_L, -0.04); set(ARM_R, -1.45, q + 1.9); set(FORE_R, -2.35); set(HEAD, 0, q + 0.1); }
-      else if (x.cut) { const k = clamp((0.34 - x.cut) / 0.16, 0, 1); set(TORSO, 0.2, 0.9 - k * 1.5); set(ARM_R, -1.0, 0.8 - k * 0.9, 0.55); set(FORE_R, -0.1); set(BLADE, 1.35); }
-      else if (steel) { set(ARM_R, -0.75, 0.35, 0.35); set(FORE_R, -0.5); set(BLADE, 0.1); } break; }
+      if (x.load && (has === 'pistol' || rifle)) { set(ARM_R, -0.6, -0.3); set(FORE_R, -1.15); level(rifle ? LONGGUN : PISTOL, 1.25); set(ARM_L, -1, 0.75); }
+      else if (x.aim && (has === 'pistol' || rifle)) point(clamp(x.twist ?? 0, -2.4, 2.4));
+      else if (has === 'pistol' || rifle) { set(ARM_R, -0.5, 0, 0.25); set(FORE_R, -1); level(rifle ? LONGGUN : PISTOL, 0.8); }
+      else if (bends) { const w = clamp(x.twist ?? 0, -2.1, 2.1); set(TORSO, 0.02 - p * 0.3, clamp(w + 0.95, -1.9, 1.9)); const q = w - clamp(w + 0.95, -1.9, 1.9); set(ARM_L, -1.52 - p * 0.7, q); set(FORE_L, -0.04); set(ARM_R, -1.45, q + 1.9); set(FORE_R, -2.35); set(HEAD, 0, q + 0.1); }
+      else if (x.cut) { const k = clamp((0.34 - x.cut) / 0.16, 0, 1); set(TORSO, 0.2, 0.9 - k * 1.5); set(ARM_R, -1.0, 0.8 - k * 0.9, 0.55); set(FORE_R, -0.1); set(edge, 1.35); }
+      else if (steel) { set(ARM_R, -0.75, 0.35, 0.35); set(FORE_R, -0.5); set(edge, 0.1); } break; }
   }
   return { r, y, z, hide };
 }

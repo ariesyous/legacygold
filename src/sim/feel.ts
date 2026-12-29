@@ -1,0 +1,38 @@
+/** How everything in the hand feels, in one place. Seconds, metres and wounds. Change a number, play, and change it back. */
+import type { Arm } from './types';
+
+/** The weapon wheel, in order. Number keys 1 to 6. */
+export const ARMS: Arm[] = ['none', 'knife', 'sword', 'bow', 'pistol', 'long'];
+export const CALLED: Record<string, string> = { none: 'Fists', knife: 'Knife', sword: 'Sword', bow: 'Bow', pistol: 'Pistol', long: 'Long gun' };
+
+/** One entry for each of three blows in a row. `secs` is a whole blow, `land` is when it arrives, `rest` is what follows if nothing else does, and `step` is how hard it carries you forward. */
+export interface Blade { secs: number; land: number; reach: number; wide: number; harm: number[]; push: number[]; stun: number[]; rest: number[]; step: number; noise: number }
+export const BLADES: Record<'knife' | 'sword', Blade> = {
+  sword: { secs: 0.3, land: 0.1, reach: 2, wide: 1.15, harm: [2, 2, 3], push: [0.35, 0.35, 1.2], stun: [0.42, 0.42, 0.8], rest: [0.1, 0.1, 0.2], step: 2.6, noise: 10 },
+  knife: { secs: 0.19, land: 0.07, reach: 1.65, wide: 0.95, harm: [1.2, 1.2, 2.2], push: [0.12, 0.12, 0.6], stun: [0.32, 0.32, 0.8], rest: [0.05, 0.05, 0.16], step: 4.2, noise: 6 },
+};
+
+/** `speed` is of the ball, `off` is how far it can stray in radians: aimed, from the hip, and for each metre a second you are moving. `kick` is how hard it jumps. */
+export interface Gun { holds: number; harm: number; speed: number; wait: number; reload: number; aimed: number; hip: number; run: number; push: number; stun: number; kick: number }
+export const GUNS: Record<'pistol' | 'long', Gun> = {
+  pistol: { holds: 2, harm: 4, speed: 95, wait: 0.24, reload: 1.5, aimed: 0.006, hip: 0.028, run: 0.007, push: 0.55, stun: 0.55, kick: 0.6 },
+  long: { holds: 1, harm: 9, speed: 150, wait: 0.35, reload: 2.4, aimed: 0.001, hip: 0.02, run: 0.011, push: 1.5, stun: 1, kick: 1 },
+};
+/** Extra strays while off the ground. */ export const AIRBORNE = 0.03;
+/** What a blow to the head is multiplied by, and how far down from the top counts as one. */ export const HEAD = { times: 2.5, tall: 0.42 };
+/** Balls carried at the start and at most. */ export const SHOT = 20, SHOTS = 40;
+/** How far a gun is heard by people and deer, and by a camp. */ export const BANG = 40, WAKE = 60;
+
+/** Everybody else's blow: when they start to show it, when it lands, and when they are done. The counter works between the first two. */
+export const STRIKE = { flash: 0.2, land: 0.54, done: 0.9 };
+/** What a counter does with each thing in your hand, and how long nothing can touch you afterwards. */
+export const COUNTER = { reach: 2.9, safe: 0.55, harm: { none: 0, knife: 6, sword: 6, bow: 2, pistol: 2, long: 3 } as Record<string, number> };
+export const ROLL = { secs: 0.46, speed: 7.6, wait: 0.4, safe: 0.4 };
+/** How long a press is remembered while you are busy. */ export const RECALL = 0.24;
+/** Metres a second while aiming. */ export const STALK = { bow: 1.5, pistol: 2.1, long: 1.6, blade: 2.1 };
+
+/** The camera: metres it comes in, how much narrower the view gets, and how much slower the mouse turns while it does. */
+export const ZOOM: Record<string, { near: number; view: number; mouse: number }> = { bow: { near: 2.9, view: 0.12, mouse: 0.72 }, pistol: { near: 3, view: 0.1, mouse: 0.75 }, long: { near: 3.5, view: 0.27, mouse: 0.42 }, blade: { near: 1.4, view: 0.03, mouse: 0.9 } };
+/** Radians for each pixel the mouse moves, before the slider. */ export const MOUSE = 0.0024;
+/** How slow the world goes with the wheel open, and for how long and how slow on a counter or the last of a gang. */
+export const SLOW = { wheel: 0.18, kill: 0.5, rate: 0.26 };

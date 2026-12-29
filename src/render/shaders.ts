@@ -321,6 +321,23 @@ void main(){
   oN = vec4(0.0, 0.3, 0.0, vD); oC = vec4(c, 0.0);
 }`;
 
+// ---- Blood, powder smoke and flashes. position is the middle, normal is (corner, corner, size), tex is (kind, life, seed).
+S.sparkVertexShader = `${ATTR}
+uniform mat4 VP; uniform vec3 eye; uniform vec3 fwd; uniform vec3 right; uniform vec3 up;
+${VARY}
+void main(){ vec3 w = position + (right * normal.x + up * normal.y) * normal.z; vN = normal; vC = color; vW = w; vT = tex; vS = position; vD = dot(w - eye, fwd); gl_Position = VP * vec4(w, 1.0); }`;
+S.sparkFragmentShader = `${LIGHT}
+void main(){
+  float kind = vT.x, life = vT.y; vec2 q = vN.xy; vec3 c = vC.rgb;
+  if (kind < 0.5) {
+    if (length(q) + noise(q * 2.5 + vT.z * 3.0) * 0.5 > 1.1 || (1.0 - life) * 0.62 < b4(gl_FragCoord.xy + anchor)) discard;
+    c = (skyCol * 0.9 + dirtCol * 0.3 + sunCol * 0.3) * 0.6; for (int i = 0; i < ${LAMPS}; i++) { float a = max(0.0, 1.0 - distance(lampP[i].xyz, vW) / max(0.01, lampP[i].w)); c += lampC[i] * a * a * 0.2; } c = haze(c, vW);
+  } else if (kind < 1.5) c = haze(c * (skyCol + dirtCol + sunCol * 0.6 + 0.02), vW);
+  // A flash is a star with four points.
+  else if (abs(q.x) * abs(q.y) * 9.0 + length(q) * 0.75 > 0.8) discard;
+  oN = vec4(0.0, 0.3, 0.0, vD); oC = vec4(c, 0.0);
+}`;
+
 // ---- What the sun sees
 const PACK = `vec4 pack(float d){ vec4 e = fract(vec4(1.0, 255.0, 65025.0, 16581375.0) * clamp(d, 0.0, 0.99999)); return e - e.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0); }`;
 S.shadeVertexShader = `${ATTR}

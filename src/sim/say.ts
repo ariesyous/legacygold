@@ -28,6 +28,7 @@ const LINES = {
   brute: ['Out! Out! Stop that brute!', 'Hue and cry! Hue and cry!', 'Seize them!'], join: ['Out! Out!', 'Which way?', 'After them!', 'Hue and cry!', 'There! That hat!'], fetch: ['Reeve! Reeve!', 'Fetch the reeve!'], reeve: ['Stand, in the name of the law!', 'Hold there!', 'You! Stay where you are!'],
   lost: ['Where did they go?', 'Lost them.', 'Check behind the tavern.', 'They cannot have gone far.'], jump: ['Whoa!', 'Mind the street!', 'Mad thing!', 'Slow that beast!'], jeer: ['Boo!', 'Have a turnip!', 'That is for my onions!', 'Shame!', 'Good arm, Bess!', 'Aim for the hat!'],
   scold: ['I saw that.', 'Do that again and I shout.', 'Hands to yourself!', 'Not in this street, friend.', 'Your mother would weep.'],
+  bang: ['What was that?', 'Saints alive!', 'Get down!', 'Was that thunder?', 'Mind my ears!'],
   blade: ['Put that away!', 'Easy, now.', 'No need for steel.', 'I want no part of this.'], warn: ['Blades stay in their belts. Put it up.', 'Sheathe that. I will not ask twice.'], murder: ['Murder! Murder!', 'Blood in the street!', 'Murder! Hue and cry!'],
   bandit: ['Your purse or your throat!', 'Wrong trail, friend.', 'Leave the boots on. I want them clean.', 'Get them!', 'That coat is mine.'], quit: ['Not worth it.', 'Let them run.', 'Gone. Back to the fire.'],
   hero: ['The last stranger thinned out the bandits. You have a hat to live up to.', 'Trail has been quieter since that other one.'],

@@ -1,7 +1,8 @@
 /** What a player can do, one step at a time. */
 import { ahead, aloft, apart, fall, lying, settle, towards, turnTo, walk } from './bodies';
 import { bare, caught, fine, hurt, hush, wrong } from './crime';
-import { another, blade, bow, mend, others, room, sabre, sheathe, WHOLE } from './fight';
+import { another, blade, counter, face, gunOf, holding, mend, others, pick, ranged, room, sabre, sheathe, square, WHOLE } from './fight';
+import { RECALL, ROLL, SHOTS, STALK } from './feel';
 import { act } from './folk';
 import { rally } from './bandits';
 import { carry, dismount, horseOf, mount, steer, whistle } from './horse';
@@ -33,6 +34,7 @@ function offer(w: World, p: Player): Player['offer'] {
   const mark = near.find((f) => apart(p, f) < 1.35 && f.pocket > 0 && !f.knows && !ahead(f, p, 1.75) && ahead(p, f, 1.1) && p.speed < 3); if (mark) return { use: 'pocket', to: mark.id, text: `Pick ${mark.name}'s pocket`, bad: true };
   const trade = hiring(w, p) ?? shopping(w, p) ?? housing(w, p); if (trade) return trade;
   const c = COUNTERS.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.35); const keeper = w.folk.find((f) => up(f) && f.there && f.spot === spotOf('stall3'));
+  if (keeper && !w.cry.on && c === FLETCHER && p.shot < SHOTS && (gunOf(p) || p.arrows >= room(p))) return { use: 'balls', to: keeper.id, text: p.purse >= 4 ? 'Buy 8 shot, 4 pence' : 'Shot is 4 pence for 8' };
   if (keeper && !w.cry.on && c === FLETCHER) return p.arrows >= room(p) ? null : { use: 'buy', to: keeper.id, text: p.purse >= 4 ? 'Buy 6 arrows, 4 pence' : 'Arrows are 4 pence for 6' };
   if (c >= 0 && !near.some((f) => apart(p, f) < 1 && ahead(p, f, 0.6))) return { use: 'lift', to: c, text: 'Lift something from the stall', bad: true };
   const f = near.find((q) => ahead(p, q, 1.2) && q.mode === 'live'); return f ? { use: 'greet', to: f.id, text: `Talk to ${f.name}` } : null;
@@ -58,8 +60,9 @@ function use(w: World, p: Player) {
     case 'steal': if (h) { mount(w, p, h); wrong(w, p, 'thief', 2, 0); } return;
     case 'skin': { const d = w.deer[o.to]; d.back = 0; p.venison++; act(p, 'stoop'); p.stun = 0.9; note(w, 'note', p, 1, 'Venison. Somebody in town will want that'); return; }
     case 'nugget': { const n = w.nuggets[o.to]; n.back = 150; p.purse += 10; act(p, 'stoop'); p.stun = 0.35; note(w, 'coin', p, 2, 'Gold! Worth 10 pence'); return; }
-    case 'loot': { const d = [...w.folk, ...w.bandits].find((q) => q.id === o.to)!; p.purse += d.pocket; note(w, 'coin', p, 2, `${d.pocket} pence`); d.pocket = 0; act(p, 'stoop'); p.stun = 0.35; if (d.trade !== 'bandit') wrong(w, p, 'thief', 1, 0); return; }
+    case 'loot': { const d = [...w.folk, ...w.bandits].find((q) => q.id === o.to)!; p.purse += d.pocket; note(w, 'coin', p, 2, `${d.pocket} pence`); d.pocket = 0; if (d.trade === 'bandit' && p.shot < SHOTS) { p.shot = Math.min(SHOTS, p.shot + 3); w.events[w.events.length - 1].s += ' and 3 shot'; } act(p, 'stoop'); p.stun = 0.35; if (d.trade !== 'bandit') wrong(w, p, 'thief', 1, 0); return; }
     case 'buy': if (f && p.purse >= 4) { p.purse -= 4; p.arrows = Math.min(room(p), p.arrows + 6); note(w, 'coin', p, 1, '6 arrows'); say(w, f, 'Straight as a promise.'); f.shy = 20; } return;
+    case 'balls': if (f && p.purse >= 4) { p.purse -= 4; p.shot = Math.min(SHOTS, p.shot + 8); note(w, 'coin', p, 1, '8 shot'); say(w, f, 'Mind which end you look down.'); f.shy = 20; } return;
     case 'fine': p.purse -= fine(w); if (f) say(w, f, 'Paid is paid. On your way.'); hush(w, 'coin'); w.events[w.events.length - 1].s = 'Fine paid'; return;
     case 'lift': if (o.to === FLETCHER) { p.arrows = Math.min(room(p), p.arrows + 3); note(w, 'coin', p, 0, '3 arrows'); } else { p.purse += 3; note(w, 'coin', p, 1, 'Worth 3 pence'); } wrong(w, p, 'thief', 1, 0); return;
     case 'pocket': if (f) {
@@ -76,7 +79,7 @@ function use(w: World, p: Player) {
 function land(w: World, p: Player, fist: boolean) {
   note(w, 'swish', p); const f = others(w).filter((q) => up(q) && apart(p, q) < 1.6 && ahead(p, q, 1)).sort((a, b) => apart(p, a) - apart(p, b))[0]; if (!f) return;
   const twice = f.wary > 0 && f.act === 'hurt';
-  hurt(w, f, p, fist ? 0.3 : 1.1, fist ? 1 : 0, fist ? 0.6 : 0.85);
+  const butt = p.act === 'butt'; hurt(w, f, p, butt ? 0.7 : fist ? 0.35 : 1.1, butt ? 1.5 : fist ? 1 : 0, butt ? 0.9 : fist ? 0.6 : 0.85); if (fist) note(w, 'hit', f, f.act === 'down' ? 3 : 1, String(p.id));
   if (f.trade === 'bandit') { rally(w, f as Bandit, p); return; }
   if (fist) { if (f.act !== 'down') say(w, f, line(w, 'hurt'), true); wrong(w, p, 'brute', (f.act === 'down' ? 2 : 1) * (f.trade === 'reeve' ? 1.5 : 1), 8); return; }
   if (f.trade === 'reeve' || twice || w.cry.on) { say(w, f, line(w, 'shove')); wrong(w, p, 'brute', 0.5, 3); } else { f.wary = Math.max(f.wary, 14); say(w, f, line(w, 'shove')); }
@@ -96,24 +99,38 @@ function deed(w: World, p: Player, f: InputFrame) {
   p.heal = p.grit < GRIT ? p.heal + STEP : 0; if (p.heal > 7) { p.heal = 0; p.grit++; }
   if (p.act === 'down') { walk(p, 0, 0, 0); p.offer = null; if (p.stun <= 0) { p.grit = 3; act(p, 'none'); } else if (w.folk.some((q) => q.mode === 'chase' && apart(p, q) < 2.5)) p.held = 1; return; }
   if (f.whistle && !p.horse) whistle(w, p);
-  press(w, p, f); if (f.draw && p.pull <= 0 && p.act !== 'slash') sheathe(w, p);
-  const h = horseOf(w, p.horse); if (h) { if (f.jump && !aloft(h)) { h.vy = 5 + h.speed * 0.2; note(w, 'neigh', h, 0.25); } steer(w, h, f); if (fall(h, false)) note(w, 'hoof', h, 1); if (p.held > 0) h.speed *= 0.985; carry(p, h); sabre(w, p, f); if (p.cut <= 0) bow(w, p, f); trample(w, p); return; }
-  if (f.jump && !aloft(p) && p.stun <= 0 && p.held <= 0 && !p.pull) { p.vy = 5.9 + p.speed * 0.14; note(w, 'swish', p, 0.4); }
-  p.cut = 0; if (p.stun > 0) { p.pull = 0; walk(p, 0, 0, 0); return; }
-  // Drawing a bow slows you to a careful walk, and you look where it points.
-  if (p.act !== 'slash' && bow(w, p, f)) { act(p, 'aim'); const l = Math.min(1, Math.hypot(f.mx, f.mz)); walk(p, f.mx, f.mz, l * 1.4); p.facing = p.ay; return; }
+  p.want = Math.max(0, p.want - STEP); p.wind = Math.max(0, p.wind - STEP); p.guard = Math.max(0, p.guard - STEP);
+  press(w, p, f); if (p.act !== 'slash' && p.act !== 'stab' && p.roll <= 0) { if (f.draw) sheathe(w, p); if (f.pick !== undefined) pick(w, p, f.pick); }
+  const h = horseOf(w, p.horse); if (h) { if (f.jump && !aloft(h)) { h.vy = 5 + h.speed * 0.2; note(w, 'neigh', h, 0.25); } steer(w, h, f); if (fall(h, false)) note(w, 'hoof', h, 1); if (p.held > 0) h.speed *= 0.985; carry(p, h); sabre(w, p, f); if (p.cut <= 0) ranged(w, p, f); trample(w, p); return; }
+  p.cut = 0; const l = Math.min(1, Math.hypot(f.mx, f.mz)), was = p.gone;
+  const tread = () => { const stride = p.speed > 3.2 ? 1.35 : 0.72; if (!aloft(p) && Math.floor(p.gone / stride) !== Math.floor(was / stride)) note(w, wading(p.x, p.z) ? 'splash' : 'step', p, p.speed / RUN); };
+  // Rolling, with your mind made up about where.
+  if (p.roll > 0) {
+    p.roll -= STEP; const k = p.roll / ROLL.secs; p.x += p.rx * ROLL.speed * (0.45 + 0.75 * k) * STEP; p.z += p.rz * ROLL.speed * (0.45 + 0.75 * k) * STEP; settle(p); p.facing = Math.atan2(p.rx, p.rz); p.speed = 2.5;
+    if (f.fire || f.hit) p.want = RECALL * 2; if (p.roll <= 0) { p.roll = 0; p.wind = ROLL.wait; act(p, 'none'); } return;
+  }
+  if ((f.dodge || (f.jump && f.aim)) && !aloft(p) && p.wind <= 0 && p.stun <= 0.25 && p.held < 0.8) {
+    const a = l > 0.2 ? Math.atan2(f.mx, f.mz) : (f.yaw ?? p.facing) + Math.PI; p.rx = Math.sin(a); p.rz = Math.cos(a); p.roll = ROLL.secs; p.stun = p.pull = p.load = p.hip = p.held = p.vx = p.vz = 0; p.aim = false; act(p, 'roll'); p.t = 0; note(w, 'roll', p); return;
+  }
+  if (f.jump && !f.aim && !aloft(p) && p.stun <= 0 && p.held <= 0) { p.vy = 5.9 + p.speed * 0.14; note(w, 'swish', p, 0.4); }
+  if (p.stun > 0) { p.pull = 0; p.aim = false; if (f.fire || f.hit) p.want = RECALL; walk(p, 0, 0, 0); return; }
+  if (f.hit && counter(w, p)) return;
+  const has = holding(p), far = gunOf(p) || has === 'bow', blow = p.act === 'punch' || p.act === 'shove' || p.act === 'butt', aimed = ranged(w, p, f);
+  // Aiming slows you to a careful walk, and you face where it points.
+  if (far && aimed && !blow && !f.hit && !f.shove && p.act !== 'slash') {
+    if (p.act !== 'draw' || p.t > 0.22) act(p, 'aim'); walk(p, f.mx, f.mz, l * (p.aim ? STALK[has as 'bow'] : f.run ? RUN * 0.85 : WALK)); p.facing = p.ay; tread(); return;
+  }
   if (p.act === 'aim') act(p, 'none');
-  const cut = blade(w, p, f), busy = cut || (p.act === 'draw' && p.t < 0.22) || (p.act === 'punch' && p.t < 0.36) || (p.act === 'shove' && p.t < 0.4);
-  if (cut) { /* The sword sees to itself. */ } else if (!busy) {
-    const fist = f.hit && !p.out; if (fist || f.shove) {
-      act(p, fist ? 'punch' : 'shove'); p.t = 0;
+  const cut = !far && blade(w, p, f), busy = cut || (p.act === 'draw' && p.t < 0.22) || (p.act === 'punch' && p.t < 0.32) || (p.act === 'butt' && p.t < 0.42) || (p.act === 'shove' && p.t < 0.4);
+  if (cut) { /* The blade sees to itself. */ } else if (!busy) {
+    const fist = far ? !!f.hit : has === 'none' && (f.hit || f.fire || p.want > 0); if (fist || f.shove) {
+      act(p, !fist ? 'shove' : far ? 'butt' : 'punch'); p.t = 0; p.want = 0; face(p, f);
       // Fists find the nearest face without needing perfect aim.
-      const q = others(w).filter((o) => up(o) && apart(o, p) < 2 && Math.abs(wrap(towards(p, o) - p.facing)) < 1.7).sort((a, b) => apart(a, p) - apart(b, p))[0]; if (q) p.facing = towards(p, q);
+      if (!square(w, p, 2)) { const q = others(w).filter((o) => up(o) && apart(o, p) < 2 && Math.abs(wrap(towards(p, o) - p.facing)) < 1.2).sort((a, b) => apart(a, p) - apart(b, p))[0]; if (q) p.facing = towards(p, q); }
     } else act(p, 'none');
-  } else if (p.act !== 'draw' && p.t >= 0.12 && p.t - STEP < 0.12) land(w, p, p.act === 'punch');
-  const l = Math.min(1, Math.hypot(f.mx, f.mz)), was = p.gone, a = p.facing;
-  walk(p, f.mx, f.mz, l * (f.run ? RUN : WALK) * (p.held > 0 ? 0.4 : cut ? 0.6 : busy ? 0.4 : 1)); if (busy) { p.facing = a; turnTo(p, a); }
-  const stride = p.speed > 3.2 ? 1.35 : 0.72; if (!aloft(p) && Math.floor(p.gone / stride) !== Math.floor(was / stride)) note(w, wading(p.x, p.z) ? 'splash' : 'step', p, p.speed / RUN);
+  } else { if (!far && (f.fire || f.hit)) p.want = RECALL; if (p.act !== 'draw' && p.t >= 0.12 && p.t - STEP < 0.12) land(w, p, p.act !== 'shove'); }
+  const a = p.facing, face_ = p.aim && f.yaw !== undefined;
+  walk(p, f.mx, f.mz, l * (face_ ? STALK.blade : f.run && !p.load ? RUN : p.load ? WALK * 1.35 : WALK) * (p.held > 0 ? 0.4 : cut ? 0.6 : busy ? 0.4 : 1)); if (busy) { p.facing = a; turnTo(p, a); } else if (face_) p.facing = f.yaw!; tread();
 }
 /** Ride somebody down and the street will have something to say. */
 function trample(w: World, p: Player) {

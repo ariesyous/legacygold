@@ -42,4 +42,6 @@ export function lightAt(s: Sky): Light {
 /** How each kind of flame burns: colour, reach in metres, and how much it flutters. */
 export const FLAMES: { c: V; reach: number; flutter: number }[] = [
   { c: [2.0, 0.98, 0.38], reach: 10.5, flutter: 0.06 }, { c: [1.5, 0.62, 0.2], reach: 7.5, flutter: 0.05 }, { c: [2.3, 0.82, 0.22], reach: 10, flutter: 0.2 }, { c: [2.9, 0.85, 0.2], reach: 9.5, flutter: 0.22 },
+  // A gun going off.
+  { c: [6.5, 3.9, 1.9], reach: 17, flutter: 0 },
 ];

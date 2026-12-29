@@ -1,7 +1,9 @@
 import type { View } from '../render/view';
 import { cold, fine } from '../sim/crime';
 import { open } from '../sim/bodies';
-import { room, WHOLE } from '../sim/fight';
+import { CALLED, GUNS } from '../sim/feel';
+import { coming, gunOf, WHOLE } from '../sim/fight';
+import { left } from './wheel';
 import { SIGNS } from '../sim/country';
 import { HOLD } from '../sim/hero';
 import { brief } from '../sim/jobs';
@@ -31,17 +33,23 @@ export class Hud {
     if (e.kind === 'slept') fall('Morning', e.s, 1.6);
     if (e.kind === 'note' || e.kind === 'job') { this.note(e.s); this.placeT = 0; }
     if (e.kind === 'coin' && e.s) this.note(e.s);
+    if (e.kind === 'click' && e.s && e.who === this.world.players[0].id) this.note(e.s);
+    // What just landed: a tick, a bright one for the head, and a red one if that was the end of them.
+    if (e.kind === 'hit' && e.s === String(this.world.players[0].id)) { const t = $('tick'); t.className = ''; void t.offsetWidth; t.className = `on${e.n % 2 === 0 ? ' head' : ''}${e.n > 2 ? ' kill' : ''}`; }
     if (e.kind === 'away') this.note('They have lost you');
     if (e.kind === 'free') this.note('Let that be a lesson');
     if (e.kind === 'caught') fall('Taken', e.n ? `${e.s}. The reeve keeps your ${pence(e.n)}, and the street keeps you a while.` : `${e.s}. You have no purse to take, so the street will have to do.`, 1.7);
   }
-  frame(k: number, dt: number, key: string) {
+  frame(k: number, dt: number, key: string, strike = 'F') {
     const w = this.world, me = w.players[0], s = this.view.shot;
     if ((this.noteT -= dt) < 0) $('note').classList.remove('on');
     const o = $('offer'); o.hidden = !me.offer; if (me.offer) { text($('offerK'), key); text($('offerT'), me.offer.bad ? `Hold to ${me.offer.text[0].toLowerCase()}${me.offer.text.slice(1)}` : me.offer.text); o.classList.toggle('bad', !!me.offer.bad); o.style.setProperty('--held', `${me.offer.bad ? Math.min(100, (me.hold / HOLD) * 100) : 0}%`); }
     const hurt = me.hp < WHOLE && !me.dead; $('health').hidden = !hurt; if (hurt) { $('healthBar').style.transform = `scaleX(${Math.max(0, me.hp / WHOLE)})`; $('health').classList.toggle('low', me.hp < 3.5); }
-    $('cross').hidden = !(me.pull > 0) || this.view.look.id !== 'behind' || !!me.dead; $('cross').classList.toggle('full', me.pull > 0.7);
-    const ready = me.out || me.pull > 0; $('arrows').hidden = !ready && me.arrows >= room(me) / 3; text($('arrows'), me.arrows === 1 ? '1 arrow' : `${me.arrows} arrows`); text($('hitB'), me.out ? 'Swing' : 'Punch'); $('drawB').setAttribute('aria-pressed', String(me.out));
+    // A dot for where a shot from the hip goes, and a cross that closes in while you aim.
+    const has = me.out ? me.arm : 'none', gun = gunOf(me), far = !!gun || has === 'bow', c0 = $('cross'), busy = !!me.dead || me.stocks > 0 || me.roll > 0; c0.hidden = busy || this.view.look.id !== 'behind' || (!me.aim && !far && !this.view.hand); c0.classList.toggle('aim', me.aim && far); c0.classList.toggle('full', !me.load && (has !== 'bow' || me.pull > 0.7));
+    const ammo = far ? `${CALLED[has]} ${me.load > 0 ? 'loading' : left(me, me.arm)}` : has === 'none' ? '' : CALLED[has]; $('arrows').hidden = !ammo; text($('arrows'), ammo); $('load').hidden = !(me.load > 0); if (gun && me.load > 0) $('load').style.setProperty('--p', String(1 - me.load / GUNS[gun].reload));
+    // Now is the moment to answer a blow.
+    const f0 = me.dead || me.horse ? undefined : coming(w, me), now = $('now'), at0 = f0 && s.project([f0.x, footing(f0.x, f0.z) + 2.5, f0.z]); now.hidden = !at0 || at0.d < 0.5; $('hitB').classList.toggle('now', !!f0); if (at0 && !now.hidden) { text(now, strike); now.style.transform = `translate(${Math.round(Math.min(0.92, Math.max(-0.92, at0.x)) * innerWidth / 2 + innerWidth / 2)}px,${Math.round(Math.max(60, (0.5 - at0.y * 0.5) * innerHeight))}px) translate(-50%,-50%)`; }
     const g = w.graves.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 1.7)?.name ?? ''; if (g !== this.grave) { this.grave = g; if (g) this.note(`Here lies ${g}`); }
     const post = SIGNS.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 3.4)?.text ?? ''; if (post !== this.sign) { this.sign = post; if (post) this.note(post); }
     // Speech first, then whoever is close enough to know by name.

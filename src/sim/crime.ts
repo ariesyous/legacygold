@@ -6,7 +6,7 @@ import { dismount, driveTo, horseOf, mount } from './horse';
 import { go } from './paths';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
-import { footing, STOCKS } from './town';
+import { footing, SPOTS, STOCKS } from './town';
 import { clamp, type Cry, type Folk, type Person, type Player, STEP, type World } from './types';
 
 export const EARSHOT = 17;
@@ -88,7 +88,7 @@ function chase(w: World, f: Folk, p: Player, saw: boolean) {
     if (!p.horse && saw && d < 6.5) { driveTo(w, h, h.x, h.z, 0, 9); if (h.speed < 3) { dismount(w, f); rouse(f); } return; }
     const [tx, tz] = saw ? [p.x, p.z] : [c.x, c.z]; if (driveTo(w, h, tx, tz, p.horse ? 9.7 : 8, saw ? 1.7 : 4) && !saw) search(w, f); if (h.wayT > 4) { dismount(w, f); rouse(f); } return;
   }
-  if (saw && d < 1.25 && !p.horse && !aloft(p)) { // Hands on.
+  if (saw && d < 1.25 && !p.horse && !aloft(p) && p.roll <= 0 && p.guard <= 0) { // Hands on.
     if (p.held <= 0 && f.sayT <= 0) say(w, f, line(w, 'grab'), true);
     turnTo(f, towards(f, p), 12); walk(f, 0, 0, 0); act(f, 'shove'); f.t = 0.12; p.held += STEP * (reeve ? 0.95 : 0.68); if (d > 0.8) { f.x += (p.x - f.x) * 0.06; f.z += (p.z - f.z) * 0.06; settle(f); } return;
   }
@@ -102,6 +102,8 @@ function chase(w: World, f: Folk, p: Player, saw: boolean) {
   const lead = saw ? Math.min(0.5, d * 0.05) * p.speed : 0, tx = saw ? p.x + Math.sin(p.facing) * lead : c.x, tz = saw ? p.z + Math.cos(p.facing) * lead : c.z;
   if (go(w, f, tx, tz, (reeve ? 4.5 : 4.2) - clamp((c.t - 10) / 20, 0, 1) * 0.7, saw ? 0.75 : 1.5, saw ? 1.2 : 2.5) && !saw) search(w, f);
 }
+/** People behind a counter would sooner sell you something. */
+const KEEPS = SPOTS.flatMap((s, i) => (s.id.startsWith('stall') ? [i] : []));
 /** A blade in the hand is nobody's business out on the trail. In the street it is everybody's. */
 export function bare(w: World, p: Player) {
   p.warned = Math.max(0, p.warned - STEP); if (!p.out || p.dead || p.stocks || w.cry.on || w.bandits.some((b) => b.mode === 'chase' && !b.dead && apart(b, p) < 25)) return;
@@ -109,16 +111,18 @@ export function bare(w: World, p: Player) {
     if (f.mode !== 'live' || !awake(f) || f.horse || f.stun > 0) continue; const d = apart(f, p);
     // It is not a crime. The reeve's men only follow and go on about it.
     if (f.trade === 'reeve') { if (p.warned <= 0 && d < 13 && sees(w, f, p) && !w.folk.some((o) => o.mode === 'nag')) { rouse(f); f.mode = 'nag'; f.modeT = 22; say(w, f, line(w, 'warn'), true); note(w, 'note', p, 0, 'They would rather you put that away'); } }
-    else if (!f.bold && d < 4.2 && sees(w, f, p)) { rouse(f); f.mode = 'flee'; f.modeT = 1.6; if (f.sayT <= 0) say(w, f, line(w, 'blade')); }
+    else if (!f.bold && d < 4.2 && (p.aim || !KEEPS.includes(f.spot) || !f.there) && sees(w, f, p)) { rouse(f); f.mode = 'flee'; f.modeT = 1.6; if (f.sayT <= 0) say(w, f, line(w, 'blade')); }
   }
 }
 /** Look about near where you were last seen. */
 function search(w: World, f: Folk) { for (let i = 0; i < 6; i++) { const a = range(w, 0, 6.28), r = range(w, 5, 13), x = w.cry.x + Math.sin(a) * r, z = w.cry.z + Math.cos(a) * r; if (clear(x, z, 0.5)) { f.jx = x; f.jz = z; f.modeT = 96; f.way = []; return; } } }
 
+/** Send somebody so many metres that way, over the next few steps. */
+export function shove(o: Person, a: number, metres: number) { o.vx = Math.sin(a) * metres * 8.4; o.vz = Math.cos(a) * metres * 8.4; }
 /** Knock somebody about. `from` is whoever did it. */
 export function hurt(w: World, o: Person, from: { x: number; z: number }, push: number, grit: number, stun: number) {
   const a = towards(from, o); if (o.horse || o.dead) return; if ('mode' in o) { const f = o as Folk, was = f.mode; rouse(f); if (f.trade === 'bandit') f.mode = was; }
-  o.x += Math.sin(a) * push; o.z += Math.cos(a) * push; settle(o); o.grit -= grit; o.stun = Math.max(o.stun, stun); o.speed = 0; note(w, 'thud', o, grit ? 1 : 0.5);
+  shove(o, a, push); o.grit -= grit; o.stun = Math.max(o.stun, stun); o.speed = 0; note(w, 'thud', o, grit ? 1 : 0.5);
   if (o.grit <= 0) { act(o, 'down'); o.stun = 'mode' in o ? 12 : 5; note(w, 'fall', o); } else { o.act = 'hurt'; o.t = 0; }
 }
 
@@ -131,7 +135,7 @@ export function caught(w: World, p: Player) {
   for (const f of w.folk) if (f.horse) { const h = horseOf(w, f.horse)!; dismount(w, f); h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; }
   const crowd = w.folk.filter((f) => awake(f)).sort((a, b) => +b.knows - +a.knows || apart(a, STOCKS) - apart(b, STOCKS)); hush(w, 'caught');
   w.events[w.events.length - 1].n = lost; w.events[w.events.length - 1].s = heat > 3 ? 'Riot and breach of the peace' : 'Breach of the peace';
-  p.purse = 0; p.x = p.px = STOCKS.x; p.z = p.pz = STOCKS.z; p.facing = p.pf = STOCKS.facing; p.speed = 0; p.stocks = p.term = SENTENCE[Math.min(p.times++, 1)]; p.up = p.vy = p.hold = 0; p.grit = 5; p.out = false; p.pull = p.warned = 0; p.stun = 0; act(p, 'stocks'); w.sky.hour = (w.sky.hour + (w.sky.rate ? 0.6 : 0)) % 24;
+  p.purse = 0; p.x = p.px = STOCKS.x; p.z = p.pz = STOCKS.z; p.facing = p.pf = STOCKS.facing; p.speed = 0; p.stocks = p.term = SENTENCE[Math.min(p.times++, 1)]; p.up = p.vy = p.hold = 0; p.grit = 5; p.out = p.aim = false; p.pull = p.warned = p.load = p.roll = p.hip = p.want = p.vx = p.vz = 0; p.stun = 0; act(p, 'stocks'); w.sky.hour = (w.sky.hour + (w.sky.rate ? 0.6 : 0)) % 24;
   // The street turns out to enjoy it.
   let n = 0; for (const f of crowd) {
     if (n >= 8) break; let put = false;

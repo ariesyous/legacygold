@@ -2,7 +2,7 @@ import { createWorld } from './sim/world';
 import type { World } from './sim/types';
 
 /** Raise this whenever anything on `World` changes shape or meaning. Older games are then dropped, never half loaded. */
-export const VERSION = 1;
+export const VERSION = 2;
 const KEY = 'legacy-gold';
 
 export const pack = (w: World) => JSON.stringify({ v: VERSION, w: { ...w, events: [] } });

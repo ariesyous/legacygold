@@ -1,7 +1,7 @@
 /** Everything here is plain data, so a World can be saved, sent and compared as JSON. */
 
 /** What one player asks for in one step. Directions are in the world, so the simulation never hears about cameras. */
-export interface InputFrame { mx: number; mz: number; run: boolean; /** True only on the step the button went down. */ use?: boolean; hit?: boolean; shove?: boolean; whistle?: boolean; /** Take the sword out or put it away. */ draw?: boolean; jump?: boolean; /** Held down. Anything against the law asks for this, so that nobody does it by accident. */ using?: boolean; /** Held for as long as the bow is drawn. Letting go looses the arrow, toward `yaw` and `pitch`, or at the nearest enemy if `seek` is set. */ aim?: boolean; yaw?: number; pitch?: number; seek?: boolean; /** Give up on the job with this id. */ drop?: number }
+export interface InputFrame { mx: number; mz: number; run: boolean; /** True only on the step the button went down. `hit` is a blow with anything, or a counter if one is coming at you. */ use?: boolean; hit?: boolean; shove?: boolean; whistle?: boolean; /** Put away whatever is in your hand, or bring out the last thing that was. */ draw?: boolean; /** Take up something from the wheel, by its place on it. */ pick?: number; jump?: boolean; /** Held down. Anything against the law asks for this, so that nobody does it by accident. */ using?: boolean; /** Held to take aim. Letting go never fires. */ aim?: boolean; /** Fire, or strike with whatever is in your hand. */ fire?: boolean; reload?: boolean; /** Roll out of the way. */ dodge?: boolean; /** Where you are looking. Without it, aim finds the nearest enemy. `seek` asks for some help with somebody close to the line. */ yaw?: number; pitch?: number; seek?: boolean; /** Give up on the job with this id. */ drop?: number }
 
 /** Someone who walks. `px`, `pz` and `pf` are where they were a step ago, for smooth drawing. Facing 0 looks along +z. */
 export interface Body {
@@ -12,8 +12,8 @@ export interface Body {
   /** Height above the ground or floor, and how fast it is changing. */ up: number; vy: number;
 }
 /** What somebody is busy doing, which is mostly what they look like. */
-export type Act = 'none' | 'talk' | 'swing' | 'stoop' | 'drink' | 'sit' | 'punch' | 'shove' | 'hurt' | 'down' | 'cower' | 'cry' | 'stocks' | 'throw' | 'ride' | 'draw' | 'slash' | 'strike' | 'aim' | 'dead';
-export type Arm = 'none' | 'sword' | 'club' | 'bow' | 'spear';
+export type Act = 'none' | 'talk' | 'swing' | 'stoop' | 'drink' | 'sit' | 'punch' | 'shove' | 'hurt' | 'down' | 'cower' | 'cry' | 'stocks' | 'throw' | 'ride' | 'draw' | 'slash' | 'strike' | 'aim' | 'dead' | 'stab' | 'roll' | 'butt';
+export type Arm = 'none' | 'sword' | 'club' | 'bow' | 'spear' | 'knife' | 'pistol' | 'long';
 export interface Person extends Body {
   name: string;
   /** `t` is how long the act has gone on. `grit` is how many more blows they can take. `stun` counts down while they cannot do anything. */
@@ -22,16 +22,17 @@ export interface Person extends Body {
   /** Wounds they can still take. Only steel and arrows cost any. `calm` is seconds since the last one. */ hp: number; calm: number;
   /** What they fight with, whether it is in their hand, and seconds until they can use it again. */ arm: Arm; out: boolean; cool: number;
   /** Seconds since they died, or 0 for the living. */ dead: number;
+  /** How fast a blow is carrying them, and which way. It soon wears off. */ vx: number; vz: number;
   /** Which face and clothes they have. */ look: number;
   /** The last thing they said, and how long it still hangs in the air. */ said: string; sayT: number;
 }
-export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle' | 'loot' | 'buy' | 'skin' | 'work' | 'take' | 'give' | 'find' | 'dun' | 'squeeze' | 'settle' | 'info' | 'ware' | 'sell' | 'sleep' | 'dig' | 'pack';
+export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle' | 'loot' | 'buy' | 'skin' | 'work' | 'take' | 'give' | 'find' | 'dun' | 'squeeze' | 'settle' | 'info' | 'ware' | 'sell' | 'sleep' | 'dig' | 'pack' | 'balls';
 export type JobKind = 'parcel' | 'bounty' | 'lost' | 'venison' | 'debt';
 /** Something to be done for somebody. `to` is a person, a camp or a place, depending on the kind. Names are kept so that a newcomer with the same id is not mistaken for the dead. */
 export interface Job { id: number; kind: JobKind; from: number; giver: string; to: number; name: string; what: string; pay: number; owed: number; /** The hard part is over: found, killed or collected. */ got: boolean; /** The debtor has said no once. */ asked: boolean }
 export interface Kit { lantern: boolean; quiver: boolean; saddle: boolean }
 /** What a dead stranger leaves behind, and for how many more seconds. */
-export interface Pack { owner: number; x: number; z: number; purse: number; arrows: number; venison: number; kit: Kit; left: number }
+export interface Pack { owner: number; x: number; z: number; purse: number; arrows: number; shot: number; venison: number; kit: Kit; left: number }
 export interface Player extends Person {
   purse: number;
   /** What the Use button would do just now, and to whom. */ offer: { use: Use; to: number; text: string; /** Against the law, so it has to be held. */ bad?: boolean } | null; /** Seconds it has been held. */ hold: number;
@@ -40,6 +41,9 @@ export interface Player extends Person {
   heal: number;
   /** Things bought, work taken on, and the offer of work last listened to. */ kit: Kit; jobs: Job[]; heard: number;
   arrows: number; /** Deer they are carrying the better part of. */ venison: number; /** Seconds the bow has been drawn, and where it points. */ pull: number; ay: number; ap: number;
+  /** Balls carried, what is loaded, and seconds left of loading. */ shot: number; loaded: { pistol: number; long: number }; load: number;
+  /** Taking aim, and seconds left of standing square after a shot from the hip or a blow. */ aim: boolean; hip: number; /** Seconds since the last shot, up to one. */ kick: number;
+  /** Seconds a press is still remembered for, left of a roll, until another, and that nothing can touch you after a counter. And the way you rolled. */ want: number; roll: number; wind: number; guard: number; rx: number; rz: number;
   /** Which of the three swings this is, whether another was asked for, and seconds left of one made from the saddle. */ swing: number; more: boolean; cut: number;
   /** Seconds until a reeve's man will bother you again about a bare blade. */ warned: number;
   /** What will be said of them. */ deeds: { folk: number; bandits: number; victim: string }; by: string;
@@ -63,10 +67,10 @@ export interface Folk extends Person {
 export interface Deer extends Body { hp: number; dead: number; back: number; mode: 'graze' | 'bolt'; modeT: number; hx: number; hz: number; gx: number; gz: number; stag: boolean }
 /** A bandit is a person with a camp in place of a day. Camp 2 is the road after dark, and 3 is the fort. */
 export interface Bandit extends Folk { camp: number }
-export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; harm: number; by: number; name: string; /** Seconds it will go on lying there, or 0 in flight. */ rest: number }
+export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; harm: number; by: number; name: string; /** Seconds it will go on lying there, or 0 in flight. */ rest: number; /** A ball from a gun, how hard it throws people, and for how long it stops them. */ ball: boolean; push: number; stun: number }
 export interface Grave { name: string; x: number; z: number }
 export interface Horse extends Body { name: string; /** 0 for one tied up in the street, a player's id, or a reeve's man's id. */ owner: number; rider: number; mode: 'wait' | 'come'; way: [number, number][]; wayT: number; hx: number; hz: number; hf: number; coat: number }
-export type EventKind = 'step' | 'hoof' | 'splash' | 'whistle' | 'neigh' | 'swish' | 'thud' | 'fall' | 'shout' | 'bell' | 'coin' | 'throw' | 'splat' | 'say' | 'clink' | 'caught' | 'free' | 'away' | 'note' | 'steel' | 'slash' | 'cut' | 'slain' | 'pull' | 'loose' | 'stuck' | 'died' | 'found' | 'job' | 'slept';
+export type EventKind = 'step' | 'hoof' | 'splash' | 'whistle' | 'neigh' | 'swish' | 'thud' | 'fall' | 'shout' | 'bell' | 'coin' | 'throw' | 'splat' | 'say' | 'clink' | 'caught' | 'free' | 'away' | 'note' | 'steel' | 'slash' | 'cut' | 'slain' | 'pull' | 'loose' | 'stuck' | 'bang' | 'ram' | 'ready' | 'click' | 'hit' | 'counter' | 'roll' | 'stab' | 'last' | 'glint' | 'died' | 'found' | 'job' | 'slept';
 /** Something that happened during a step, for eyes and ears. `n` is a strength or a choice, and `s` is words for the screen. */
 export interface Ev { kind: EventKind; x: number; z: number; n: number; s: string; who: number }
 export interface Thrown { x: number; y: number; z: number; vx: number; vy: number; vz: number; kind: number }

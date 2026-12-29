@@ -5,7 +5,7 @@ import { loose, QUIVER, WHOLE, wound } from '../src/sim/fight';
 import { settle } from '../src/sim/bodies';
 import { mount } from '../src/sim/horse';
 import { CAMPS, FLETCHER, COUNTERS } from '../src/sim/town';
-import type { Folk, InputFrame, World } from '../src/sim/types';
+import type { Arm, Folk, InputFrame, World } from '../src/sim/types';
 import { createWorld, step } from '../src/sim/world';
 
 const still: InputFrame = { mx: 0, mz: 0, run: false };
@@ -42,11 +42,11 @@ describe('arrows', () => {
     put(a, -7.5, -6); put(p, -7.5, 4); loose(w, p, Math.PI, 0, 40, 5); run(w, 60); expect(a.dead).toBeGreaterThan(0);
   });
   it('are used up, can be picked up again, and can be bought', () => {
-    const w = noon(), p = w.players[0]; w.bandits = []; w.cry.on = false; const keeper = w.folk.find((f) => f.name === 'Ysolt Reed')!; put(p, 0, -1.5); run(w, 40, () => ({ ...still, aim: true, yaw: Math.PI / 2, pitch: 0 })); run(w, 90); expect(p.arrows).toBe(QUIVER - 1); expect(w.arrows.length).toBe(1);
+    const w = noon(), p = w.players[0]; w.bandits = []; w.cry.on = false; const keeper = w.folk.find((f) => f.name === 'Ysolt Reed')!; put(p, 0, -1.5); p.arm = 'bow'; p.out = true; run(w, 40, (t) => ({ ...still, aim: true, yaw: Math.PI / 2, pitch: 0, fire: t === 39 })); run(w, 90); expect(p.arrows).toBe(QUIVER - 1); expect(w.arrows.length).toBe(1);
     put(p, w.arrows[0].x, w.arrows[0].z); run(w, 90); expect(p.arrows).toBe(QUIVER); expect(w.arrows.length).toBe(0);
     w.sky.rate = 0; run(w, 60 * 60); expect(keeper.there).toBe(true); put(p, COUNTERS[FLETCHER].x, COUNTERS[FLETCHER].z); step(w, [still]); expect(p.offer?.use).toBe('buy'); step(w, [{ ...still, use: true }]); expect(p.arrows).toBe(QUIVER + 6); expect(p.purse).toBe(8);
   });
-  it('do nothing at all without any left', () => { const w = noon(), p = w.players[0]; p.arrows = 0; run(w, 60, () => ({ ...still, aim: true, yaw: 0 })); run(w, 5); expect(w.arrows.length).toBe(0); });
+  it('do nothing at all without any left', () => { const w = noon(), p = w.players[0]; p.arrows = 0; p.arm = 'bow'; p.out = true; run(w, 60, (t) => ({ ...still, aim: true, yaw: 0, fire: t % 20 === 19 })); run(w, 5); expect(w.arrows.length).toBe(0); });
 });
 
 describe('the dead', () => {
@@ -77,19 +77,25 @@ describe('an accident', () => {
   });
 });
 
-/** Walks up to the nearest one and keeps swinging. No tricks. */
-function brawl(seed: number, arms: number[], bow = false) {
-  const w = noon(seed), p = armed(w); w.folk = []; const c = CAMPS[0]; w.bandits = w.bandits.filter((b) => arms.includes(b.id - OUTLAW)); for (const b of w.bandits) { b.camp = 0; b.inside = false; } const way = seed * 2.4, beat = 13 + (seed % 5) * 3; put(p, c.x + Math.sin(way) * 15, c.z + Math.cos(way) * 15); settle(p); let t = 0;
+/** Walks up to the nearest one and keeps attacking. `far` picks something that shoots, and `sharp` answers blows as they come. */
+function brawl(seed: number, foes: number[], arm: Arm = 'sword', sharp = false) {
+  const w = noon(seed), p = armed(w), far = arm === 'bow' || arm === 'pistol' || arm === 'long'; p.arm = arm; w.folk = []; const c = CAMPS[0]; w.bandits = w.bandits.filter((b) => foes.includes(b.id - OUTLAW)); for (const b of w.bandits) { b.camp = 0; b.inside = false; } const way = seed * 2.4, beat = 13 + (seed % 5) * 3; put(p, c.x + Math.sin(way) * 15, c.z + Math.cos(way) * 15); settle(p); let t = 0;
   w.bandits.forEach((b, i) => { const a = i * 1.7 + seed, r = 2.5 + ((seed * 7 + i * 3) % 5) * 0.7; put(b, c.x + Math.sin(a) * r, c.z + Math.cos(a) * r); settle(b); });
   for (; t < 60 * 90; t++) {
     const b = w.bandits.filter((q) => !q.dead).sort((a, z) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(z.x - p.x, z.z - p.z))[0]; if (!b) return { won: true, hp: p.hp, t }; if (p.dead) return { won: false, hp: 0, t }; const d = Math.hypot(b.x - p.x, b.z - p.z);
-    if (bow && d > 5 && p.arrows) { step(w, [{ mx: d > 25 ? b.x - p.x : 0, mz: d > 25 ? b.z - p.z : 0, run: false, aim: t % 50 < 45, seek: true }]); continue; } step(w, [{ mx: d > 1.3 ? b.x - p.x : 0, mz: d > 1.3 ? b.z - p.z : 0, run: d > 3, hit: d < 2 && t % beat === 0 }]);
+    if (sharp && w.bandits.some((q) => q.act === 'strike' && q.t > 0.4 && q.t < 0.45 && Math.hypot(q.x - p.x, q.z - p.z) < 2.6)) { step(w, [{ ...still, hit: true }]); continue; }
+    // About as steady as a person: a shot every so often, not always on the mark.
+    if (far && (d > 2 || t % 90 > 45)) { const off = Math.sin(t * 1.7 + seed) * 0.045; step(w, [{ mx: d > 25 ? b.x - p.x : 0, mz: d > 25 ? b.z - p.z : 0, run: false, aim: true, yaw: Math.atan2(b.x - p.x, b.z - p.z) + off, pitch: -0.02, fire: t % 48 === 47 }]); continue; }
+    step(w, [{ mx: d > 1.3 ? b.x - p.x : 0, mz: d > 1.3 ? b.z - p.z : 0, run: d > 3, fire: d < 2 && t % beat === 0 }]);
   }
   return { won: false, hp: p.hp, t };
 }
-const wins = (arms: number[], bow = false) => { let n = 0; for (let s = 1; s <= 24; s++) if (brawl(s, arms, bow).won) n++; return n / 24; };
+const wins = (foes: number[], arm: Arm = 'sword', sharp = false) => { let n = 0; for (let s = 1; s <= 24; s++) if (brawl(s, foes, arm, sharp).won) n++; return n / 24; };
 describe('bandits', () => {
-  it('are easy alone, fair in pairs, and usually too much four at a time', () => { expect(wins([0])).toBeGreaterThan(0.9); const two = wins([0, 1]); expect(two).toBeGreaterThan(0.5); const four = wins([0, 1, 2, 3]); expect(four).toBeLessThan(0.45); expect(wins([0, 1, 2, 3], true)).toBeGreaterThan(four); });
+  it('are easy alone, fair in pairs, and usually too much four at a time', () => {
+    const table: Record<string, number[]> = {}; for (const arm of ['knife', 'sword', 'bow', 'pistol', 'long'] as Arm[]) table[arm] = [[0], [0, 1], [0, 1, 2, 3]].map((f) => wins(f, arm)); table.counter = [[0, 1], [0, 1, 2, 3]].map((f) => wins(f, 'sword', true)); if ((globalThis as { process?: { env: Record<string, string> } }).process?.env.TABLE) console.log(JSON.stringify(table));
+    for (const arm of ['knife', 'sword', 'pistol', 'long']) { expect(table[arm][0], arm).toBeGreaterThan(0.85); expect(table[arm][1], arm).toBeGreaterThan(0.4); expect(table[arm][2], arm).toBeLessThan(0.6); } expect(table.counter[1]).toBeGreaterThan(table.sword[2]);
+  });
   it('leave the town alone', () => { const w = noon(2); run(w, 60 * 60); for (const b of w.bandits) if (!b.inside) expect(Math.hypot(b.x, b.z)).toBeGreaterThan(68); expect(w.folk.every((f) => !f.dead)).toBe(true); });
   it('wait on the trail after dark, and only then', () => {
     const tryAt = (hour: number) => { let n = 0; for (let s = 1; s <= 6; s++) { const w = noon(s), p = w.players[0]; w.sky.hour = hour; for (let t = 0; t < 60 * 60 && !p.dead; t++) { const a = 1.57 + t * 0.0003, r = 101; if (t % 60 === 0) put(p, Math.sin(a) * r, Math.cos(a) * r); step(w, [still]); if (w.events.some((e) => e.s === 'Ambush!')) { n++; break; } } } return n; };

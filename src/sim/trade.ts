@@ -2,6 +2,7 @@
 import { apart } from './bodies';
 import { CLAIM } from './country';
 import { morning, room, WHOLE } from './fight';
+import { SHOTS } from './feel';
 import { act, FIRST } from './folk';
 import { keeper } from './jobs';
 import { nextRandom, range } from './rng';
@@ -55,7 +56,7 @@ export function deal(w: World, p: Player): boolean {
     case 'sell': { const j = p.jobs.find((q) => q.id === o.to && q.kind === 'venison'), n = j ? j.pay : PRICE.venison; p.venison--; p.purse += n; if (j) p.jobs = p.jobs.filter((q) => q !== j); note(w, 'coin', p, 2, `Paid ${n} pence`); return true; }
     case 'dig': { const n = Math.floor(range(w, 4, 10)); w.claim.dug = w.day; act(p, 'swing'); p.stun = 1.9; p.purse += n; note(w, 'coin', p, 2, `Gold! Worth ${n} pence`); return true; }
     case 'sleep': p.purse -= o.to; p.hp = WHOLE; p.grit = 5; p.slip = 0; morning(w, false); note(w, 'slept', p, o.to ? 0 : 1, o.to ? BEDS[Math.floor(nextRandom(w) * BEDS.length)] : 'Rain came in by the door. It is your rain, and your door.'); return true;
-    case 'pack': { const q = w.packs[o.to]; if (!q) return true; w.packs.splice(o.to, 1); p.purse += q.purse; p.venison += q.venison; for (const s of ['lantern', 'quiver', 'saddle'] as const) p.kit[s] ||= q.kit[s]; p.arrows = Math.min(room(p), p.arrows + q.arrows); act(p, 'stoop'); p.stun = 0.9; note(w, 'coin', p, 3, `Theirs, and now yours: ${holds(q)}`); return true; }
+    case 'pack': { const q = w.packs[o.to]; if (!q) return true; w.packs.splice(o.to, 1); p.purse += q.purse; p.venison += q.venison; for (const s of ['lantern', 'quiver', 'saddle'] as const) p.kit[s] ||= q.kit[s]; p.arrows = Math.min(room(p), p.arrows + q.arrows); p.shot = Math.min(SHOTS, p.shot + q.shot); act(p, 'stoop'); p.stun = 0.9; note(w, 'coin', p, 3, `Theirs, and now yours: ${holds(q)}`); return true; }
     default: return false;
   }
 }

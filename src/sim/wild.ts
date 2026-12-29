@@ -39,4 +39,6 @@ function one(w: World, d: Deer) {
   if (d.speed > 0) d.speed = Math.max(0, d.speed - STEP * 4); if (near < ears + 9) turnTo(d, Math.atan2(p.x - d.x, p.z - d.z), 3); // They look up first.
   if (d.modeT <= 0) { d.modeT = range(w, 5, 13); const a = range(w, 0, 6.28), r = range(w, 0, 11); d.gx = d.hx + Math.sin(a) * r; d.gz = d.hz + Math.cos(a) * r; if (!clear(d.gx, d.gz, 0.6)) { d.gx = d.x; d.gz = d.z; } }
 }
+/** A bang. They do not stay to see what it was. */
+export function scare(w: World, x: number, z: number, r: number) { for (const d of w.deer) if (!d.dead && Math.hypot(d.x - x, d.z - z) < r) flee(d, range(w, 4, 7)); }
 export function wild(w: World) { for (const d of w.deer) one(w, d); }

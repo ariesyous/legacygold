@@ -2,7 +2,7 @@ import type { Shot } from '../shot';
 
 /** How the last steps treat the picture. */
 export interface Finish { /** 0 to 1 */ palette: number; dither: number; edges: number; bloom: number; blur: number; shafts: number; vignette: number }
-export interface Aim { x: number; y: number; z: number; facing: number; /** Extra turn asked for by the player, in radians, since the last frame. */ turnX: number; turnY: number; /** Quarter turns asked for. */ quarter: number; moving: boolean; /** 0 to 1, for how fast a horse is going, or -1 on foot. */ ride: number; /** Held in the stocks, so show the crowd as well. */ front: boolean; /** Drawing a bow, so come in close and look along the arrow. */ aim: boolean; /** Metres the ground shakes. */ shake: number; dt: number; w: number; h: number }
+export interface Aim { x: number; y: number; z: number; facing: number; /** Extra turn asked for by the player, in radians, since the last frame. */ turnX: number; turnY: number; /** Quarter turns asked for. */ quarter: number; moving: boolean; /** 0 to 1, for how fast a horse is going, or -1 on foot. */ ride: number; /** Held in the stocks, so show the crowd as well. */ front: boolean; /** Taking aim, so come in close and look along it, and by how much for this weapon. */ aim: boolean; zoom: { near: number; view: number }; /** The camera is being turned by hand, so it stays exactly where it is put. */ hand: boolean; /** Radians a gun has thrown it upward. */ kick: number; /** Metres the ground shakes. */ shake: number; dt: number; w: number; h: number }
 
 /** A look is only a camera, a choice between solid figures and flat pictures of them, and some finishing. The world is the same in all of them. */
 export interface Look {

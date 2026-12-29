@@ -1,4 +1,5 @@
 import type { World, Weather } from '../sim/types';
+import type { Input } from '../input/input';
 import { LOOKS, type View } from '../render/view';
 
 const $ = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -10,7 +11,7 @@ export class Panel {
   constructor(private view: View, private world: World, onTurn: (n: number) => void, onQuiet: () => boolean, kept: () => boolean, onOver: () => void) {
     const over = $('over'); let sure = 0; $('kept').textContent = kept() ? 'Your game is kept in this browser.' : 'This browser will not let the game be kept. It ends when you close the page.';
     over.onclick = () => { clearTimeout(sure); if (over.dataset.sure) { delete over.dataset.sure; over.textContent = 'Start over'; onOver(); this.toggle(false); return; } over.dataset.sure = '1'; over.textContent = 'Lose everything? Press again'; sure = window.setTimeout(() => { delete over.dataset.sure; over.textContent = 'Start over'; }, 8000); };
-    $('looks').innerHTML = LOOKS.map((l, i) => `<button data-i="${i}" aria-pressed="false"><b>${i + 1}</b>${l.name}</button>`).join('');
+    $('looks').innerHTML = LOOKS.map((l, i) => `<button data-i="${i}" aria-pressed="false">${l.name}</button>`).join('');
     for (const b of $('looks').querySelectorAll('button')) b.onclick = () => this.choose(+b.dataset.i!);
     for (const b of $('sky').querySelectorAll<HTMLButtonElement>('button')) b.onclick = () => this.weather(b.dataset.w as Weather);
     const hour = $<HTMLInputElement>('hour'), size = $<HTMLInputElement>('size'), few = $<HTMLInputElement>('few');
@@ -23,6 +24,12 @@ export class Panel {
     $('left').onclick = () => onTurn(-1); $('right').onclick = () => onTurn(1);
     $('quiet').onclick = () => { $('quiet').setAttribute('aria-pressed', String(onQuiet())); };
     this.choose(0); this.words();
+  }
+  get open() { return !$('bench').hidden; }
+  /** How quickly the mouse turns you, and which way is up. */
+  mouse(input: Input) {
+    const m = $<HTMLInputElement>('mouse'), show = () => { $('mouseN').textContent = `${Math.round(input.speed * 100)}%`; $('flip').setAttribute('aria-pressed', String(input.flip)); input.save(); };
+    m.value = String(input.speed * 100); m.oninput = () => { input.speed = +m.value / 100; show(); }; $('flip').onclick = () => { input.flip = !input.flip; show(); }; show();
   }
   toggle(on = $('bench').hidden) { $('bench').hidden = !on; $('open').setAttribute('aria-expanded', String(on)); }
   choose(i: number) {

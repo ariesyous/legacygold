@@ -74,6 +74,7 @@ export function step(w: World, inputs: InputFrame[]) {
   const people: Person[] = [...w.players, ...w.folk, ...w.bandits];
   for (const b of [...people, ...w.horses, ...w.deer]) { b.px = b.x; b.pz = b.z; b.pf = b.facing; }
   for (const p of people) { p.t += STEP; if (p.stun > 0) p.stun -= STEP; if (p.sayT > 0) p.sayT -= STEP; if (p.act === 'hurt' && p.stun <= 0) act(p, 'none'); }
+  for (const p of people) if (p.vx || p.vz) { if (!p.horse && !(p as Folk).inside) { p.x += p.vx * STEP; p.z += p.vz * STEP; settle(p); } p.vx *= 0.86; p.vz *= 0.86; if (Math.hypot(p.vx, p.vz) < 0.15) p.vx = p.vz = 0; }
   weather(w);
   w.players.forEach((q, i) => hero(w, q, inputs[i] ?? { mx: 0, mz: 0, run: false }));
   for (const f of w.folk) folk(w, f); bandits(w); wild(w); find(w); stepJobs(w);

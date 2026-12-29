@@ -45,7 +45,7 @@ export class Audio {
 
   /** Something happened. */
   hear(e: Ev, w: World) {
-    if (!this.c || this.muted || this.c.state !== 'running') return; const far = { shout: 70, bell: 160, whistle: 90, neigh: 80, hoof: 45, clink: 48, say: 13, thud: 26, fall: 26, splat: 30, cut: 34, slash: 22, steel: 26, loose: 34, stuck: 30, slain: 40 }[e.kind as string] ?? 24, { k, p } = this.place(e.x, e.z, far); if (k < 0.004 && !['caught', 'free', 'away', 'coin', 'died'].includes(e.kind)) return; const r = 0.92 + Math.random() * 0.16;
+    if (!this.c || this.muted || this.c.state !== 'running') return; const far = { shout: 70, bell: 160, whistle: 90, neigh: 80, hoof: 45, clink: 48, say: 13, thud: 26, fall: 26, splat: 30, cut: 34, slash: 22, stab: 18, steel: 26, bang: 260, ram: 20, ready: 20, click: 20, counter: 40, roll: 20, glint: 16, loose: 34, stuck: 30, slain: 40 }[e.kind as string] ?? 24, { k, p } = this.place(e.x, e.z, far); if (k < 0.004 && !['caught', 'free', 'away', 'coin', 'died', 'hit', 'last'].includes(e.kind)) return; const r = 0.92 + Math.random() * 0.16;
     switch (e.kind) {
       case 'step': { const g = this.to(k * (0.12 + e.n * 0.16), p), boards = footing(e.x, e.z) > 0.12 && Math.hypot(e.x, e.z) < 75; if (boards) this.tone(g, 'sine', 170 * r, 90, 0.07, 1.2); this.puff(g, 'lowpass', (boards ? 1500 : 800) * r, 200, 0.09, 1); break; }
       case 'hoof': { const g = this.to(k * (0.25 + e.n * 0.5), p); this.tone(g, 'sine', 150 * r, 55, 0.09, 1.1); this.puff(g, 'lowpass', 1300 * r, 260, 0.07, 0.7); this.tone(g, 'sine', 135 * r, 55, 0.08, 0.8, 0.075 + Math.random() * 0.02); break; }
@@ -62,6 +62,18 @@ export class Audio {
       case 'clink': { const g = this.to(k * 0.24, p); for (const [f, a, s] of [[1720, 1, 0.5], [2890, 0.7, 0.35], [4630, 0.5, 0.18]]) this.tone(g, 'sine', f * r, f * r, s, a, 0, 0.001); this.puff(g, 'highpass', 3000, 2500, 0.03, 0.6); break; }
       case 'steel': { const g = this.to(k * 0.2, p); this.puff(g, 'bandpass', e.n === 1 ? 2200 : 4200, e.n === 1 ? 5200 : 2000, 0.24, 0.9, 0, 5); if (e.n === 1) for (const f of [2350, 3870, 5600]) this.tone(g, 'sine', f * r, f * r, 0.55, 0.35, 0.16, 0.002); break; }
       case 'slash': { const g = this.to(k * 0.4, p), deep = e.n === 2 ? 0.7 : 1; this.puff(g, 'bandpass', 650 * deep * r, 2600 * deep, 0.13, 1, 0, 1.6); this.puff(g, 'highpass', 4200, 6000, 0.09, 0.25, 0.02); break; }
+      // Everything at once, then the hills giving it back.
+      case 'bang': { const big = e.n > 1, g = this.to(Math.max(k, 0.05) * (big ? 1.5 : 1.05), p); this.puff(g, 'highpass', 5200, 1800, 0.05, 1.2); this.puff(g, 'lowpass', big ? 2600 : 3600, 110, big ? 0.6 : 0.38, 1.6); this.tone(g, 'sine', (big ? 120 : 165) * r, 30, big ? 0.42 : 0.26, 1.6, 0, 0.001); this.puff(g, 'lowpass', 700, 130, 0.5, 0.4, 0.24); this.puff(g, 'lowpass', 480, 100, 0.8, 0.22, 0.52); break; }
+      case 'ram': { const g = this.to(k * 0.3, p), secs = e.n > 1 ? 2.1 : 1.25; for (let i = 0; i < 3; i++) { this.puff(g, 'bandpass', 1500, 2600, 0.14, 0.6, secs * (0.18 + i * 0.2), 4); this.tone(g, 'triangle', 420, 300, 0.05, 0.6, secs * (0.26 + i * 0.2), 0.001); } break; }
+      case 'ready': { const g = this.to(k * 0.34, p); this.puff(g, 'bandpass', 3200, 2500, 0.03, 1, 0, 3); this.tone(g, 'square', 940, 720, 0.03, 0.35, 0, 0.001); this.puff(g, 'bandpass', 2300, 1700, 0.04, 1, 0.09, 3); this.tone(g, 'square', 620, 480, 0.04, 0.4, 0.09, 0.001); break; }
+      case 'click': { const g = this.to(k * 0.4, p); this.puff(g, 'bandpass', 2600, 2000, 0.025, 1, 0, 3); this.tone(g, 'square', 500, 400, 0.03, 0.3, 0, 0.001); break; }
+      case 'stab': { const g = this.to(k * 0.3, p); this.puff(g, 'bandpass', 1500 * r, 3800, 0.08, 1, 0, 2); break; }
+      // Only you hear these two. They say that it landed, and how well.
+      case 'hit': { if (e.s !== String(w.players[0].id)) break; const g = this.to(0.2, 0); if (e.n > 2) { this.tone(g, 'triangle', 330, 150, 0.16, 1.1, 0, 0.001); this.tone(g, 'triangle', 247, 110, 0.24, 0.9, 0.06, 0.001); } else this.tone(g, 'triangle', 980, 760, 0.045, 0.7, 0, 0.001); if (e.n % 2 === 0) for (const f of [2093, 3136]) this.tone(g, 'sine', f, f, 0.3, 0.5, 0.01, 0.001); break; }
+      case 'last': { const g = this.to(0.26, 0); [110, 164.8, 220].forEach((f, i) => this.pluck(g, f, 1, i * 0.05)); break; }
+      case 'counter': { const g = this.to(k * 0.5, p); for (const [f, a, s] of [[1480, 1, 0.6], [2510, 0.8, 0.45], [4120, 0.6, 0.3]]) this.tone(g, 'sine', f * r, f * r * 0.99, s, a, 0, 0.001); this.puff(g, 'highpass', 3800, 2600, 0.06, 1); this.puff(g, 'bandpass', 900, 300, 0.2, 0.6, 0.02); break; }
+      case 'glint': { const g = this.to(k * 0.16, p); this.tone(g, 'sine', 3300, 3900, 0.16, 1, 0, 0.004); break; }
+      case 'roll': { const g = this.to(k * 0.4, p); for (let i = 0; i < 3; i++) this.puff(g, 'lowpass', 900 * r, 260, 0.12, 0.9, i * 0.12); break; }
       case 'cut': { const g = this.to(k * 0.75, p); this.puff(g, 'lowpass', 2300 * r, 260, 0.1, 1.1); this.tone(g, 'sine', 190 * r, 60, 0.13, 0.9); this.puff(g, 'bandpass', 3400, 1500, 0.06, 0.5, 0, 2); break; }
       case 'slain': { const g = this.to(k * 0.6, p); this.tone(g, 'sine', 120, 40, 0.5, 1); this.puff(g, 'lowpass', 600, 140, 0.35, 0.9, 0.24); break; }
       case 'pull': { const g = this.to(k * 0.16, p); for (let i = 0; i < 5; i++) this.puff(g, 'bandpass', (500 + i * 90) * r, 420 + i * 90, 0.05, 0.9, i * 0.075, 7); break; }

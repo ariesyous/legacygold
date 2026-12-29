@@ -28,8 +28,9 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/folk.ts` | The cast and their days. `day` is an ordinary moment in one |
 | `src/sim/horse.ts` | Riding, and horses left to themselves |
 | `src/sim/crime.ts` | Witnesses, the hue and cry, the chase and the stocks |
+| `src/sim/feel.ts` | Every number that decides how weapons, counters, rolls, zoom and slow motion feel |
 | `src/sim/hero.ts` | What a player can do |
-| `src/sim/fight.ts` | Swords, arrows, wounds, dying, and the next stranger |
+| `src/sim/fight.ts` | Blades, bows, guns, counters, wounds, dying, and the next stranger |
 | `src/sim/bandits.ts` | The camps, the ambush on the road, and how bandits fight |
 | `src/sim/wild.ts` | Deer |
 | `src/sim/find.ts` | What has been seen of the map, and the places found |
@@ -41,6 +42,8 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/render/shaders.ts` | The light and all the finishing steps |
 | `src/render/actors.ts`, `models/` | Bodies: how they are built (`person`, `horse`) and posed (`pose`, `actPose`, `horsePose`) |
 | `src/render/looks/` | One short file per look. `behind.ts` is the one that matters |
+| `src/render/sparks.ts` | Blood, powder smoke and flashes |
+| `src/input/input.ts` | The locked cursor, keys, fingers and gamepads |
 | `src/ui/`, `src/audio/` | Words on the screen, and sounds made from noise and waves |
 
 ## Rules that are easy to break
@@ -56,6 +59,12 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 **Nothing that blocks the way may come or go.** Walls and the path search are fixed when the game loads, which is why the tent and the cabin on the claim stand on the same ground.
 
 **Anyone can die.** A dead townsperson keeps their place in `w.folk` and is lying there, then buried, then replaced by a newcomer with the same id and job. Anything that looks for a person must skip the `dead` ones, and anything that remembers one keeps the name as well as the id. Fists never kill: only `wound` does. After changing damage or timing, look at the balance tests in `tests/fight.test.ts`, where bots fight one, two and four bandits.
+
+**Aiming never fires.** `aim` only points, and `fire` is a separate press. `hit` is melee with anything, and becomes a counter while somebody's blow is between `STRIKE.flash` and `STRIKE.land`. `tests/arms.test.ts` holds all of this down.
+
+**Slow motion and pausing live in `main.ts`**, by running fewer steps. A step is always one sixtieth of a second.
+
+**Keep `s.detachControl()` in `view.ts`.** Without it Babylon swallows every mouse press.
 
 **A tap is always lawful.** An offer marked `bad` only happens after `HOLD` seconds of `using`. In `wrong`, anything under heat 2 is small, and the first of those in a day is only a scolding.
 
