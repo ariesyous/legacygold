@@ -1,21 +1,24 @@
 /** The cast: how each person is put together, and how they move. People face +z with their feet at 0, about 1.8 m tall. */
-import type { Trade } from '../../sim/types';
+import type { Act, Trade } from '../../sim/types';
 import { type Geo, Kind, type Paint, rand, tone } from '../geo';
 import { T } from '../textures';
 
-export const BONES = 12;
-const [HIPS, TORSO, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, CAPE] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+export const BONES = 15;
+const [HIPS, TORSO, HEAD, ARM_L, FORE_L, ARM_R, FORE_R, LEG_L, SHIN_L, LEG_R, SHIN_R, CAPE, TOOL, BACK, MUG] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 /** Each bone's parent and where it joins on. */
+type Joints = [number, number, number, number][];
 const JOINTS: [number, number, number, number][] = [
   [-1, 0, 0.87, 0], [HIPS, 0, 0.05, 0], [TORSO, 0, 0.53, 0.01], [TORSO, -0.225, 0.45, 0], [ARM_L, 0, -0.29, 0], [TORSO, 0.225, 0.45, 0], [ARM_R, 0, -0.29, 0],
   [HIPS, -0.105, 0, 0], [LEG_L, 0, -0.41, 0], [HIPS, 0.105, 0, 0], [LEG_R, 0, -0.41, 0], [TORSO, 0, 0.46, -0.1],
+  // Things in the hand and things on the back, which come and go.
+  [FORE_R, 0, 0, 0], [TORSO, 0, 0, 0], [FORE_R, 0, 0, 0],
 ];
 
 export interface Look {
   skin: number; hair: number; tunic: number; legs: number; boots: number;
   hat: 'none' | 'brim' | 'hood' | 'coif' | 'helm' | 'veil' | 'cap' | 'tonsure'; hatC: number;
   skirt: 'none' | 'tunic' | 'coat' | 'robe'; skirtC: number;
-  cape?: number; scarf?: number; apron?: number; beard?: boolean; tool?: 'pick' | 'staff' | 'spear' | 'basket' | 'hammer' | 'sword'; stout: number; tall: number;
+  cape?: number; scarf?: number; apron?: number; beard?: boolean; tool?: 'pick' | 'fork' | 'staff' | 'spear' | 'basket' | 'hammer' | 'sword'; stout: number; tall: number;
 }
 const SKINS = [0xd9a27c, 0xc48a62, 0x9a6848, 0x74492f, 0xe0b08c], HAIRS = [0x3a2a22, 0x6a4428, 0x8a5a38, 0x2a2630, 0x8d8780];
 
@@ -34,7 +37,7 @@ export function lookOf(trade: Trade, n: number): Look {
       case 'washer': return { tunic: 0x9c8f7a, skirt: 'robe', skirtC: 0x6d5560, apron: 0xc8bca2, hat: 'coif', hatC: 0xc8bca2, tool: 'basket' };
       case 'smith': return { tunic: 0x5c5650, apron: 0x6a4630, hat: 'none', tool: 'hammer', stout: 1.18 };
       case 'lady': return { tunic: 0x6d2f42, skirt: 'robe', cape: 0x3a2c40, hat: 'veil', hatC: 0xc9bfae };
-      case 'drover': return { tunic: 0x7a6a50, hat: 'brim', hatC: 0x7d6648, skirt: 'coat', skirtC: 0x5d4b3a, scarf: from([0x8a4a36, 0x4d6a5c], 7), beard: r(8) > 0.6 };
+      case 'drover': return { tunic: 0x7a6a50, hat: 'brim', hatC: 0x7d6648, skirt: 'coat', skirtC: 0x5d4b3a, tool: 'fork', scarf: from([0x8a4a36, 0x4d6a5c], 7), beard: r(8) > 0.6 };
     }
   })();
   const l = { ...base, ...out }; if (!l.skirtC) l.skirtC = tone(l.tunic, 0.92); return l;
@@ -75,16 +78,18 @@ export function person(g: Geo, row: number, l: Look) {
   }
   if (l.cape !== undefined) { on(TORSO).tube(0, 0.41, -0.01, 0.285 * s, 0.185, 0.13, 0.11, 0.2, 8, C(tone(l.cape, 1.12))); on(CAPE); for (const [y0, y1, a, b, c] of [[0, -0.42, 0.2, 0.235, 1], [-0.42, -0.88, 0.235, 0.31, 0.86]]) { const z = (y: number) => -0.05 + y * 0.1; g.convex([[-a * s, y0, z(y0)], [a * s, y0, z(y0)], [b * s, y1, z(y1)], [-b * s, y1, z(y1)], [-a * 0.7 * s, y0, z(y0) - 0.09], [a * 0.7 * s, y0, z(y0) - 0.09], [b * 0.7 * s, y1, z(y1) - 0.1], [-b * 0.7 * s, y1, z(y1) - 0.1]], [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]], [0, 0, 0], C(tone(l.cape, c)), { round: true }); } }
   const hand = -0.28;
-  if (l.tool === 'pick') { on(TORSO).pole([0.22, -0.18, -0.2], [-0.16, 0.62, -0.18], 0.022, W); g.pole([-0.36, 0.44, -0.18], [-0.14, 0.62, -0.19], 0.03, M); g.pole([-0.14, 0.62, -0.19], [0.1, 0.68, -0.18], 0.03, M); g.box(-0.04, 0.2, -0.17, 0.26, 0.28, 0.1, C(0x6a5a44)); }
-  if (l.tool === 'staff') on(FORE_R).pole([0.02, hand - 0.62, 0.1], [0, hand + 0.95, 0.06], 0.024, W);
-  if (l.tool === 'spear') { on(FORE_R).pole([0.02, hand - 0.6, 0.08], [0, hand + 1.45, 0.04], 0.022, W); g.convex([[-0.05, 0, 0], [0.05, 0, 0], [0, 0, 0.02], [0, 0, -0.02], [0, 0.26, 0], [0, -0.06, 0]], [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [0, 2, 5], [2, 1, 5], [1, 3, 5], [3, 0, 5]], [0, hand + 1.5, 0.04], M); }
+  if (l.tool === 'pick') { on(TOOL).pole([0, hand, -0.32], [0, hand, 0.62], 0.024, W); g.pole([0, hand - 0.3, 0.52], [0, hand, 0.62], 0.032, M); g.pole([0, hand, 0.62], [0, hand + 0.28, 0.54], 0.032, M); on(BACK).pole([0.22, -0.18, -0.2], [-0.16, 0.62, -0.18], 0.022, W); g.pole([-0.36, 0.44, -0.18], [-0.14, 0.62, -0.19], 0.03, M); g.pole([-0.14, 0.62, -0.19], [0.1, 0.68, -0.18], 0.03, M); g.box(-0.04, 0.2, -0.17, 0.26, 0.28, 0.1, C(0x6a5a44)); }
+  if (l.tool === 'fork') { on(TOOL).pole([0, hand, -0.4], [0, hand, 0.95], 0.022, W); for (const x of [-0.08, 0, 0.08]) g.pole([x, hand, 0.95], [x, hand - 0.03, 1.25], 0.012, M); }
+  on(MUG).tube(0, hand, 0.09, 0.055, 0.055, 0.062, 0.062, 0.14, 7, { c: 0x8c6a48, t: T.planks }); g.box(0, hand + 0.07, 0.09, 0.1, 0.03, 0.1, C(0xd8ccb0));
+  if (l.tool === 'staff') on(TOOL).pole([0.02, hand - 0.62, 0.1], [0, hand + 0.95, 0.06], 0.024, W);
+  if (l.tool === 'spear') { on(TOOL).pole([0.02, hand - 0.6, 0.08], [0, hand + 1.45, 0.04], 0.022, W); g.convex([[-0.05, 0, 0], [0.05, 0, 0], [0, 0, 0.02], [0, 0, -0.02], [0, 0.26, 0], [0, -0.06, 0]], [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [0, 2, 5], [2, 1, 5], [1, 3, 5], [3, 0, 5]], [0, hand + 1.5, 0.04], M); }
   if (l.tool === 'basket') { on(FORE_L).tube(0.02, hand - 0.08, 0.08, 0.13, 0.16, 0.18, 0.21, 0.17, 8, { c: 0x94744e, t: T.straw }); g.ball(0.02, hand + 0.02, 0.08, 0.15, 0.08, 0.17, C(0xb8b2a4), { n: 7 }); }
   if (l.tool === 'hammer') { on(FORE_R).pole([0, hand, -0.06], [0, hand, 0.34], 0.02, W); g.box(0, hand, 0.34, 0.09, 0.17, 0.09, M); }
   if (l.tool === 'sword') { on(HIPS).box(-0.21 * s, -0.16, -0.12, 0.045, 0.74, 0.06, { c: 0x33261f, t: T.skin }, { rx: 0.5 }); g.box(-0.21 * s, 0.14, 0.045, 0.06, 0.035, 0.17, M, { rx: 0.5 }); g.box(-0.21 * s, 0.22, 0.09, 0.035, 0.15, 0.035, W, { rx: 0.5 }); }
 }
 
 /** One pose: a turn about x, y and z for each bone, and how far the hips have moved. */
-export type Pose = { r: number[]; y: number; z: number };
+export type Pose = { r: number[]; y: number; z: number; /** Bones that are not there at the moment. */ hide?: number[] };
 const TAU = Math.PI * 2;
 export const FRAMES = 8;
 /** Where someone is in their stride, out of eight pictures. Runs cover more ground with each. */
@@ -114,11 +119,45 @@ export function pose(speed: number, frame: number, tick: number, l: Look): Pose 
   return { r, y: (run ? -0.03 + Math.abs(c) * 0.075 : -0.022 + Math.abs(c) * 0.026), z: 0 };
 }
 
+const LONG: Look['tool'][] = ['staff', 'spear'];
+/** What somebody looks like while they are doing something. `t` is how long they have been at it, and `up` is the pose they would otherwise be in. */
+export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift = 0): Pose {
+  const working = act === 'swing' || act === 'stoop', long = LONG.includes(l.tool), hide: number[] = [];
+  if (act !== 'drink') hide.push(MUG);
+  if (long ? !['none', 'talk', 'cry', 'hurt'].includes(act) : act !== 'swing') hide.push(TOOL);
+  if (!long && act === 'swing') hide.push(BACK);
+  if (act === 'none') return { ...up, hide };
+  const r = [...up.r], set = (b: number, x: number, y = 0, z = 0) => { r[b * 3] = x; r[b * 3 + 1] = y; r[b * 3 + 2] = z; }, legs = (a: number, k: number, wide = 0) => { set(LEG_L, a, 0, -wide); set(LEG_R, a, 0, wide); set(SHIN_L, k); set(SHIN_R, k); };
+  const beat = Math.floor(t * 6) + n * 3, odd = beat % 2; let y = up.y, z = up.z; t = Math.floor(t * 15) / 15;
+  switch (act) {
+    case 'talk': { const g = Math.floor(beat / 3) % 5; if (!long) { set(ARM_R, [-0.5, -0.7, -0.15, -0.55, -0.1][g], 0, [0.15, 0.3, 0.1, 0.2, 0.1][g]); set(FORE_R, [-1.3, -0.9, -0.3, -1.5, -0.2][g]); } set(ARM_L, [-0.1, -0.5, -0.4, -0.1, -0.6][g], 0, -0.15); set(FORE_L, [-0.3, -1, -1.2, -0.3, -1.3][g]); set(HEAD, 0.02 + odd * 0.05, [0, 0.12, 0, -0.12, 0.05][g]); break; }
+    case 'cry': { set(ARM_L, -2.1, 0.5, -0.2); set(FORE_L, -1.6); if (!long) { set(ARM_R, -2.5 + odd * 0.35, 0, 0.25); set(FORE_R, -0.25); } set(TORSO, -0.08 + odd * 0.05); set(HEAD, -0.15); break; }
+    case 'swing': {
+      const u = (t / 1.2) % 1, k = u < 0.34 ? u / 0.34 : u < 0.45 ? 1 - (u - 0.34) / 0.11 : 0, light = l.tool === 'hammer' || !l.tool || l.tool === 'basket' ? 0.72 : 1; // Up slowly, down at once.
+      set(TORSO, 0.52 - k * 0.6 * light, k * 0.25); set(ARM_R, -0.75 - k * 1.7 * light, 0, 0.05); set(FORE_R, -0.45 - k * 0.7); set(ARM_L, light < 1 ? -0.5 : -0.8 - k * 1.6, 0.25, 0.2); set(FORE_L, -0.6 - k * 0.6); set(HEAD, 0.12); set(LEG_L, -0.35); set(SHIN_L, 0.35); set(LEG_R, 0.25); set(SHIN_R, 0.15); y -= 0.05; break;
+    }
+    case 'stoop': { const a = Math.floor(t * 5) % 4; set(HIPS, 0.35); set(TORSO, 0.62); set(HEAD, -0.1); legs(-1.15, 1.35, 0.12); set(ARM_L, -0.95 + (a === 1 ? 0.15 : 0), 0.1, a > 1 ? 0.12 : -0.05); set(ARM_R, -0.95 + (a === 3 ? 0.15 : 0), -0.1, a > 1 ? 0.05 : -0.12); set(FORE_L, -0.35); set(FORE_R, -0.35); y -= 0.26; z -= 0.12; break; }
+    case 'drink': { const u = (t + n) % 5, sip = u < 1.1; set(ARM_R, sip ? -1.05 : -0.55, 0, 0.1); set(FORE_R, sip ? -2 : -1.35); set(HEAD, sip ? -0.32 : 0.05, sip ? 0 : [0.3, -0.2, 0, 0.4][Math.floor(t / 2) % 4]); break; }
+    case 'sit': { legs(-1.5, 1.45, 0.12); set(TORSO, 0.16); set(ARM_L, -0.55, 0, -0.12); set(ARM_R, -0.55, 0, 0.12); set(FORE_L, -0.75); set(FORE_R, -0.75); set(CAPE, 0.1); y -= 0.36; break; }
+    case 'punch': { const k = t < 0.07 ? -0.4 : t < 0.2 ? 1 : 0.35; set(TORSO, 0.12 + k * 0.16, k * -0.55); set(ARM_R, -0.7 - k * 0.85, 0, 0.12); set(FORE_R, -1.75 + Math.max(0, k) * 1.65); set(ARM_L, -0.75, 0, -0.1); set(FORE_L, -1.9); set(LEG_L, -0.45); set(SHIN_L, 0.4); set(LEG_R, 0.38); set(SHIN_R, 0.12); set(HEAD, 0, k * 0.4); y -= 0.05; break; }
+    case 'shove': { const k = t < 0.07 ? 0 : t < 0.24 ? 1 : 0.55; set(TORSO, 0.1 + k * 0.3); for (const [a, f, s] of [[ARM_L, FORE_L, -1], [ARM_R, FORE_R, 1]]) { set(a, -0.8 - k * 0.95, 0, s * 0.05); set(f, -1.6 + k * 1.45); } set(LEG_L, -0.5); set(SHIN_L, 0.5); set(LEG_R, 0.45); set(SHIN_R, 0.1); y -= 0.06; break; }
+    case 'throw': { const k = t < 0.22 ? 0 : 1; set(TORSO, k ? 0.38 : -0.22, k ? -0.35 : 0.5); set(ARM_R, k ? -0.95 : -2.9, 0, k ? 0 : 0.35); set(FORE_R, k ? -0.15 : -1.1); set(ARM_L, k ? 0.4 : -1.2, 0, -0.15); set(LEG_L, -0.4); set(SHIN_L, 0.2); set(LEG_R, 0.3); set(SHIN_R, 0.3); break; }
+    case 'hurt': { set(TORSO, -0.38, 0.3); set(HEAD, -0.35, 0.35); set(ARM_L, -0.7, 0, -0.75); set(ARM_R, -0.5, 0, 0.8); set(FORE_L, -0.5); set(FORE_R, -0.6); set(LEG_L, -0.4); set(LEG_R, 0.25); set(SHIN_R, 0.3); y -= 0.05; break; }
+    case 'down': { const k = Math.min(1, t / 0.33), e = k * k; r.fill(0); set(HIPS, -1.5 * e); set(TORSO, -0.05); set(HEAD, 0.05, 0.5 * k); set(ARM_L, -0.2, 0, -1.1 * k); set(ARM_R, -0.35, 0, 0.7 * k); set(FORE_L, -0.3); set(LEG_L, -0.12, 0, -0.18); set(LEG_R, -0.35 * k, 0, 0.12); set(SHIN_R, 0.55 * k); y = -0.72 * e; z = -0.3 * e; break; }
+    case 'cower': { set(TORSO, 0.75); set(HEAD, 0.4); legs(-1.1, 1.5, 0.05); set(ARM_L, -2.2, 0, 0.2); set(ARM_R, -2.2, 0, -0.2); set(FORE_L, -1.5); set(FORE_R, -1.5); y -= 0.3; break; }
+    // Bent double, with head and hands through the board.
+    case 'stocks': { const w = Math.sin(t * 9) * Math.max(0, 0.5 - t) * 0.5; set(TORSO, 0.98, w); set(HEAD, -0.72 + (odd && beat % 9 < 2 ? 0.1 : 0), beat % 22 < 6 ? 0.35 : beat % 22 < 11 ? -0.3 : 0); set(ARM_L, -2.45, 0, 0.38); set(ARM_R, -2.45, 0, -0.38); set(FORE_L, -0.15); set(FORE_R, -0.15); legs(-0.28, 0.42, 0.08); y -= 0.1; break; }
+    case 'ride': { legs(-1.02, 1.1, 0.42); set(TORSO, 0.1 + lift * 1.6, 0); set(HEAD, -0.05 - lift); set(ARM_L, -0.62, 0, 0.06); set(ARM_R, -0.62, 0, -0.06); set(FORE_L, -0.85); set(FORE_R, -0.85); set(CAPE, 0.12 + lift * 5); break; }
+  }
+  return { r, y, z, hide };
+}
+
 /** Works out where every bone ends up and writes it as three rows of a matrix each. */
-export function solve(out: Float32Array, at: number, p: Pose, tall: number) {
+export function solve(out: Float32Array, at: number, p: Pose, tall: number, joints: Joints = JOINTS) {
   const m: number[][] = [];
-  for (let b = 0; b < BONES; b++) {
-    const [parent, ox, oy, oz] = JOINTS[b], [rx, ry, rz] = [p.r[b * 3], p.r[b * 3 + 1], p.r[b * 3 + 2]];
+  for (let b = 0; b < joints.length; b++) {
+    if (p.hide?.includes(b)) { m.push([]); out.fill(0, at + b * 12, at + b * 12 + 12); continue; }
+    const [parent, ox, oy, oz] = joints[b], [rx, ry, rz] = [p.r[b * 3], p.r[b * 3 + 1], p.r[b * 3 + 2]];
     const [sx, cx, sy, cy, sz, cz] = [Math.sin(rx), Math.cos(rx), Math.sin(ry), Math.cos(ry), Math.sin(rz), Math.cos(rz)];
     // Turn about z, then x, then y, the same order the shape builder uses.
     const l = [cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx, ox, cx * sz, cx * cz, -sx, oy + (b === 0 ? p.y : 0), -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx, oz + (b === 0 ? p.z : 0)];

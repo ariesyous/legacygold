@@ -1,6 +1,6 @@
 /** Cutpurse Creek as data: the lie of the land, what stands on it, and what you bump into. Units are metres; +x is east, +z is north. */
 import { nextRandom } from './rng';
-import { clamp, smooth } from './types';
+import { type Act, clamp, smooth } from './types';
 
 export type P = [number, number];
 export const EDGE = 138;
@@ -57,7 +57,7 @@ export const PROPS: Prop[] = [
   // Street furniture.
   ...[-66, -48.5, -33, -18.5, 3.8, 17, 33.5, 50.5, 67].map((x) => p('lamp', x, 7.2)),
   ...[-46, -27, 0.4, 13, 28, 45].map((x) => p('lamp', x, -7.4, Math.PI)),
-  p('hitch', -11, 6.6), p('hitch', -3, 6.6), p('hitch', 43, 6.6), p('trough', -14.6, 6.9, 0), p('trough', -30.4, -8.8, 0),
+  p('hitch', -11, 6.6), p('hitch', -3, 6.6), p('hitch', 43, 6.6), p('hitch', -45.6, 8.3), p('trough', -14.6, 6.9, 0), p('trough', -30.4, -8.8, 0),
   p('barrel', 2.3, 8.7), p('barrel', 3.2, 9.2, 0, 1), p('barrel', -20, 9.3), p('crate', -20.4, 8.1, 0.3), p('crate', -31.8, 9.3, 0.1), p('barrel', -31.9, 8, 0, 1),
   p('crate', 16.2, 9, 0.2), p('barrel', 51.6, 9.4), p('barrel', 52.6, 9, 0, 1), p('barrel', 52, 8.1), p('barrel', 64, 9.6, 0, 1), p('bench', 19.6, 9.2), p('bench', 40, 9.1),
   p('woodpile', -48.6, -13, Q), p('woodpile', 27.4, 15, Q), p('woodpile', 7.6, 34, Q), p('hay', -28, -12.6), p('hay', -27.4, -14.6, 0.6), p('hay', -46.6, -18.5, 0.4),
@@ -72,7 +72,7 @@ export const PROPS: Prop[] = [
   p('wheel', -9, creekZ(-9) + 3.9, 0), p('spoil', 21.6, -34.6, 0, 1), p('spoil', 32.6, -36.4, 0, 2), p('spoil', 44, -35.6, 0, 3), p('barrow', 33, -32.6, -0.6),
   p('bridge', BRIDGE.x, creekZ(BRIDGE.x)),
   // The mine.
-  p('mine', MINE.x, MINE.z, Math.PI), p('orecart', 58.6, 48.5, 0.1), p('spoil', 69, 47, 0, 4), p('spoil', 72.5, 43.5, 0, 5), p('spoil', 49.5, 48.5, 0, 6), p('brazier', 55, 50.5), p('lamp', 64.6, 50.6, Q), p('barrow', 65, 45.6, 1.2), p('crate', 53, 47.4, 0.4), p('nugget', 62.8, 48.8, 0, 1),
+  p('mine', MINE.x, MINE.z, Math.PI), p('orecart', 58.6, 48.5, 0.1), p('spoil', 69, 47, 0, 4), p('spoil', 72.5, 43.5, 0, 5), p('spoil', 49.5, 48.5, 0, 6), p('brazier', 55, 50.5), p('lamp', 64.6, 50.6, Q), p('barrow', 65, 45.6, 1.2), p('crate', 53, 47.4, 0.4), 
   // Graves by the chapel, more than there should be by now.
   ...Array.from({ length: 11 }, (_, i) => p('grave', -73 + (i % 4) * 2.3 + ((i * 7) % 3) * 0.2, 12.5 + Math.floor(i / 4) * 3.1, Math.PI + ((i * 13) % 5 - 2) * 0.06, i)),
   ...fenceRun([[-76, 9.6], [-66.8, 9.6]]), ...fenceRun([[-76, 9.6], [-76, 24]]), ...fenceRun([[-46.2, -21.8], [-46.2, -29.5], [-28.6, -29.5], [-28.6, -21.8]]),
@@ -132,7 +132,7 @@ export const onBridge = (x: number, z: number) => Math.abs(x - BRIDGE.x) < BRIDG
 export const wading = (x: number, z: number) => Math.abs(z - creekZ(x)) < CREEK && !onBridge(x, z);
 /** Height someone's feet are at. The bridge has a slight hump. */
 export function footing(x: number, z: number): number {
-  if (!onBridge(x, z)) return ground(x, z);
+  if (!onBridge(x, z)) { for (const f of FLOORS) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return f.y; return ground(x, z); }
   const t = (z - creekZ(BRIDGE.x)) / 6.6;
   return Math.max(ground(x, z), 0.05 + 0.5 * (1 - t * t));
 }
@@ -157,10 +157,30 @@ export const facing = (b: Building): P => [Math.round(Math.sin(b.face * Q)), Mat
 /** Where you stand to knock. */
 export const doorstep = (b: Building): P => { const [x, z] = facing(b); return [b.x + x * (b.d / 2 + 1.7), b.z + z * (b.d / 2 + 1.7)]; };
 
-export const BLOCKS: Block[] = [
-  ...BUILDINGS.map(footprint),
+/** Raised floors you can walk on: boardwalks, the smithy and the stable. */
+const FLOORS: (Block & { y: number })[] = BUILDINGS.flatMap((b) => {
+  const f = footprint(b);
+  if (['store', 'tavern', 'lodging', 'cooper'].includes(b.kind)) return [{ x0: f.x0, x1: f.x1, z0: f.z0 - 2.1, z1: f.z0, y: 0.24 }];
+  return b.kind === 'smithy' ? [{ ...f, y: 0.18 }] : b.kind === 'stable' ? [{ ...f, y: 0.13 }] : [];
+});
+/** The smithy and the stable stand open at the front. */
+export const isOpen = (b: Building) => b.kind === 'smithy' || b.kind === 'stable';
+const walls = (b: Building): Block[] => {
+  if (!isOpen(b)) return [footprint(b)];
+  const { x0, x1, z0, z1 } = footprint(b), at = (ax: number, bx: number, az: number, bz: number): Block => ({ x0: ax, x1: bx, z0: az, z1: bz });
+  if (b.kind === 'smithy') return [at(x0, x1, z0, z0 + 0.6), at(x0, x0 + 0.6, z0, z1 - 1), at(x1 - 0.6, x1, z0, z0 + 4.5), at(b.x - 3.8, b.x - 1.4, z0, z0 + 2.6), at(b.x + 0.7, b.x + 1.35, b.z + 0.1, b.z + 1.2), at(b.x + 2.3, b.x + 4.1, z0, z0 + 3)];
+  const w = (x1 - x0 - 0.3) / 4;
+  return [at(x0, x1, z0, z0 + 0.3), at(x0, x0 + 0.3, z0, z1), at(x1 - 0.3, x1, z0, z1), ...[1, 2, 3].map((i) => at(x0 + 0.1 + w * i, x0 + 0.24 + w * i, z0, z1 - 0.3)), ...[0, 2, 3].map((i) => at(x0 + w * i, x0 + w * (i + 1), z1 - 0.25, z1))];
+};
+
+/** What nobody can see through. */
+export const TALL: Block[] = [
+  ...BUILDINGS.flatMap(walls),
   // The mine mouth: rock either side, and a dark end you cannot pass yet.
   { x0: MINE.x - 7, x1: MINE.x - 1.5, z0: MINE.z - 0.5, z1: MINE.z + 7 }, { x0: MINE.x + 1.5, x1: MINE.x + 7, z0: MINE.z - 0.5, z1: MINE.z + 7 }, { x0: MINE.x - 2, x1: MINE.x + 2, z0: MINE.z + 1.2, z1: MINE.z + 7 },
+];
+export const BLOCKS: Block[] = [
+  ...TALL,
   // Bridge rails.
   ...[-1, 1].map((s) => ({ x0: BRIDGE.x + s * (BRIDGE.half + 0.12) - 0.12, x1: BRIDGE.x + s * (BRIDGE.half + 0.12) + 0.12, z0: creekZ(BRIDGE.x) - 6.4, z1: creekZ(BRIDGE.x) + 6.4 })),
   { x0: -20.6, x1: -16.4, z0: -18.8, z1: -15.2 }, // gallows
@@ -202,17 +222,51 @@ export const POSTS: Post[] = [
   ...TREES.filter((t) => t.kind !== 'bush').map((t) => ({ x: t.x, z: t.z, r: (t.kind === 'oak' ? 0.55 : 0.32) * t.size })),
 ];
 
-/** Strolls for the first few townsfolk. Each is a loop of places to stop. */
-export const STROLLS: P[][] = [
-  [[-60, 5], [-42, 5.2], [-26, 5], [-7, 5.4], [11, 5], [26, 4.8], [26, -3], [-8, -3.4], [-40, -3]],
-  [[-21, -6.6], [-15, -6.4], [-4.5, -7], [5, -12], [4.6, -24], [5, -8], [-9, -4]],
-  // In and out between the tents to look at each sluice, because the boxes themselves are in the way.
-  [[4.6, -28], [13, -25.2], [21, -25.6], [21, -31.4], [21, -25.6], [29.6, -25.4], [29.6, -31.4], [29.6, -25.4], [47, -25.2], [28, -25.2], [12, -25]],
-  [[31, 5], [32, 20], [42, 35], [56, 43], [59, 50], [50, 42], [34, 24], [31, -2]],
-  [[-13, -15], [-7, -17], [-2.6, -17.6], [1.5, -10], [-8, -6]],
-  [[45, 4.5], [58, 5], [66, 2], [58, -8], [46, -10], [38, -4]],
-  [[-55, -7], [-37, -7.6], [-20, -5], [-24, 4.6], [-44, 5]],
-  [[5.5, -34], [5.5, -56], [2, -66], [5.5, -56]],
+/** Somewhere to be, and what one does there. `seat` is where the body goes once it has walked up. `dry` is out of the rain. */
+export interface Spot { id: string; x: number; z: number; face: number; act: Act; inside?: boolean; dry?: boolean; loose?: boolean; seat?: P }
+const S = Math.PI, tents = PROPS.filter((q) => q.kind === 'tent'), sluices = PROPS.filter((q) => q.kind === 'sluice');
+const seat = (id: string, x: number, z: number, face: number): Spot => ({ id, x: x + Math.sin(face) * 1.05, z: z + Math.cos(face) * 1.05, face, act: 'sit', seat: [x + Math.sin(face) * 0.05, z + Math.cos(face) * 0.05] });
+export const SPOTS: Spot[] = [
+  ...BUILDINGS.map((b, i): Spot => { const [x, z] = facing(b), o = b.kind === 'smithy' || b.kind === 'stable' ? 1.2 : 0.75; return { id: `in${i}`, x: b.x + x * (b.d / 2 + o), z: b.z + z * (b.d / 2 + o), face: b.face * Q + S, act: 'none', inside: true, dry: true }; }),
+  ...tents.map((t, i): Spot => ({ id: `tent${i}`, x: t.x + Math.sin(t.turn) * 2.4, z: t.z + Math.cos(t.turn) * 2.4, face: t.turn + S, act: 'none', inside: true, dry: true })),
+  ...sluices.map((q, i): Spot => ({ id: `sluice${i}`, x: q.x - 1, z: q.z + 0.6, face: Q, act: 'stoop' })),
+  ...sluices.map((q, i): Spot => ({ id: `shovel${i}`, x: q.x + 1.05, z: q.z + 3.2, face: -Q, act: 'swing' })),
+  { id: 'mine', x: MINE.x, z: MINE.z + 0.4, face: 0, act: 'none', inside: true, dry: true },
+  { id: 'spoilA', x: 66.9, z: 48.6, face: 2.3, act: 'swing' }, { id: 'spoilB', x: 51.8, z: 50.2, face: -2.4, act: 'swing' },
+  { id: 'anvil', x: -54, z: -13.35, face: S, act: 'swing', dry: true }, { id: 'staves', x: 61, z: 9, face: 0, act: 'swing', dry: true },
+  { id: 'stall0', x: -21, z: -10.7, face: 0, act: 'none', dry: true }, { id: 'stall1', x: -15.6, z: -10.7, face: 0, act: 'none', dry: true }, { id: 'stall2', x: -4.6, z: -11.7, face: 0, act: 'none', dry: true },
+  { id: 'shopA', x: -21, z: -7.6, face: S, act: 'talk', loose: true }, { id: 'shopB', x: -15.6, z: -7.6, face: S, act: 'talk', loose: true }, { id: 'shopC', x: -4.6, z: -8.6, face: S, act: 'talk', loose: true },
+  { id: 'well', x: -4.5, z: -17.85, face: S, act: 'stoop' }, { id: 'wash0', x: -1.5, z: creekZ(-1.5) + 4, face: S, act: 'stoop' }, { id: 'wash1', x: 0.6, z: creekZ(0.6) + 4, face: S, act: 'stoop' },
+  { id: 'ale0', x: -13.4, z: 9.1, face: S, act: 'drink', dry: true }, { id: 'ale1', x: -4.4, z: 9.1, face: S - 0.5, act: 'drink', dry: true }, { id: 'ale2', x: -3, z: 9, face: S + 0.6, act: 'drink', dry: true }, { id: 'ale3', x: -11.8, z: 9, face: S + 0.8, act: 'drink', dry: true },
+  { id: 'porchA', x: -28.4, z: 9, face: S, act: 'none', dry: true, loose: true }, { id: 'porchB', x: 38.2, z: 9, face: S, act: 'none', dry: true, loose: true }, { id: 'porchC', x: 55.5, z: 9, face: S, act: 'none', dry: true, loose: true }, { id: 'stableDry', x: -38.9, z: -13, face: 0, act: 'none', dry: true, loose: true },
+  seat('bench0', -1.2, -14.5, -Q), seat('bench1', 19.6, 9.2, S), seat('fire0', 25.6, -20.3, 2.1), seat('fire1', 29.6, -20.6, -2.2), seat('fire2', 44, -20.4, 2.6),
+  { id: 'fireA', x: 27.6, z: -19.6, face: S, act: 'talk' }, { id: 'fireB', x: 46.9, z: -22.4, face: -Q, act: 'talk' }, { id: 'fireC', x: 45.6, z: -23.6, face: 0, act: 'drink' },
+  { id: 'square0', x: -10.4, z: -10, face: S, act: 'talk', loose: true }, { id: 'square1', x: -13.4, z: -14.6, face: 1, act: 'talk', loose: true }, { id: 'square2', x: -7.2, z: -15.4, face: -0.6, act: 'talk', loose: true },
+  { id: 'watchA', x: -39.4, z: 8.6, face: S, act: 'none' }, { id: 'watchB', x: -14.4, z: -18.6, face: -0.4, act: 'none' }, { id: 'watchC', x: 9, z: 5.6, face: S, act: 'none' }, { id: 'watchD', x: 34.6, z: 4.6, face: S, act: 'none' }, { id: 'watchE', x: -60, z: 4.6, face: Q, act: 'none' }, { id: 'watchF', x: 57, z: 45.6, face: 0, act: 'none' }, { id: 'watchG', x: 7.6, z: -33.6, face: 0, act: 'none' }, { id: 'watchH', x: 60, z: 4.2, face: S, act: 'none' },
+  { id: 'graves', x: -71.6, z: 14.4, face: 0, act: 'none' }, { id: 'chapel', x: -58, z: 9.6, face: S, act: 'talk', loose: true }, { id: 'assay', x: 12.6, z: 8.4, face: 0, act: 'talk', loose: true },
+  { id: 'hay', x: -28.7, z: -11, face: 2.7, act: 'stoop' }, { id: 'stalls', x: -39.6, z: -10.3, face: S, act: 'swing' }, { id: 'yard', x: -34, z: -10.2, face: S, act: 'none', loose: true }, { id: 'line', x: 24.4, z: 24.6, face: 0.4, act: 'swing' },
 ];
+const INDEX = new Map(SPOTS.map((q, i) => [q.id, i]));
+export const spotOf = (id: string) => { const i = INDEX.get(id); if (i === undefined) throw new Error(`No spot called ${id}`); return i; };
+
+/** Where the stocks hold you, and which way you look out of them. */
+export const STOCKS = { x: -10.55, z: -12.95, facing: 0.15 };
+/** Loose gold, for those who look. Height is above the ground. */
+export const NUGGETS: [number, number, number][] = [[9.2, 8.3, 0.76], [62.8, 48.8, 0.1], [54.4, 52.6, 0.1], [23.4, -36, 0.1], [45.9, -37.6, 0.1], [-70.6, 22.4, 0.1], [2.2, -64.4, 0.1]];
+/** Stolen from the front of a stall. */
+export const COUNTERS = PROPS.filter((q) => q.kind === 'stall').map((q) => ({ x: q.x, z: q.z + 1.35 }));
+/** Names of places, for the corner of the screen. */
+export function placeAt(x: number, z: number): string {
+  let best = '', near = 13; for (const b of BUILDINGS) if (b.name) { const d = Math.hypot(b.x - x, b.z - z) - b.w / 2; if (d < near - 7) { near = d + 7; best = b.name; } }
+  if (best) return best; if (Math.hypot(x + 12, z + 15) < 12) return 'The square'; if (Math.hypot(x - MINE.x, z - MINE.z) < 18) return 'The Saint Ore mine'; if (onBridge(x, z)) return 'Penny Bridge';
+  if (x > 10 && x < 60 && z < -12 && z > -34) return 'Tent row'; if (Math.abs(z - creekZ(x)) < 9) return 'Cutpurse Creek'; return Math.hypot(x, z) > 74 ? 'The ring trail' : Math.abs(z) < 7 ? 'Penny Street' : 'Back of town';
+}
+
+/** Where horses are tied, noses to the rail. */
+export const STANDS: { name: string; x: number; z: number; coat: number; whose: 'you' | 'reeve' | 'street' }[] = [
+  { name: 'Farthing', x: -10.4, z: 4.75, coat: 0, whose: 'you' }, { name: 'Writ', x: -46.4, z: 6.45, coat: 1, whose: 'reeve' }, { name: 'Bailiff', x: -44.8, z: 6.45, coat: 2, whose: 'reeve' },
+  { name: "Hamo's cob", x: -3.6, z: 4.75, coat: 3, whose: 'street' }, { name: "the widow's mare", x: 43.4, z: 4.75, coat: 4, whose: 'street' },
+];
+
 /** Where new arrivals step down. */
 export const START = { x: -13, z: 1.5, facing: 0.9 };

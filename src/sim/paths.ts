@@ -1,0 +1,103 @@
+/** Finding the way. The town is cut into half-metre squares once, and people look for the cheapest line across them. */
+import { clear, RADIUS, walk } from './bodies';
+import { offRoad, wading } from './town';
+import { type Folk, STEP, type World } from './types';
+
+const S = 0.5, N = 560, HALF = N / 2, slim = new Float32Array(N * N), broad = new Float32Array(N * N);
+let made = false, cost = slim;
+const cell = (v: number) => Math.round(v / S) + HALF, metre = (i: number) => (i - HALF) * S;
+/** What it costs to cross a square: the street is easiest, the creek is a last resort, and 0 means shut. Horses need more room, so they have a map of their own. */
+function make() {
+  made = true;
+  for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+    const x = metre(i), z = metre(j), c = clear(x, z, RADIUS + 0.12) ? (wading(x, z) ? 6 : offRoad(x, z) < 0 ? 1 : 1.35) : 0; slim[j * N + i] = c; broad[j * N + i] = c && clear(x, z, 0.85) ? c : 0;
+  }
+}
+/** The nearest open square to a point. */
+function nearest(x: number, z: number): number {
+  const i = cell(x), j = cell(z); let best = -1, far = 1e9;
+  for (let r = 0; r < 7 && best < 0; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
+    if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const p = i + a, q = j + b; if (p < 1 || q < 1 || p >= N - 1 || q >= N - 1 || !cost[q * N + p]) continue;
+    const d = Math.hypot(metre(p) - x, metre(q) - z); if (d < far) { far = d; best = q * N + p; }
+  }
+  return best;
+}
+/** The price of a straight line, or -1 if something is in the way. */
+function straight(a: number, b: number): number {
+  const x0 = a % N, y0 = (a / N) | 0, dx = (b % N) - x0, dy = ((b / N) | 0) - y0, l = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(l * 2)); let sum = 0;
+  for (let i = 0; i <= n; i++) { const c = cost[Math.round(y0 + (dy * i) / n) * N + Math.round(x0 + (dx * i) / n)]; if (!c) return -1; sum += c; }
+  return (sum / (n + 1)) * l;
+}
+
+const g = new Float32Array(N * N), from = new Int32Array(N * N), mark = new Uint32Array(N * N), shut = new Uint32Array(N * N); let run = 0;
+const heapAt: number[] = [], heapF: number[] = [];
+function push(at: number, f: number) { let i = heapAt.length; heapAt.push(at); heapF.push(f); while (i > 0) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapAt[i] = heapAt[p]; heapF[i] = heapF[p]; i = p; } heapAt[i] = at; heapF[i] = f; }
+function pop() {
+  const top = heapAt[0], at = heapAt.pop()!, f = heapF.pop()!, n = heapAt.length; if (!n) return top; let i = 0;
+  for (;;) { let c = i * 2 + 1; if (c >= n) break; if (c + 1 < n && heapF[c + 1] < heapF[c]) c++; if (heapF[c] >= f) break; heapAt[i] = heapAt[c]; heapF[i] = heapF[c]; i = c; }
+  heapAt[i] = at; heapF[i] = f; return top;
+}
+const STEPS: [number, number][] = [[1, 1], [-1, 1], [N, 1], [-N, 1], [N + 1, Math.SQRT2], [N - 1, Math.SQRT2], [-N + 1, Math.SQRT2], [-N - 1, Math.SQRT2]];
+
+/** The turns to take from one place to another, ending exactly where you asked if that is somewhere you can stand. Null if there is no way. */
+export function route(x: number, z: number, tx: number, tz: number, wide = false): [number, number][] | null {
+  if (!made) make(); cost = wide ? broad : slim;
+  const a = nearest(x, z), b = nearest(tx, tz); if (a < 0 || b < 0) return null;
+  const end: [number, number] = clear(tx, tz, wide ? 0.85 : RADIUS) ? [tx, tz] : [metre(b % N), metre((b / N) | 0)];
+  if (a === b) return [end];
+  const bx = b % N, by = (b / N) | 0, guess = (c: number) => { const dx = Math.abs((c % N) - bx), dy = Math.abs(((c / N) | 0) - by); return (Math.max(dx, dy) + 0.4142 * Math.min(dx, dy)) * 1.12; };
+  run++; heapAt.length = heapF.length = 0; g[a] = 0; mark[a] = run; from[a] = -1; push(a, guess(a));
+  let found = false;
+  while (heapAt.length) {
+    const c = pop(); if (c === b) { found = true; break; } if (shut[c] === run) continue; shut[c] = run;
+    for (let k = 0; k < 8; k++) {
+      const [d, l] = STEPS[k], n = c + d, q = cost[n]; if (!q || shut[n] === run) continue;
+      if (k > 3) { const side = d > 0 ? (d === N + 1 ? 1 : -1) : d === -N + 1 ? 1 : -1; if (!cost[c + side] || !cost[c + (d > 0 ? N : -N)]) continue; }
+      const v = g[c] + l * (q + cost[c]) * 0.5; if (mark[n] === run && v >= g[n]) continue;
+      g[n] = v; mark[n] = run; from[n] = c; push(n, v + guess(n));
+    }
+  }
+  if (!found) return null;
+  const line: number[] = []; for (let c = b; c >= 0; c = from[c]) line.push(c); line.reverse();
+  // Pull the string tight, but not where that would cost more than following the road.
+  const out: [number, number][] = []; let i = 0;
+  while (i < line.length - 1) {
+    let j = i + 1; for (let hop = Math.min(line.length - 1, i + 90); hop > j; hop -= hop - i > 24 ? 6 : 1) { const s = straight(line[i], line[hop]); if (s >= 0 && s <= (g[line[hop]] - g[line[i]]) * 1.03 + 0.2) { j = hop; break; } }
+    i = j; out.push([metre(line[i] % N), metre((line[i] / N) | 0)]);
+  }
+  out[out.length - 1] = end; return out;
+}
+
+/** Whether you could walk there in a straight line without wading. */
+export function plain(x: number, z: number, tx: number, tz: number, wide = false): boolean {
+  if (!made) make(); cost = wide ? broad : slim;
+  const a = cell(z) * N + cell(x), b = cell(tz) * N + cell(tx); if (!cost[a] || !cost[b]) return false;
+  const l = Math.hypot(tx - x, tz - z), s = straight(a, b); return s >= 0 && s < l * 2.6 + 2;
+}
+// Looking for a way is the dear part, so only a couple of people may do it in any one step. The rest wait their turn.
+let left = 0;
+export const fresh = () => { left = 2; };
+export function seek(x: number, z: number, tx: number, tz: number, wide = false): [number, number][] | null { if (left <= 0) return null; left--; return route(x, z, tx, tz, wide) ?? [[tx, tz]]; }
+
+/** Move somebody toward a place, round whatever is in the way. True once they are within `tol` of it. */
+export function go(w: World, f: Folk, tx: number, tz: number, pace: number, tol = 0.35, slack = 1.5): boolean {
+  if (Math.hypot(tx - f.x, tz - f.z) < tol) { walk(f, 0, 0, 0); f.stuck = 0; return true; }
+  const end = f.way[f.way.length - 1];
+  if (!end || Math.hypot(end[0] - tx, end[1] - tz) > slack) {
+    if (plain(f.x, f.z, tx, tz)) f.way = [[tx, tz]];
+    else { const r = seek(f.x, f.z, tx, tz); if (r) f.way = r; else if (!end) { walk(f, 0, 0, 0); return false; } }
+  }
+  while (f.way.length > 1 && Math.hypot(f.way[0][0] - f.x, f.way[0][1] - f.z) < 0.55) f.way.shift();
+  const [gx, gz] = f.way[0]; let dx = gx - f.x, dz = gz - f.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  if (f.way.length === 1 && d < 0.12) { walk(f, 0, 0, 0); return Math.hypot(tx - f.x, tz - f.z) < Math.max(tol, 1); }
+  if (Math.hypot(f.x - f.sx, f.z - f.sz) > 0.7) { f.sx = f.x; f.sz = f.z; f.stuck = 0; }
+  else { const was = f.stuck; f.stuck += STEP; if (was < 2.2 && f.stuck >= 2.2) f.way = []; if (f.stuck > 12) { f.x = gx; f.z = gz; f.stuck = 0; return false; } if (!f.way.length) return false; }
+  // Lean away from whoever is close, and to the left of them, so that two people meeting pass each other.
+  if (f.stuck < 5) {
+    const lean = (ox: number, oz: number, r: number, k0: number) => { const x = f.x - ox, z = f.z - oz, e = Math.hypot(x, z); if (e < r && e > 0.01 && (x * dx + z * dz < 0 || e < 0.8)) { const k = (r - e) * k0; dx += ((x + z * 0.7) / e) * k; dz += ((z - x * 0.7) / e) * k; } };
+    for (const o of w.players) lean(o.x, o.z, 1.5, 1.1);
+    for (const o of w.folk) if (o !== f && !o.inside && !o.horse) lean(o.x, o.z, 1.5, 1.1);
+    for (const h of w.horses) if (h.id !== f.horse) lean(h.x, h.z, 2.2, 1);
+  }
+  walk(f, dx, dz, pace); return false;
+}

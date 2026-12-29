@@ -149,7 +149,7 @@ void main(){
   q = yawed(q, pic.x); m = yawed(m, pic.x);
   float c = cos(tilt), s = sin(tilt); vec3 up = vec3(0.0, c, s), f = vec3(0.0, -s, c);
   vec2 px = vec2(q.x, dot(q, up)) * sheet.y + vec2(sheet.x * 0.5, sheet.x * 0.14); // feet a little above the bottom edge
-  vec2 cell = vec2(mod(bone.y, sheet.z), floor(bone.y / sheet.z)) * sheet.x;
+  vec2 cell = vec2(mod(pic.z, sheet.z), floor(pic.z / sheet.z)) * sheet.x; // riders are photographed along with their horse
   gl_Position = vec4((cell + px) / (sheet.x * sheet.z) * 2.0 - 1.0, dot(q, f) * 0.2, 1.0);
   if (pic.y < 0.5) gl_Position = vec4(9.0, 9.0, 9.0, 1.0);
   vN = m; vC = color; vT = tex; vW = q; vD = 0.0; vS = q;
@@ -178,9 +178,9 @@ void main(){
   vec4 at = cellAt(${BONES * 3}, bone.y), pic = cellAt(${BONES * 3 + 1}, bone.y);
   float m = sheet.x / sheet.y; vec2 px = position.xy; vec3 r = normalize(vec3(right.x, 0.0, right.z));
   vec3 w = at.xyz + r * (px.x - 0.5) * m + vec3(0.0, (px.y - 0.14) * m / cos(tilt), 0.0);
-  vec2 cell = vec2(mod(bone.y, sheet.z), floor(bone.y / sheet.z));
+  vec2 cell = vec2(mod(pic.z, sheet.z), floor(pic.z / sheet.z));
   vT = vec3((cell + px) / sheet.z, 0.0); vN = vec3(0.0); vC = vec4(1.0); vW = w; vS = at.xyz; vD = dot(w - eye, fwd);
-  gl_Position = pic.y > 0.5 ? VP * vec4(w, 1.0) : vec4(9.0, 9.0, 9.0, 1.0);
+  gl_Position = pic.w > 0.5 ? VP * vec4(w, 1.0) : vec4(9.0, 9.0, 9.0, 1.0);
 }`;
 S.standeeVertexShader = `${ATTR}
 uniform mat4 VP; uniform vec3 eye; uniform vec3 fwd; uniform vec3 right; uniform vec4 sheet; uniform vec4 cell; uniform float tilt; uniform float time; uniform float gust;

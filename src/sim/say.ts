@@ -1,0 +1,31 @@
+/** What people say. Short, because it has to be read over somebody's head while walking. */
+import { pick } from './rng';
+import type { Folk, Person, Trade, World } from './types';
+
+export function note(w: World, kind: World['events'][number]['kind'], at: { x: number; z: number; id?: number }, n = 1, s = '') { w.events.push({ kind, x: at.x, z: at.z, n, s, who: at.id ?? 0 }); }
+export function say(w: World, p: Person, s: string, loud = false) { p.said = s; p.sayT = 1.5 + s.length * 0.055; note(w, loud ? 'shout' : 'say', p, 1, s); }
+
+const HELLO: Record<Trade, string[]> = {
+  digger: ['Mind my pans.', 'Any luck? No, me neither.', 'Found a speck. Only a speck.', 'Dig, sleep, dig.', 'You have clean boots. New, are you?'],
+  merchant: ['Fresh in, barely stolen.', 'Finest onions this side of the creek.', 'You look like a buyer.', 'Look with your eyes, friend.'],
+  reeve: ['Keep it civil.', 'I know every face here. Not yours.', 'Blades stay in their belts.', 'Move along.'],
+  monk: ['Saint Ore keep you.', 'Gold rusts the soul.', 'Dig deep, but not too deep.', 'Peace on you.'],
+  washer: ['Mud. Always mud.', 'Wipe your feet, wherever they are going.', 'That coat wants a wash.', 'I have found more gold in pockets than they have in the creek.'],
+  smith: ['Picks, shoes, hinges. No swords.', 'Mind the sparks.', 'If it bends, bring it here.', 'Hot work.'],
+  lady: ['Do stand downwind.', 'I own half this street. Which half is a matter for the courts.', 'Charming. What is that smell?', 'You there. Hm. No.'],
+  drover: ['Whistle and she will come.', 'Never stand behind one.', 'A horse knows an honest hand.', 'Good legs on that one.'],
+};
+const TALK = [
+  'They say he found one as big as a fist.', 'Third claim jumped this week.', 'Tuppence for an egg!', 'The mine groaned again last night.', 'I dug for nine days. Nine.', 'She sold the cow for a sieve.', 'The reeve takes a tenth, and then another tenth.', 'My cousin went up the hill. Has not come down.',
+  'It was a village last spring. It was a field last winter.', 'The well tastes of pennies.', 'He bit it. It was brass.', 'Never lend a digger a shovel.', 'Coffins are up again.', 'There was a wedding, but he found a nugget on the way.', 'I heard wolves on the ring trail.',
+];
+const WARY = ['You again.', 'Hands where I can see them.', 'I remember that hat.', 'Keep walking.', 'I have counted my coins, you know.'];
+const LINES = {
+  shove: ['Oi!', 'Watch it!', 'Were you raised in a barn?', 'Use your eyes!'], hurt: ['Ow! My nose!', 'Murder! Nearly!', 'Get off me!'], thief: ['Stop, thief!', 'Thief! Thief!', 'Out! Out! Hue and cry!'],
+  brute: ['Out! Out! Stop that brute!', 'Hue and cry! Hue and cry!', 'Seize them!'], join: ['Out! Out!', 'Which way?', 'After them!', 'Hue and cry!', 'There! That hat!'], fetch: ['Reeve! Reeve!', 'Fetch the reeve!'], reeve: ['Stand, in the name of the law!', 'Hold there!', 'You! Stay where you are!'],
+  lost: ['Where did they go?', 'Lost them.', 'Check behind the tavern.', 'They cannot have gone far.'], jump: ['Whoa!', 'Mind the street!', 'Mad thing!', 'Slow that beast!'], jeer: ['Boo!', 'Have a turnip!', 'That is for my onions!', 'Shame!', 'Good arm, Bess!', 'Aim for the hat!'],
+  grab: ['Got you!', 'Hold still!', 'Here! I have them!'], rain: ['Here it comes.', 'Under cover, quick.', 'Lovely. More mud.'], night: ['Late to be about.', 'Lamps do not see everything.', 'Get indoors.'],
+};
+export const line = (w: World, k: keyof typeof LINES) => pick(w, LINES[k]);
+export const chatter = (w: World) => pick(w, TALK);
+export const hello = (w: World, f: Folk) => f.wary > 0 ? pick(w, WARY) : (w.sky.hour > 21.5 || w.sky.hour < 4.5) && f.trade !== 'digger' ? line(w, 'night') : pick(w, HELLO[f.trade]);

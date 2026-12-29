@@ -20,6 +20,7 @@ import { clamp, type World, wrap } from '../sim/types';
 import { Actors, SHEET } from './actors';
 import { makeForest, makeGrass, PLATE, type Stand } from './forest';
 import { makePuffs } from './puffs';
+import { Things } from './things';
 import { Geo, type Mark } from './geo';
 import { makeCreek, makeLand, makeSplat, SPAN } from './land';
 import { FLAMES, type Light, lightAt } from './light';
@@ -35,7 +36,7 @@ import { BLUR, BRIGHT, COMPOSE, GRADE, LAMPS, PRESENT } from './shaders';
 import { Shot } from './shot';
 import { makeTextures } from './textures';
 
-export const LOOKS: Look[] = [angled, diorama, behind];
+export const LOOKS: Look[] = [behind, angled, diorama];
 const HALF = Constants.TEXTURETYPE_HALF_FLOAT, BYTE = Constants.TEXTURETYPE_UNSIGNED_BYTE, HARD = Constants.TEXTURE_NEAREST_SAMPLINGMODE, SOFT = Constants.TEXTURE_BILINEAR_SAMPLINGMODE;
 const PLATE_TILT = 0.28;
 
@@ -62,7 +63,7 @@ export interface Settings { look: number; /** Screen pixels to one of ours, or 0
 export class View {
   readonly engine: Engine; readonly shot = new Shot(); private sun = new Shot();
   settings: Settings = { look: 0, size: 0, palette: 1 };
-  private scene: Scene; private actors: Actors; private forest: Stand[];
+  private scene: Scene; private actors: Actors; private things: Things; /** Set by whoever wants the picture to jump, in metres. It dies away by itself. */ shake = 0; private forest: Stand[];
   private everything: ShaderMaterial[] = [];
   private shade: RenderTargetTexture; private photos: MultiRenderTarget; private plates: MultiRenderTarget; private photoMat: ShaderMaterial;
   private main: MultiRenderTarget | null = null; private lit!: RenderTargetTexture; private done!: RenderTargetTexture; private glow: RenderTargetTexture[] = []; private soft: RenderTargetTexture[] = [];
@@ -89,7 +90,7 @@ export class View {
     const houses = town.build('houses', s), props = things.build('props', s); houses.material = props.material = solid;
     this.flames = [...town.marks, ...things.marks];
     const ground = makeLand(s), water = makeCreek(s), grass = makeGrass(s); ground.material = land; water.material = creek; grass.material = leafy;
-    this.forest = makeForest(s); this.actors = new Actors(s, world); this.actors.solid.material = figure; this.actors.flat.material = sprite;
+    this.forest = makeForest(s); this.actors = new Actors(s, world); this.actors.solid.material = figure; this.actors.flat.material = sprite; this.things = new Things(s, solid);
     const dome = new Geo().ball(0, 0, 0, 1, 1, 1, { c: 0xffffff }, { n: 12 }).build('dome', s); dome.material = sky; sky.disableDepthWrite = true; this.dome = dome;
     const puffs = makePuffs(s, this.flames); puffs.material = puff;
 
@@ -110,9 +111,9 @@ export class View {
     wire([sprite], { look: this.photos.textures[0], shape: this.photos.textures[1] });
 
     this.shade = target('shade', 2048); this.shade.activeCamera = eye; this.shade.onClearObservable.add(() => e.clear(new Color4(1, 1, 1, 1), true, true));
-    const trees = this.forest.map((f) => f.solid); this.casters = [houses, props, ...trees, this.actors.solid];
-    this.shade.renderList = this.casters; this.shade.setMaterialForRendering([houses, props, ...trees], shade); this.shade.setMaterialForRendering(this.actors.solid, figshade);
-    this.both = [ground, water, houses, props, grass, puffs]; this.solidOnly = [...trees, this.actors.solid]; this.flatOnly = [...this.forest.map((f) => f.flat), this.actors.flat];
+    const trees = this.forest.map((f) => f.solid); this.casters = [houses, props, ...trees, ...this.things.meshes, this.actors.solid];
+    this.shade.renderList = this.casters; this.shade.setMaterialForRendering([houses, props, ...trees, ...this.things.meshes], shade); this.shade.setMaterialForRendering(this.actors.solid, figshade);
+    this.both = [ground, water, houses, props, grass, ...this.things.meshes, puffs]; this.solidOnly = [...trees, this.actors.solid]; this.flatOnly = [...this.forest.map((f) => f.flat), this.actors.flat];
 
     wire(this.everything, { tiles, splat: makeSplat(s), sunMap: this.shade, bones: this.actors.bones });
     feed(this.everything, { span: SPAN });
@@ -162,8 +163,8 @@ export class View {
   render(w: World, k: number, time: number, dt: number, turn: { x: number; y: number; quarter: number }) {
     this.fit();
     const L = this.look, F = L.finish, me = w.players[0], s = this.shot, x = me.px + (me.x - me.px) * k, z = me.pz + (me.z - me.pz) * k, y = footing(x, z), l = lightAt(w.sky);
-    const { nx, ny, ax, ay } = L.frame({ x, y, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, dt, w: this.w, h: this.h }, s); s.settle();
-    this.actors.update(w, k, L, s);
+    const { nx, ny, ax, ay } = L.frame({ x, y, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, ride: me.horse ? clamp((me.speed - 4) / 6.5, 0, 1) : -1, front: me.stocks > 0, shake: this.shake, dt, w: this.w, h: this.h }, s); s.settle();
+    this.actors.update(w, k, L, s); this.things.update(w, time); this.shake *= Math.exp(-dt * 9); if (this.shake < 0.004) this.shake = 0;
 
     // The sun looks at the ground in front of the camera, and only ever moves by whole pixels of its own picture.
     const u = this.sun, R = L.reach, ahead = s.persp ? R * 0.55 : 0; u.fwd = [-l.sunDir[0], -l.sunDir[1], -l.sunDir[2]]; const q = Math.hypot(u.fwd[0], u.fwd[2]) || 1; u.right = [u.fwd[2] / q, 0, -u.fwd[0] / q];
