@@ -6,7 +6,7 @@ import type { Look } from './look';
 let pitch = 0.16, idle = 0, fx = 0, fy = 0, fz = 0, first = true, up = 0, fast = 0, front = 0, close = 0, near = 0, view = 0, was = false;
 /** Over the shoulder with the horizon in view, and everyone a flat picture that turns in eight steps. */
 export const behind: Look = {
-  id: 'behind', name: 'Behind', says: 'Over the shoulder, flat pixel people, big sky and deep fog', grain: 420, flat: true, ways: 8, tilt: 0.16, density: 34, reach: 62, yaw: 0.9,
+  id: 'behind', name: 'Behind', says: 'Over the shoulder, flat pixel people, big sky and long views', grain: 420, flat: true, ways: 8, tilt: 0.16, density: 34, reach: 62, yaw: 0.9,
   finish: { palette: 0.85, dither: 0.045, edges: 0.5, bloom: 0.6, blur: 0, shafts: 0.42, vignette: 0.3 },
   frame(a, s) {
     const ease = (v: number, to: number, k: number) => v + (to - v) * (1 - Math.exp(-a.dt * k));
@@ -17,7 +17,7 @@ export const behind: Look = {
     if (a.moving && idle <= 0) this.yaw = wrap(this.yaw + Math.sin(wrap(a.facing - this.yaw)) * (0.9 + up * (0.5 + fast * 1.1)) * a.dt);
     const k = first || Math.hypot(a.x - fx, a.z - fz) > 12 ? 1 : 1 - Math.exp(-a.dt * (12 + up * 6 + close * 14)); first = false;
     fx += (a.x - fx) * k; fy += (a.y - fy) * k; fz += (a.z - fz) * k;
-    const away = 5.6 + up * 1.5 + fast * 1.1 + front * 0.6 - near - close * up * 0.8; s.persp = true; s.aim(this.yaw, pitch + front * 0.08 - a.kick); s.hy = Math.tan(0.5 + fast * 0.09 - view) * Math.max(1, Math.sqrt((a.h / a.w) * 1.1)); s.hx = (s.hy * a.w) / a.h; s.near = 0.25; s.far = 345;
+    const away = 5.6 + up * 1.5 + fast * 1.1 + front * 0.6 - near - close * up * 0.8; s.persp = true; s.aim(this.yaw, pitch + front * 0.08 - a.kick); s.hy = Math.tan(0.5 + fast * 0.09 - view) * Math.max(1, Math.sqrt((a.h / a.w) * 1.1)); s.hx = (s.hy * a.w) / a.h; s.near = 0.25; s.far = 620;
     const side = 0.55 * (1 - up * 0.4) + close * (0.32 + up * 0.25), jolt = a.shake ? Math.sin(a.shake * 9000) * a.shake : 0;
     const e: V = [fx - s.fwd[0] * away + s.right[0] * (side + jolt), fy + 1.75 + up * 0.75 - front * 0.4 - s.fwd[1] * away + jolt * 0.7, fz - s.fwd[2] * away + s.right[2] * (side + jolt)];
     e[1] = Math.max(e[1], ground(e[0], e[2]) + 0.5); s.eye = e;

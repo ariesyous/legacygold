@@ -35,8 +35,8 @@ function weather(w: World) {
   s.hour = (s.hour + s.rate * STEP) % 24;
   if (s.turn > 0 && (s.turn -= STEP) <= 0) {
     const roll = nextRandom(w);
-    s.kind = s.kind !== 'clear' ? 'clear' : roll < 0.6 ? 'rain' : 'fog';
-    s.turn = s.kind === 'clear' ? range(w, 90, 190) : range(w, 50, 95);
+    s.kind = s.kind !== 'clear' ? 'clear' : roll < 0.8 ? 'rain' : 'fog';
+    s.turn = s.kind === 'clear' ? range(w, 90, 190) : s.kind === 'fog' ? range(w, 35, 60) : range(w, 50, 95);
   }
   const ease = (v: number, to: number, secs: number) => v + clamp(to - v, -STEP / secs, STEP / secs);
   s.rain = ease(s.rain, s.kind === 'rain' ? 1 : 0, 5);

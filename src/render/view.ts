@@ -185,7 +185,7 @@ export class View {
     this.fit();
     const L = this.look, F = L.finish, me = w.players[0], s = this.shot, x = me.px + (me.x - me.px) * k, z = me.pz + (me.z - me.pz) * k, y = footing(x, z), hop = Math.max(0, me.up - me.vy * (1 - k) / 60), l = lightAt(w.sky);
     const { nx, ny, ax, ay } = L.frame({ x, y: y + hop * 0.6, z, facing: me.pf + wrap(me.facing - me.pf) * k, turnX: turn.x, turnY: turn.y, quarter: turn.quarter, moving: me.speed > 0.4, ride: me.horse ? clamp((me.speed - 4) / 6.5, 0, 1) : -1, front: me.stocks > 0, aim: me.aim || me.pull > 0, zoom: this.zoom, hand: this.hand, kick: this.kick, shake: this.shake, dt, w: this.w, h: this.h }, s); s.settle();
-    this.actors.update(w, k, L, s); this.things.update(w, time); this.sparks.update(gone); this.kick *= Math.exp(-dt * 7); this.shake *= Math.exp(-dt * 9); if (this.shake < 0.004) this.shake = 0;
+    this.actors.update(w, k, L, s); this.things.update(w, time); this.sparks.update(gone, w); this.kick *= Math.exp(-dt * 7); this.shake *= Math.exp(-dt * 9); if (this.shake < 0.004) this.shake = 0;
 
     // The sun looks at the ground in front of the camera, and only ever moves by whole pixels of its own picture.
     const u = this.sun, R = L.reach, ahead = s.persp ? R * 0.55 : 0; u.fwd = [-l.sunDir[0], -l.sunDir[1], -l.sunDir[2]]; const q = Math.hypot(u.fwd[0], u.fwd[2]) || 1; u.right = [u.fwd[2] / q, 0, -u.fwd[0] / q];

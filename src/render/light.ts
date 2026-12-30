@@ -34,7 +34,7 @@ export function lightAt(s: Sky): Light {
   const far = night * (1 - dull), moon = up ? 1 : 1 + far * 0.45;
   return {
     sunDir: [d[0] / l, d[1] / l, d[2] / l], sunCol: grey(mix(a.sun, b.sun, k), dull * 0.7, (1 - dull * 0.86) * moon), skyCol: grey(mix(a.sky, b.sky, k), dull * 0.6, 1 + dull * 0.12 + night * 0.3), dirtCol: grey(mix(a.dirt, b.dirt, k), dull * 0.4),
-    fogCol: fog, topCol: mix(mix(a.top, b.top, k), fog, dull * 0.75), fogP: [30 + far * 26 - s.fog * 24 - s.rain * 14, 0.0055 - far * 0.0026 + s.fog * 0.04 + s.rain * 0.009, 0.1 + s.fog * 0.55 + smooth(4, 6.5, h) * (1 - smooth(7.5, 9.5, h)) * 0.4, 2.4],
+    fogCol: fog, topCol: mix(mix(a.top, b.top, k), fog, dull * 0.75), fogP: [90 - s.fog * 60 - s.rain * 30, 0.0019 + s.fog * 0.0039 + s.rain * 0.0024, 0.1 + s.fog * 0.55 + smooth(4, 6.5, h) * (1 - smooth(7.5, 9.5, h)) * 0.4, 0.9],
     night, dull, lift: night > 0.5 ? [0, 0.25, 1] : [0.35, 0.2, 0.4], gust: 0.6 + s.rain * 1.3 - s.fog * 0.4, expose: 0.92 + night * 0.62 + dull * 0.12,
   };
 }

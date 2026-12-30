@@ -212,7 +212,7 @@ export function morning(w: World, all: boolean) {
   for (const f of w.folk) if (f.horse) dismount(w, f);
   for (const h of w.horses) if (all || !w.players.some((p) => p.id === h.owner)) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; h.mode = 'wait'; h.way = []; }
   const night = (7.4 - w.sky.hour + 24) % 24; if (w.sky.rate || !all) w.sky.hour = 7.4; w.cry = quiet(); w.arrows = []; w.thrown = [];
-  for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back -= night * 20; }
+  for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back = Math.max(f.back - night * 20, 200); } // Nobody walks in to take over from the dead before breakfast is over.
   for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = 0; f.spot = -1; }
   for (const f of w.folk) if (!f.dead) place(w, f);
   for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === 2) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }

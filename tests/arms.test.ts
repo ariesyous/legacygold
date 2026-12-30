@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { OUTLAW } from '../src/sim/bandits';
 import { ARMS, GUNS, ROLL, SHOT, SHOTS, STRIKE } from '../src/sim/feel';
-import { QUIVER, WHOLE } from '../src/sim/fight';
+import { morning, QUIVER, WHOLE, wound } from '../src/sim/fight';
 import { rouse } from '../src/sim/folk';
 import { clear } from '../src/sim/bodies';
 import { mount } from '../src/sim/horse';
@@ -87,4 +87,21 @@ it('a press during a blow is not lost', () => { const { w } = field('sword'); ex
 it('any mixture of weapons leaves the world whole, and the same every time', () => {
   const go = () => { const w = createWorld(9), p = w.players[0]; w.sky.hour = 12; put(p, CAMPS[0].x + 20, CAMPS[0].z); for (let t = 0; t < 60 * 60; t++) step(w, [{ mx: Math.sin(t * 0.02), mz: Math.cos(t * 0.017), run: t % 200 < 90, yaw: Math.sin(t * 0.01) * 3, pitch: 0, aim: t % 130 < 60, fire: t % 23 === 0, hit: t % 57 === 0, pick: t % 240 === 0 ? (t / 240) % 6 : undefined, dodge: t % 311 === 0, reload: t % 401 === 0, jump: t % 173 === 0, draw: t % 977 === 0 }]); return JSON.stringify(w); };
   const a = go(); expect(a).toBe(go()); expect(a).not.toMatch(/NaN/);
+});
+
+describe('the dead', () => {
+  /** One townsperson who stands still, and you, close enough to hit them. */
+  const pair = (arm: Arm, d = 1.1) => { const w = noon(), p = w.players[0], f = w.folk.find((q) => q.name === 'Nell Hob')!; w.bandits = []; w.folk = [f]; rouse(f); put(p, 0, 0); put(f, 0, d); f.chatT = 9999; f.chat = p.id; p.facing = 0; if (arm !== 'none') { p.arm = arm; p.out = true; } return { w, p, f }; };
+  const marks = (w: World, n: number, f: (t: number) => InputFrame) => { const all: number[] = []; for (let t = 0; t < n; t++) { step(w, [f(t)]); for (const e of w.events) if (e.kind === 'hit') all.push(e.n); } return all; };
+  it('stay dead where they fell, whatever killed them', () => {
+    for (const arm of ['knife', 'sword', 'bow', 'pistol', 'long'] as Arm[]) {
+      const { w, p, f } = pair(arm, 1.2); for (let t = 0; t < 900 && !f.dead; t++) { p.held = 0; if (t % 40 === 0) { put(p, f.x - 1, f.z); p.facing = Math.PI / 2; } step(w, [{ ...look(Math.atan2(f.x - p.x, f.z - p.z), -0.2), fire: t % 40 === 0 }]); } expect(f.dead, arm).toBeGreaterThan(0);
+      const name = f.name; run(w, 60); const { x, z } = f; put(p, x + 2, z); for (let t = 0; t < 60 * 60; t++) { step(w, [still]); if (f.act !== 'dead' || !f.dead || f.name !== name || Math.hypot(f.x - x, f.z - z) > 0.5) throw new Error(`${arm}: ${f.act} after ${t / 60} s`); }
+    }
+  });
+  it('are never confused with those who are only knocked out', () => {
+    const { w, p, f } = pair('none'); const m = marks(w, 60 * 4, (t) => { p.held = 0; return { ...look(Math.atan2(f.x - p.x, f.z - p.z)), fire: f.act !== 'down' && t % 40 === 0 }; }); expect(f.dead).toBe(0); expect(f.act).toBe('down'); expect(m).toContain(0); expect(Math.max(...m)).toBeLessThan(3);
+  });
+  it('a gun butt is a weapon, and kills like one', () => { for (const arm of ['pistol', 'long', 'bow'] as Arm[]) { const { w, p, f } = pair(arm); const m = marks(w, 60 * 6, (t) => { p.held = 0; if (t % 50 === 0 && !f.dead) { put(p, f.x - 1, f.z); p.facing = Math.PI / 2; } return { ...look(Math.atan2(f.x - p.x, f.z - p.z)), hit: t % 50 === 0, mz: 0 }; }); expect(f.act, arm).toBe('dead'); expect(Math.max(...m), arm).toBeGreaterThan(2); } });
+  it('are not replaced by breakfast', () => { for (let s = 1; s < 12; s++) { const w = noon(s), f = w.folk[3]; w.sky.hour = 9; f.hp = 0.5; wound(w, f, { id: 0, x: 0, z: 0, name: 'x' }, 9, 0, 0); morning(w, true); run(w, 60 * 60); expect(f.dead, String(s)).toBeGreaterThan(0); } });
 });

@@ -34,8 +34,8 @@ export class Hud {
     if (e.kind === 'note' || e.kind === 'job') { this.note(e.s); this.placeT = 0; }
     if (e.kind === 'coin' && e.s) this.note(e.s);
     if (e.kind === 'click' && e.s && e.who === this.world.players[0].id) this.note(e.s);
-    // What just landed: a tick, a bright one for the head, and a red one if that was the end of them.
-    if (e.kind === 'hit' && e.s === String(this.world.players[0].id)) { const t = $('tick'); t.className = ''; void t.offsetWidth; t.className = `on${e.n % 2 === 0 ? ' head' : ''}${e.n > 2 ? ' kill' : ''}`; }
+    // What just landed: a tick, a bright one for the head, a red one if that was the end of them, and a pale ring if they will get up again.
+    if (e.kind === 'hit' && e.s === String(this.world.players[0].id)) { const t = $('tick'); t.className = ''; void t.offsetWidth; t.className = `on${e.n === 0 ? ' out' : e.n % 2 === 0 ? ' head' : ''}${e.n > 2 ? ' kill' : ''}`; }
     if (e.kind === 'away') this.note('They have lost you');
     if (e.kind === 'free') this.note('Let that be a lesson');
     if (e.kind === 'caught') fall('Taken', e.n ? `${e.s}. The reeve keeps your ${pence(e.n)}, and the street keeps you a while.` : `${e.s}. You have no purse to take, so the street will have to do.`, 1.7);
@@ -57,7 +57,7 @@ export class Hud {
     const used: { x: number; y: number; w: number; h: number }[] = []; let i = 0;
     for (const { f, d } of list) {
       if (i >= this.tags.length) break; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + f.up + (f.horse ? 2.95 : f.act === 'sit' ? 1.75 : f.act === 'down' || f.dead ? 1 : 2.15), z]); if (p.d < 0.5 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.1) continue;
-      const t = this.tags[i++]; text(t.name, d < 4.5 ? f.name : ''); text(t.words, f.sayT > 0 ? f.said : ''); t.box.hidden = false; const now = `${t.name.textContent}|${t.words.textContent}`; if (now !== t.was || !t.w) { t.was = now; t.w = t.box.offsetWidth; t.h = t.box.offsetHeight; } const bw = t.w, bh = t.h;
+      const t = this.tags[i++]; text(t.name, d >= 4.5 ? '' : f.act === 'down' && !f.dead ? `${f.name}, out cold` : f.dead ? `${f.name}, dead` : f.name); text(t.words, f.sayT > 0 ? f.said : ''); t.box.hidden = false; const now = `${t.name.textContent}|${t.words.textContent}`; if (now !== t.was || !t.w) { t.was = now; t.w = t.box.offsetWidth; t.h = t.box.offsetHeight; } const bw = t.w, bh = t.h;
       const cx = Math.min(innerWidth - bw / 2 - 8, Math.max(bw / 2 + 8, (p.x * 0.5 + 0.5) * innerWidth)); let y = (0.5 - p.y * 0.5) * innerHeight;
       for (let n = 0; n < 4; n++) { const hit = used.find((u) => Math.abs(u.x - cx) < (u.w + bw) / 2 + 4 && y > u.y - u.h - 3 && y - bh < u.y + 3); if (!hit) break; y = hit.y - hit.h - 4; } if (y - bh < 4) { t.box.hidden = true; continue; } used.push({ x: cx, y, w: bw, h: bh });
       t.box.style.transform = `translate(${Math.round(cx)}px,${Math.round(y)}px) translate(-50%,-100%)`;

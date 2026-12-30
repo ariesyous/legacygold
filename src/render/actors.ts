@@ -48,7 +48,7 @@ export class Actors {
       const x = b.px + (b.x - b.px) * k, z = b.pz + (b.z - b.pz) * k, face = b.pf + wrap(b.facing - b.pf) * k, turn = (Math.PI * 2) / ways;
       // Bodies face only so many ways, as if somebody had drawn each one. Flat pictures are chosen by where you see them from.
       const from = s.persp ? Math.atan2(x - s.eye[0], z - s.eye[2]) : style.yaw, rel = Math.round(wrap(face - from) / turn) * turn;
-      y += Math.max(0, b.up - b.vy * (1 - k) / 60); const near = shown && Math.hypot(x - s.eye[0], z - s.eye[2]) < s.far * 0.7;
+      y += Math.max(0, b.up - b.vy * (1 - k) / 60); const near = shown && Math.hypot(x - s.eye[0], z - s.eye[2]) < Math.min(240, s.far * 0.7);
       this.data.set([x, near ? footing(x, z) + y : AWAY, z, style.flat ? face : Math.round(face / turn) * turn, rel, near ? 1 : 0, picture, near && picture === i ? 1 : 0], i * BONE_W * 4 + BONES * 12);
     };
     people.forEach((b, i) => {

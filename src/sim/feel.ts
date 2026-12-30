@@ -20,6 +20,7 @@ export const GUNS: Record<'pistol' | 'long', Gun> = {
 };
 /** Extra strays while off the ground. */ export const AIRBORNE = 0.03;
 /** What a blow to the head is multiplied by, and how far down from the top counts as one. */ export const HEAD = { times: 2.5, tall: 0.42 };
+/** Hitting somebody with the wrong end of a gun or a bow. It is still a weapon, so it wounds. */ export const BUTT = { harm: 2, push: 0.7, stun: 0.9 };
 /** Balls carried at the start and at most. */ export const SHOT = 20, SHOTS = 40;
 /** How far a gun is heard by people and deer, and by a camp. */ export const BANG = 40, WAKE = 60;
 

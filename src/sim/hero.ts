@@ -1,8 +1,8 @@
 /** What a player can do, one step at a time. */
 import { ahead, aloft, apart, fall, lying, settle, towards, turnTo, walk } from './bodies';
 import { bare, caught, fine, hurt, hush, wrong } from './crime';
-import { another, blade, counter, face, gunOf, holding, mend, others, pick, ranged, room, sabre, sheathe, square, WHOLE } from './fight';
-import { RECALL, ROLL, SHOTS, STALK } from './feel';
+import { another, blade, counter, face, gunOf, holding, mend, others, pick, ranged, room, sabre, sheathe, square, WHOLE, wound } from './fight';
+import { BUTT, RECALL, ROLL, SHOTS, STALK } from './feel';
 import { act } from './folk';
 import { rally } from './bandits';
 import { carry, dismount, horseOf, mount, steer, whistle } from './horse';
@@ -79,7 +79,9 @@ function use(w: World, p: Player) {
 function land(w: World, p: Player, fist: boolean) {
   note(w, 'swish', p); const f = others(w).filter((q) => up(q) && apart(p, q) < 1.6 && ahead(p, q, 1)).sort((a, b) => apart(p, a) - apart(p, b))[0]; if (!f) return;
   const twice = f.wary > 0 && f.act === 'hurt';
-  const butt = p.act === 'butt'; hurt(w, f, p, butt ? 0.7 : fist ? 0.35 : 1.1, butt ? 1.5 : fist ? 1 : 0, butt ? 0.9 : fist ? 0.6 : 0.85); if (fist) note(w, 'hit', f, f.act === 'down' ? 3 : 1, String(p.id));
+  if (p.act === 'butt') { wound(w, f, p, BUTT.harm, BUTT.push, BUTT.stun, 8); note(w, 'thud', f, 1); return; }
+  // Fists only ever knock people out. That has a mark of its own, 0, so that nobody takes it for a kill.
+  hurt(w, f, p, fist ? 0.35 : 1.1, fist ? 1 : 0, fist ? 0.6 : 0.85); if (fist) note(w, 'hit', f, f.act === 'down' ? 0 : 1, String(p.id));
   if (f.trade === 'bandit') { rally(w, f as Bandit, p); return; }
   if (fist) { if (f.act !== 'down') say(w, f, line(w, 'hurt'), true); wrong(w, p, 'brute', (f.act === 'down' ? 2 : 1) * (f.trade === 'reeve' ? 1.5 : 1), 8); return; }
   if (f.trade === 'reeve' || twice || w.cry.on) { say(w, f, line(w, 'shove')); wrong(w, p, 'brute', 0.5, 3); } else { f.wary = Math.max(f.wary, 14); say(w, f, line(w, 'shove')); }
@@ -134,5 +136,5 @@ function deed(w: World, p: Player, f: InputFrame) {
 }
 /** Ride somebody down and the street will have something to say. */
 function trample(w: World, p: Player) {
-  if (p.speed < 5.2 || p.up > 0.6) return; for (const f of others(w)) if (up(f) && f.stun <= 0) { const nx = p.x + Math.sin(p.facing) * 0.9, nz = p.z + Math.cos(p.facing) * 0.9; if (Math.min(apart(p, f), Math.hypot(f.x - nx, f.z - nz)) < 0.75) { hurt(w, f, p, 1.2, 3, 1); if (f.trade === 'bandit') rally(w, f as Bandit, p); else wrong(w, p, 'brute', 2, 10); } }
+  if (p.speed < 5.2 || p.up > 0.6) return; for (const f of others(w)) if (up(f) && f.stun <= 0) { const nx = p.x + Math.sin(p.facing) * 0.9, nz = p.z + Math.cos(p.facing) * 0.9; if (Math.min(apart(p, f), Math.hypot(f.x - nx, f.z - nz)) < 0.75) { hurt(w, f, p, 1.2, 3, 1); note(w, 'hit', f, 0, String(p.id)); if (f.trade === 'bandit') rally(w, f as Bandit, p); else wrong(w, p, 'brute', 2, 10); } }
 }

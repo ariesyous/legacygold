@@ -38,7 +38,9 @@ export class Sparks {
         // The pan flashes as well, right by the eye.
         for (let i = 0; i < 3; i++) this.add(SMOKE, [1, 1, 1], x - dx * reach * 0.8, q + 0.1, z - dz * reach * 0.8, [r(0.4), 0.9, r(0.4)], 0.9, 0.07, { grow: 0.35 }); break;
       }
-      case 'cut': case 'slain': for (let i = 0; i < (e.kind === 'slain' ? 16 : 9); i++) { const s = Math.random() * 3.4; this.add(BIT, BLOOD, e.x + r(0.12), y + 1.15 + r(0.2), e.z + r(0.12), [sx * s + r(1.1), 1 + Math.random() * 2, sz * s + r(1.1)], 1 + Math.random() * 1.4, 0.025 + Math.random() * 0.035); } break;
+      case 'cut': case 'slain': for (let i = 0; i < (e.kind === 'slain' ? 16 : 9); i++) { const s = Math.random() * 3.4; this.add(BIT, BLOOD, e.x + r(0.12), y + 1.15 + r(0.2), e.z + r(0.12), [sx * s + r(1.1), 1 + Math.random() * 2, sz * s + r(1.1)], 1 + Math.random() * 1.4, 0.025 + Math.random() * 0.035); }
+        // The dead leave a mark on the ground that stays a while.
+        if (e.kind === 'slain') for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, d = Math.random() * 0.75; this.add(BIT, BLOOD, e.x + Math.sin(a) * d, y + 0.5, e.z + Math.cos(a) * d, [0, 0, 0], 26 + Math.random() * 14, 0.06 + Math.random() * 0.07); } break;
       case 'hit': if (e.n === 2 || e.n === 4) for (let i = 0; i < 12; i++) this.add(BIT, BLOOD, e.x, y + 1.65, e.z, [sx * 3 * Math.random() + r(1.4), 1.5 + Math.random() * 2.4, sz * 3 * Math.random() + r(1.4)], 1.6, 0.03 + Math.random() * 0.03); break;
       case 'counter': { const x = e.x - sx * 0.6, z = e.z - sz * 0.6; this.add(GLOW, PALE, x, y + 1.4, z, [0, 0, 0], 0.09, 0.3); this.light(x, y + 1.4, z, 0.5, 0.12); for (let i = 0; i < 16; i++) this.add(GLOW, i % 2 ? PALE : FIRE, x, y + 1.4, z, [r(4), r(3) + 1, r(4)], 0.14 + Math.random() * 0.22, 0.022, { fall: 9 }); break; }
       case 'stuck': if (e.n >= 1) for (let i = 0; i < 5; i++) this.add(SMOKE, [1, 1, 1], e.x, (w.arrows.find((a) => a.x === e.x && a.z === e.z)?.y ?? y + 0.1), e.z, [r(0.8), 0.6 + r(0.4), r(0.8)], 0.6, 0.06, { grow: 0.3 }); break;
@@ -48,7 +50,10 @@ export class Sparks {
       default: break;
     }
   }
-  update(dt: number) {
+  private dizzy = 0;
+  update(dt: number, w: World) {
+    // Stars round the head of anybody who will be getting up again.
+    if ((this.dizzy -= dt) < 0) { this.dizzy = 0.07; const me = w.players[0]; for (const f of [...w.folk, ...w.bandits]) if (f.act === 'down' && !f.dead && !f.inside && Math.hypot(f.x - me.x, f.z - me.z) < 28) for (let i = 0; i < 2; i++) { const a = w.tick * 0.075 + i * Math.PI + f.id, x = f.x - Math.sin(f.facing) * 0.95, z = f.z - Math.cos(f.facing) * 0.95; this.add(GLOW, PALE, x + Math.sin(a) * 0.3, footing(x, z) + 0.55 + Math.sin(a * 2) * 0.05, z + Math.cos(a) * 0.3, [0, 0, 0], 0.2, 0.04); } }
     for (const f of this.flash) f.t += dt; this.flash = this.flash.filter((f) => f.t < f.life);
     for (const b of this.bits) {
       b.t += dt; const k = Math.exp(-dt * b.drag); b.vx *= k; b.vz *= k; b.vy = b.vy * k - b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.size += b.grow * dt; if (b.kind === SMOKE) b.vy += 0.22 * dt;
