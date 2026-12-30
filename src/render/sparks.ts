@@ -11,7 +11,7 @@ const MOST = 260;
 /** Smoke hangs, bits fall, and glow shines whatever the hour. */
 const SMOKE = 0, BIT = 1, GLOW = 2;
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; size: number; grow: number; kind: number; c: V; fall: number; drag: number }
-const BLOOD: V = [0.36, 0.02, 0.02], DUST: V = [0.3, 0.23, 0.16], PALE: V = [3.2, 2.7, 2.1], FIRE: V = [4.4, 2.2, 0.7];
+const BLOOD: V = [0.36, 0.02, 0.02], DUST: V = [0.3, 0.23, 0.16], PALE: V = [3.2, 2.7, 2.1], /** Pale blue, because only gold is gold. */ STAR: V = [2.6, 3, 3.6], FIRE: V = [4.4, 2.2, 0.7];
 const r = (k = 1) => (Math.random() - 0.5) * 2 * k;
 
 /** Blood, powder smoke, flashes and dust: things that happen once and are gone. Only for looking at, so chance is welcome here. */
@@ -53,7 +53,7 @@ export class Sparks {
   private dizzy = 0;
   update(dt: number, w: World) {
     // Stars round the head of anybody who will be getting up again.
-    if ((this.dizzy -= dt) < 0) { this.dizzy = 0.07; const me = w.players[0]; for (const f of [...w.folk, ...w.bandits, ...w.law]) if (f.act === 'down' && !f.dead && !f.inside && Math.hypot(f.x - me.x, f.z - me.z) < 28) for (let i = 0; i < 2; i++) { const a = w.tick * 0.075 + i * Math.PI + f.id, x = f.x - Math.sin(f.facing) * 0.95, z = f.z - Math.cos(f.facing) * 0.95; this.add(GLOW, PALE, x + Math.sin(a) * 0.3, footing(x, z) + 0.55 + Math.sin(a * 2) * 0.05, z + Math.cos(a) * 0.3, [0, 0, 0], 0.2, 0.04); } }
+    if ((this.dizzy -= dt) < 0) { this.dizzy = 0.07; const me = w.players[0]; for (const f of [...w.folk, ...w.bandits, ...w.law]) if (f.act === 'down' && !f.dead && !f.inside && Math.hypot(f.x - me.x, f.z - me.z) < 28) for (let i = 0; i < 3; i++) { const a = w.tick * 0.06 + (i * Math.PI * 2) / 3 + f.id, x = f.x - Math.sin(f.facing) * 0.95, z = f.z - Math.cos(f.facing) * 0.95; this.add(GLOW, STAR, x + Math.sin(a) * 0.4, footing(x, z) + 0.7 + Math.sin(a * 2) * 0.06, z + Math.cos(a) * 0.4, [0, 0, 0], 0.2, 0.085); } }
     for (const f of this.flash) f.t += dt; this.flash = this.flash.filter((f) => f.t < f.life);
     for (const b of this.bits) {
       b.t += dt; const k = Math.exp(-dt * b.drag); b.vx *= k; b.vz *= k; b.vy = b.vy * k - b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.size += b.grow * dt; if (b.kind === SMOKE) b.vy += 0.22 * dt;
