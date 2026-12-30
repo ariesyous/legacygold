@@ -1,15 +1,15 @@
 /** Steel and arrows: who they reach, what they do, and what happens to the dead. */
 import { ahead, aloft, apart, lying, open, settle, shot, stops, towards, turnTo, walk } from './bodies';
-import { AIRBORNE, ARMS, BANG, BLADES, COUNTER, GUNS, HEAD, RECALL, SHOT, STRIKE, WAKE } from './feel';
+import { AIRBORNE, ARMS, BANG, BLADES, COUNTER, GUNS, HEAD, LOCK, POUCH, RECALL, SHOT, SHOTS, STRIKE, WAKE } from './feel';
 import { rally, stout } from './bandits';
 import { caught, quiet, shove, wrong } from './crime';
 import { act, BODY, bury, dig, live, place, rouse } from './folk';
 import { newDay } from './jobs';
 import { dismount, horseOf } from './horse';
-import { charge, LAW, recall, seals, victim } from './law';
+import { charge, LAW, recall, seals, tidings, victim } from './law';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
-import { beyond, footing, placeAt, START } from './town';
+import { beyond, footing, placeAt, START, townOf } from './town';
 import { scare, strike } from './wild';
 import { type Bandit, type Body, clamp, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
@@ -17,6 +17,9 @@ import { type Bandit, type Body, clamp, type Folk, type InputFrame, type Person,
 export const WHOLE = 10, QUIVER = 12;
 /** How many arrows they can carry. */
 export const room = (p: Player) => (p.kit.quiver ? 50 : 30);
+export const pouch = (p: Player) => (p.kit.pouch ? POUCH : SHOTS);
+/** Seconds it takes to load a gun. */
+export const ramming = (p: Player, kind: 'pistol' | 'long') => GUNS[kind].reload * (p.kit.lock ? LOCK : 1);
 const isPlayer = (o: Person): o is Player => 'purse' in o;
 /** Everybody a blade could reach. */
 export const others = (w: World): Folk[] => [...w.folk, ...w.bandits, ...w.law].filter((f) => !f.inside && !f.dead);
@@ -25,7 +28,7 @@ export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (w.
 export function makePlayer(id: number, look: number): Player {
   return {
     id, look, x: START.x, z: START.z, px: START.x, pz: START.z, facing: START.facing, pf: START.facing, speed: 0, gone: 0, up: 0, vy: 0, name: 'You', act: 'none', t: 0, grit: 5, stun: 0, horse: 0, said: '', sayT: 0,
-    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, kit: { lantern: false, quiver: false, saddle: false }, jobs: [], heard: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, shot: SHOT, loaded: { pistol: GUNS.pistol.holds, long: GUNS.long.holds }, load: 0, aim: false, hip: 0, kick: 1, want: 0, roll: 0, wind: 0, guard: 0, rx: 0, rz: 0, vx: 0, vz: 0, swing: 0, more: false, cut: 0, warned: 0, price: [0, 0], stared: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
+    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, kit: { lantern: false, quiver: false, saddle: false, pouch: false, lock: false }, jobs: [], heard: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, shot: SHOT, loaded: { pistol: GUNS.pistol.holds, long: GUNS.long.holds }, load: 0, aim: false, hip: 0, kick: 1, want: 0, roll: 0, wind: 0, guard: 0, rx: 0, rz: 0, vx: 0, vz: 0, swing: 0, more: false, cut: 0, warned: 0, price: [0, 0], news: [], stared: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
   };
 }
 
@@ -160,7 +163,7 @@ export function ranged(w: World, p: Player, f: InputFrame): boolean {
   }
   const g = GUNS[kind!]; if (p.aim || go) point(w, p, f, g.speed, FALL);
   if (p.load > 0) { p.load -= STEP; if (go && p.loaded[kind!] > 0) p.load = 0; else if (p.load <= 0) { const n = Math.min(g.holds - p.loaded[kind!], p.shot); p.load = 0; p.loaded[kind!] += n; p.shot -= n; note(w, 'ready', p); } }
-  else if (p.shot > 0 && p.cool <= 0 && p.loaded[kind!] < g.holds && (f.reload || !p.loaded[kind!])) { p.load = g.reload; note(w, 'ram', p, kind === 'long' ? 2 : 1); }
+  else if (p.shot > 0 && p.cool <= 0 && p.loaded[kind!] < g.holds && (f.reload || !p.loaded[kind!])) { p.load = ramming(p, kind!); note(w, 'ram', p, kind === 'long' ? 2 : 1); }
   if (go && p.cool <= 0 && p.load <= 0) {
     p.want = 0; if (!p.loaded[kind!]) { p.cool = 0.35; note(w, 'click', p, 1, p.shot ? '' : 'No shot left'); return p.aim; }
     const off = (p.aim ? g.aimed : g.hip) + p.speed * g.run * (p.aim ? 0.4 : 1) + (aloft(p) ? AIRBORNE : 0); loose(w, p, p.ay + range(w, -off, off), p.ap + range(w, -off, off), g.speed, g.harm, g); p.loaded[kind!]--; p.cool = g.wait; p.hip = 0.45; p.kick = 0; bang(w, p, kind === 'long');
@@ -219,7 +222,7 @@ export function morning(w: World, all: boolean) {
   for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = 0; f.spot = -1; }
   for (const f of w.folk) if (!f.dead) place(w, f);
   for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === 2) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }
-  for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
+  for (const p of w.players) tidings(w, p, night * 20); for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
 }
 
 /** The end of one stranger and the arrival of the next, some time the following morning. */
@@ -227,7 +230,7 @@ export function another(w: World, p: Player, taken: boolean) {
   const where = placeAt(p.x, p.z), at = /^[A-Z]/.test(where) && !/^(The|Back) /.test(where) ? `at ${where}` : `by ${where.replace(/^The /, 'the ').replace(/^Back/, 'the back')}`;
   const s = taken ? `Taken for the murder of ${p.deeds.victim}. The town does not wait long over such things.` : `Killed by ${p.by}, ${at}.`;
   w.tale = p.deeds.folk ? { kind: 'murder', victim: p.deeds.victim } : p.deeds.bandits > 2 ? { kind: 'hero', victim: '' } : { kind: 'none', victim: '' };
-  if (p.horse) dismount(w, p); p.jobs = []; dig(w, 'A stranger'); morning(w, true);
+  if (p.horse) dismount(w, p); p.jobs = []; dig(w, 'A stranger', townOf(p.x, p.z)); morning(w, true);
   // What they had stays where they fell, unless the law has it. Two days, and then somebody else has been past.
   if (!taken && (p.purse || p.venison || p.arrows || Object.values(p.kit).some(Boolean))) w.packs.push({ owner: p.id, x: p.x, z: p.z, purse: p.purse, arrows: p.arrows, shot: p.shot, venison: p.venison, kit: { ...p.kit }, left: 960 });
   const fresh = makePlayer(p.id, p.look + 1); for (const q of w.players) if (q !== p && Math.hypot(q.x - fresh.x, q.z - fresh.z) < 1) fresh.x += 1.2; Object.assign(p, fresh); p.px = p.x; note(w, 'died', p, taken ? 1 : 0, s);

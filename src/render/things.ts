@@ -6,16 +6,20 @@ import { footing, ground } from '../sim/town';
 import { lostAt } from '../sim/jobs';
 import type { World } from '../sim/types';
 import type { Player } from '../sim/types';
+import { CARTER } from '../sim/horse';
 import { Geo, Kind } from './geo';
+import { wagon } from './models/props';
 import { T } from './textures';
 
-const MOST = 24;
+const MOST = 48;
+/** From the middle of the horse to the middle of the cart. */
+const SHAFT = 3.1;
 /** A lantern hangs at the left hip, or from the saddle, and is lit when it is needed. */
 export const lampLit = (w: World) => (p: Player) => p.kit.lantern && !p.dead && (w.sky.hour > 17.8 || w.sky.hour < 6.4);
 export const lampAt = (p: Player) => ({ x: p.x - Math.cos(p.facing) * 0.42 + Math.sin(p.facing) * 0.12, z: p.z + Math.sin(p.facing) * 0.42 + Math.cos(p.facing) * 0.12, y: footing(p.x, p.z) + p.up + (p.horse ? 1.55 : 0.82) });
 /** Small things that come and go: vegetables and arrows in flight, gold on the ground, new graves, and the sweep of a blade. */
 export class Things {
-  readonly meshes: Mesh[]; private at: Float32Array[];
+  readonly meshes: Mesh[]; private at: Float32Array[]; private tow = { x: 1e5, z: 0 };
   constructor(scene: Scene, mat: ShaderMaterial) {
     const cabbage = new Geo(), turnip = new Geo(), egg = new Geo(), gold = new Geo();
     cabbage.ball(0, 0, 0, 0.15, 0.13, 0.15, { c: 0x7d9a52, t: T.cloth }, { n: 7, rough: 0.3 }); turnip.ball(0, 0, 0, 0.11, 0.11, 0.11, { c: 0xb06a7a, t: T.skin }, { n: 7 }); turnip.cyl(0, 0.14, 0, 0.03, 0.05, 0.12, 5, { c: 0x6f8a4a }); egg.ball(0, 0, 0, 0.06, 0.08, 0.06, { c: 0xe0d8c4, t: T.skin }, { n: 6 });
@@ -29,10 +33,12 @@ export class Things {
     lantern.box(0, 0, 0, 0.13, 0.17, 0.13, { c: 0xff7e36, k: Kind.flame }); for (const y of [-0.11, 0.11]) lantern.box(0, y, 0, 0.19, 0.04, 0.19, iron); lantern.box(0, 0.19, 0, 0.03, 0.12, 0.03, iron);
     // A ball is far too fast to see, so what is drawn is the streak it leaves.
     const streak = new Geo(); streak.box(0, 0, -1.4, 0.035, 0.035, 2.8, { c: 0xe6e0d2, k: Kind.flame });
-    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
+    const cart = new Geo(); wagon(cart);
+    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak, cart].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
     this.at = this.meshes.map((m) => { const a = new Float32Array(MOST * 16); m.thinInstanceSetBuffer('matrix', a, 16, false); return a; });
   }
-  update(w: World, time: number) {
+  /** `k` is how far we are between the last step and this one. */
+  update(w: World, k: number, time: number) {
     const put = (kind: number, list: { x: number; y: number; z: number; spin: number }[]) => {
       const a = this.at[kind]; a.fill(0); list.slice(0, MOST).forEach((q, i) => { const s = Math.sin(q.spin), c = Math.cos(q.spin); a.set([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, q.x, q.y, q.z, 1], i * 16); });
       this.meshes[kind].thinInstanceBufferUpdated('matrix');
@@ -54,6 +60,12 @@ export class Things {
     lay(6, w.graves.map((g, i) => ({ x: g.x, y: ground(g.x, g.z), z: g.z, yaw: Math.PI + ((i * 13) % 5 - 2) * 0.05, pitch: 0, roll: 0 })));
     lay(7, [...w.packs, ...w.players.flatMap((p) => p.jobs.filter((j) => j.kind === 'lost' && !j.got).map(lostAt))].map((q) => ({ x: q.x, y: ground(q.x, q.z), z: q.z, yaw: q.x * 3, pitch: 0, roll: 0 })));
     lay(8, w.players.filter(lampLit(w)).map((p) => ({ ...lampAt(p), yaw: p.facing, pitch: 0, roll: 0 })));
+    // The cart goes where it is pulled, and cuts the corners.
+    const h = w.horses.find((q) => q.id === CARTER); if (h) {
+      const x = h.px + (h.x - h.px) * k, z = h.pz + (h.z - h.pz) * k, t = this.tow, far = Math.hypot(x - t.x, z - t.z); if (far > SHAFT + 3) { t.x = x - Math.sin(h.facing) * SHAFT; t.z = z - Math.cos(h.facing) * SHAFT; }
+      const yaw = Math.atan2(x - t.x, z - t.z), d = Math.hypot(x - t.x, z - t.z); if (Math.abs(d - SHAFT) > 0.01) { t.x = x - Math.sin(yaw) * SHAFT; t.z = z - Math.cos(yaw) * SHAFT; }
+      const y = footing(t.x, t.z), up = footing(t.x + Math.sin(yaw), t.z + Math.cos(yaw)) - footing(t.x - Math.sin(yaw), t.z - Math.cos(yaw)); lay(10, [{ x: t.x, y, z: t.z, yaw, pitch: Math.atan2(up, 2), roll: 0 }]);
+    }
     put(3, w.nuggets.filter((n) => n.back <= 0).map((n) => ({ x: n.x, z: n.z, y: ground(n.x, n.z) + n.y, spin: 0 })));
   }
 }

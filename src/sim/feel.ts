@@ -22,6 +22,8 @@ export const GUNS: Record<'pistol' | 'long', Gun> = {
 /** What a blow to the head is multiplied by, and how far down from the top counts as one. */ export const HEAD = { times: 2.5, tall: 0.42 };
 /** Hitting somebody with the wrong end of a gun or a bow. It is still a weapon, so it wounds. */ export const BUTT = { harm: 2, push: 0.7, stun: 0.9 };
 /** Balls carried at the start and at most. */ export const SHOT = 20, SHOTS = 40;
+/** With a bigger pouch, and how much of the usual loading time a better lock takes. */ export const POUCH = 80, LOCK = 0.62;
+/** Seconds for news to get from one town to the other. */ export const TIDINGS = 480;
 /** How far a gun is heard by people and deer, and by a camp. */ export const BANG = 40, WAKE = 60;
 
 /** Everybody else's blow: when they start to show it, when it lands, and when they are done. The counter works between the first two. */

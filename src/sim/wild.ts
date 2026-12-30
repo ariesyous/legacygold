@@ -1,18 +1,22 @@
 /** Deer. They graze in small herds, hear you long before you are close, and do not wait to find out what you want. */
 import { apart, clear, settle, turnTo } from './bodies';
 import { GLADES } from './country';
+import { EAST_GLADES } from './east';
 import { range } from './rng';
 import { note } from './say';
 import { type Body, clamp, type Deer, STEP, type World, wrap } from './types';
 
 export const DEER = 800, BOLT = 8.8;
-const HERDS = GLADES;
+const HERDS = [...GLADES, ...EAST_GLADES], FIRST = 10;
+/** Which glade each of them belongs to. */
+const herd = (i: number) => (i < FIRST ? i % GLADES.length : GLADES.length + ((i - FIRST) % EAST_GLADES.length));
 function fresh(w: World, d: Deer, herd: number) {
   const [hx, hz] = HERDS[herd]; d.hx = hx; d.hz = hz; d.hp = 4; d.dead = d.back = d.speed = d.up = d.vy = 0; d.mode = 'graze'; d.modeT = range(w, 0, 6);
   for (let k = 0; k < 30; k++) { d.x = hx + range(w, -10, 10); d.z = hz + range(w, -10, 10); if (clear(d.x, d.z, 0.6)) break; }
   d.px = d.gx = d.x; d.pz = d.gz = d.z; d.facing = d.pf = range(w, -3, 3);
 }
-export function makeDeer(w: World) { for (let i = 0; i < 10; i++) { const d: Deer = { id: DEER + i, x: 0, z: 0, px: 0, pz: 0, facing: 0, pf: 0, speed: 0, gone: 0, up: 0, vy: 0, hp: 4, dead: 0, back: 0, mode: 'graze', modeT: 0, hx: 0, hz: 0, gx: 0, gz: 0, stag: i % 5 === 0 }; w.deer.push(d); fresh(w, d, i % HERDS.length); } }
+function add(w: World, a: number, b: number) { for (let i = a; i < b; i++) { const d: Deer = { id: DEER + i, x: 0, z: 0, px: 0, pz: 0, facing: 0, pf: 0, speed: 0, gone: 0, up: 0, vy: 0, hp: 4, dead: 0, back: 0, mode: 'graze', modeT: 0, hx: 0, hz: 0, gx: 0, gz: 0, stag: i % 5 === 0 }; w.deer.push(d); fresh(w, d, herd(i)); } }
+export const makeDeer = (w: World) => add(w, 0, FIRST), eastDeer = (w: World) => add(w, FIRST, FIRST + 8);
 
 /** Something sharp has found one. */
 export function strike(w: World, d: Deer, harm: number, by: number) {
@@ -28,7 +32,7 @@ export function run(d: Deer, tx: number, tz: number, pace: number) {
   const x = d.x, z = d.z; d.x += Math.sin(d.facing) * d.speed * STEP; d.z += Math.cos(d.facing) * d.speed * STEP; settle(d, 0.4); const went = Math.hypot(d.x - x, d.z - z); d.gone += went; if (went < d.speed * STEP * 0.3) d.speed *= 0.8;
 }
 function one(w: World, d: Deer) {
-  if (d.dead) { d.dead += STEP; d.back -= STEP; if (d.dead > 400 && d.back <= 0 && w.players.every((p) => apart(p, d) > 90 && Math.hypot(p.x - d.hx, p.z - d.hz) > 90)) fresh(w, d, (d.id - DEER) % HERDS.length); return; }
+  if (d.dead) { d.dead += STEP; d.back -= STEP; if (d.dead > 400 && d.back <= 0 && w.players.every((p) => apart(p, d) > 90 && Math.hypot(p.x - d.hx, p.z - d.hz) > 90)) fresh(w, d, herd(d.id - DEER)); return; }
   let p: Body | null = null, near = 150; for (const q of w.players) if (!q.dead && apart(q, d) < near) { near = apart(q, d); p = q; } if (!p) return;
   // Creeping up on them works, for a while. Hooves never do.
   const ears = p.speed > 6 ? 38 : p.speed > 3.2 ? 27 : p.speed > 0.3 ? 15 : 8;

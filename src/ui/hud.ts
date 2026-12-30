@@ -1,23 +1,28 @@
 import type { View } from '../render/view';
 import { fine } from '../sim/crime';
-import { after, cold, days, DOOR, seals } from '../sim/law';
+import { after, cold, days, DOORS, seals } from '../sim/law';
 import { open } from '../sim/bodies';
-import { CALLED, GUNS } from '../sim/feel';
-import { coming, gunOf, WHOLE } from '../sim/fight';
+import { CALLED } from '../sim/feel';
+import { coming, gunOf, ramming, WHOLE } from '../sim/fight';
 import { left } from './wheel';
 import { SIGNS } from '../sim/country';
+import { EAST_SIGNS } from '../sim/east';
+import { homeOf } from '../sim/folk';
 import { HOLD } from '../sim/hero';
 import { brief } from '../sim/jobs';
-import { footing, placeAt } from '../sim/town';
+import { footing, placeAt, townOf, TOWNS } from '../sim/town';
 import type { Ev, Person, World } from '../sim/types';
 import { clock } from './panel';
 
 const $ = (id: string) => document.getElementById(id)!;
 const text = (e: HTMLElement, s: string) => { if (e.textContent !== s) e.textContent = s; };
+const POSTED = [...SIGNS, ...EAST_SIGNS];
 const pence = (n: number) => (n === 1 ? '1 penny' : `${n} pence`);
 
 /** What each seal is called, and what is said when it is stamped. */
 const AFTER = ['', 'Hue and cry', "The reeve's men", 'A posse', 'Bounty hunters', "The king's riders"], SENT = ['', '', 'They have drawn on you', 'A posse is riding out', 'Bounty hunters are coming, and dogs', "The king's riders have your name"];
+const keeps = (p: { x: number; z: number }) => (townOf(p.x, p.z) ? 'The watch keeps' : 'The reeve keeps');
+const watch = (w: World) => w.cry.town === 1;
 const hunting = (w: World) => { const n = seals(w) > 2 ? after(w) : w.cry.voices; return n === 1 ? 'one' : String(n); };
 
 /** Words on top of the picture: where you are, what you could do, what people are saying, and how much trouble you are in. */
@@ -41,12 +46,12 @@ export class Hud {
     if (e.kind === 'click' && e.s && e.who === this.world.players[0].id) this.note(e.s);
     // What just landed: a tick, a bright one for the head, a red one if that was the end of them, and a pale ring if they will get up again.
     if (e.kind === 'hit' && e.s === String(this.world.players[0].id)) { const t = $('tick'); t.className = ''; void t.offsetWidth; t.className = `on${e.n === 0 ? ' out' : e.n % 2 === 0 ? ' head' : ''}${e.n > 2 ? ' kill' : ''}`; }
-    const owed = this.world.players[0].price[0];
-    if (e.kind === 'away') this.note(owed ? `They have lost you, but there is ${pence(owed)} on your head` : 'They have lost you');
+    const me = this.world.players[0], owed = me.price[this.world.cry.on ? this.world.cry.town : townOf(me.x, me.z)];
+    if (e.kind === 'away') this.note(owed ? `They have lost you, but there is ${pence(owed)} on your head in ${TOWNS[townOf(me.x, me.z)].name}` : 'They have lost you');
     if (e.kind === 'wanted') { const s = $('seals'); s.classList.remove('up'); void s.offsetWidth; s.classList.add('up'); if (SENT[e.n]) this.note(SENT[e.n]); }
-    if (e.kind === 'jailed') fall(e.s.startsWith('Handed') ? 'Time served' : 'Taken', `${e.s}.${e.n ? ` The reeve keeps your ${pence(e.n)}.` : ''} Nobody is looking for you now.`, 3);
+    if (e.kind === 'jailed') fall(e.s.startsWith('Handed') ? 'Time served' : 'Taken', `${e.s}.${e.n ? ` ${keeps(me)} your ${pence(e.n)}.` : ''} ${TOWNS[townOf(me.x, me.z)].name} has no more business with you.`, 3);
     if (e.kind === 'free') this.note('Let that be a lesson');
-    if (e.kind === 'caught') fall('Taken', e.n ? `${e.s}. The reeve keeps your ${pence(e.n)}, and the street keeps you a while.` : `${e.s}. You have no purse to take, so the street will have to do.`, 1.7);
+    if (e.kind === 'caught') fall('Taken', e.n ? `${e.s}. ${keeps(me)} your ${pence(e.n)}, and the street keeps you a while.` : `${e.s}. You have no purse to take, so the street will have to do.`, 1.7);
   }
   frame(k: number, dt: number, key: string, strike = 'F') {
     const w = this.world, me = w.players[0], s = this.view.shot;
@@ -55,12 +60,12 @@ export class Hud {
     const hurt = me.hp < WHOLE && !me.dead; $('health').hidden = !hurt; if (hurt) { $('healthBar').style.transform = `scaleX(${Math.max(0, me.hp / WHOLE)})`; $('health').classList.toggle('low', me.hp < 3.5); }
     // A dot for where a shot from the hip goes, and a cross that closes in while you aim.
     const has = me.out ? me.arm : 'none', gun = gunOf(me), far = !!gun || has === 'bow', c0 = $('cross'), busy = !!me.dead || me.stocks > 0 || me.roll > 0; c0.hidden = busy || this.view.look.id !== 'behind' || (!me.aim && !far && !this.view.hand); c0.classList.toggle('aim', me.aim && far); c0.classList.toggle('full', !me.load && (has !== 'bow' || me.pull > 0.7));
-    const ammo = far ? `${CALLED[has]} ${me.load > 0 ? 'loading' : left(me, me.arm)}` : has === 'none' ? '' : CALLED[has]; $('arrows').hidden = !ammo; text($('arrows'), ammo); $('load').hidden = !(me.load > 0); if (gun && me.load > 0) $('load').style.setProperty('--p', String(1 - me.load / GUNS[gun].reload));
+    const ammo = far ? `${CALLED[has]} ${me.load > 0 ? 'loading' : left(me, me.arm)}` : has === 'none' ? '' : CALLED[has]; $('arrows').hidden = !ammo; text($('arrows'), ammo); $('load').hidden = !(me.load > 0); if (gun && me.load > 0) $('load').style.setProperty('--p', String(1 - me.load / ramming(me, gun)));
     // Now is the moment to answer a blow.
     const f0 = me.dead || me.horse ? undefined : coming(w, me), now = $('now'), at0 = f0 && s.project([f0.x, footing(f0.x, f0.z) + 2.5, f0.z]); now.hidden = !at0 || at0.d < 0.5; $('hitB').classList.toggle('now', !!f0); if (at0 && !now.hidden) { text(now, strike); now.style.transform = `translate(${Math.round(Math.min(0.92, Math.max(-0.92, at0.x)) * innerWidth / 2 + innerWidth / 2)}px,${Math.round(Math.max(60, (0.5 - at0.y * 0.5) * innerHeight))}px) translate(-50%,-50%)`; }
     const g = w.graves.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 1.7)?.name ?? ''; if (g !== this.grave) { this.grave = g; if (g) this.note(`Here lies ${g}`); }
-    const post = SIGNS.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 3.4)?.text ?? ''; if (post !== this.sign) { this.sign = post; if (post) this.note(post); }
-    const reads = me.price[0] > 0 && !w.cry.on && !me.offer && Math.hypot(me.x - DOOR[0], me.z - DOOR[1]) < 5; if (reads !== this.poster) { this.poster = reads; if (reads) this.note(`Wanted: a stranger in a wide hat, ${pence(me.price[0])}. Pay at this door, or serve ${days(me.price[0]) === 1 ? 'a night' : `${days(me.price[0])} nights`}`); }
+    const post = POSTED.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 3.4)?.text ?? ''; if (post !== this.sign) { this.sign = post; if (post) this.note(post); }
+    const door = DOORS.findIndex(([x, z]) => Math.hypot(me.x - x, me.z - z) < 5), known = me.price[door] ?? 0, reads = known > 0 && !w.cry.on && !me.offer; if (reads !== this.poster) { this.poster = reads; if (reads) this.note(`Wanted: a stranger in a wide hat, ${pence(known)}. Pay at this door, or serve ${days(known) === 1 ? 'a night' : `${days(known)} nights`}`); }
     // Speech first, then whoever is close enough to know by name.
     const list = [...w.folk, ...w.bandits, ...w.law].filter((f) => !f.inside || f.sayT > 0).map((f) => ({ f: f as Person, d: Math.hypot(f.x - me.x, f.z - me.z), loud: f.mode !== 'live' })).filter((q) => (q.f.sayT > 0 && q.d < (q.loud ? 30 : 15)) || q.d < (q.f.dead ? 1.5 : 3)).sort((a, b) => +(b.f.sayT > 0) - +(a.f.sayT > 0) || a.d - b.d);
     const used: { x: number; y: number; w: number; h: number }[] = []; let i = 0;
@@ -74,7 +79,7 @@ export class Hud {
     for (; i < this.tags.length; i++) this.tags[i].box.hidden = true;
     // A light square is work on offer. A dark one is somebody you already have business with.
     let n = 0; for (const f of w.cry.on ? [] : w.folk) {
-      if (f.inside || f.dead || n >= this.marks.length) continue; const due = me.jobs.some((j) => j.kind === 'parcel' ? j.to === f.id : j.kind === 'bounty' ? j.got && f.trade === 'reeve' : j.kind === 'lost' ? j.got && j.from === f.id : j.kind === 'debt' && (j.got ? j.from : j.to) === f.id); if (!due && !w.jobs.some((j) => j.from === f.id)) continue;
+      if (f.inside || f.dead || n >= this.marks.length) continue; const due = me.jobs.some((j) => j.kind === 'parcel' ? j.to === f.id : j.kind === 'bounty' ? j.got && f.trade === 'reeve' && homeOf(f) === homeOf({ id: j.from }) : j.kind === 'lost' ? j.got && j.from === f.id : j.kind === 'debt' && (j.got ? j.from : j.to) === f.id); if (!due && !w.jobs.some((j) => j.from === f.id)) continue;
       const d = Math.hypot(f.x - me.x, f.z - me.z); if (d > 45 || (d < 4.5 && f.sayT > 0) || !open(me.x, me.z, f.x, f.z)) continue; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + f.up + (f.act === 'sit' ? 2.15 : 2.55), z]); if (p.d < 0.5 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue;
       const m = this.marks[n++]; m.hidden = false; m.classList.toggle('due', due); m.style.opacity = String(d > 30 ? (45 - d) / 15 : 1); m.style.transform = `translate(${Math.round((p.x * 0.5 + 0.5) * innerWidth)}px,${Math.round((0.5 - p.y * 0.5) * innerHeight) - (d < 4.5 ? 14 : 0)}px) rotate(45deg) scale(${d < 12 ? 1 : 0.75})`;
     }
@@ -82,10 +87,10 @@ export class Hud {
     const c = w.cry, cry = $('cry'), n5 = seals(w); $('seals').hidden = !c.on; if (n5 !== this.lit) { this.lit = n5; [...$('seals').children].forEach((e, i) => e.classList.toggle('on', i < n5)); $('seals').setAttribute('aria-label', `Wanted, ${n5} of 5`); } cry.hidden = !(c.on || me.stocks > 0);
     if (me.stocks > 0) { text($('cryName'), 'In the stocks'); text($('cryText'), `Let out in ${Math.ceil(me.stocks)} seconds`); $('cryBar').style.transform = `scaleX(${me.stocks / (me.term || 1)})`; }
     else if (c.on) {
-      text($('cryName'), AFTER[n5]); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : away ? 'Out of sight. Stay hidden' : `${hunting(w)} after you, ${c.blood > 1 || seals(w) > 2 || !c.voices ? 'and no fine will do' : `fine ${pence(fine(w))}`}`);
+      text($('cryName'), n5 === 2 && watch(w) ? 'The watch' : AFTER[n5]); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : away ? 'Out of sight. Stay hidden' : `${hunting(w)} after you, ${c.blood > 1 || seals(w) > 2 || !c.voices ? 'and no fine will do' : `fine ${pence(fine(w))}`}`);
       $('cryBar').style.transform = `scaleX(${me.held > 0 ? me.held : away ? 1 - c.lost / cold(w) : 1})`;
     }
     cry.classList.toggle('held', me.held > 0); cry.classList.toggle('away', c.lost > 1 && me.stocks <= 0);
-    if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); $('price').hidden = !me.price[0]; text($('price'), `${pence(me.price[0])} on your head`); const j = me.jobs[me.jobs.length - 1]; $('task').hidden = !j; if (j) text($('task'), `${brief(w, me, j)}${me.jobs.length > 1 ? `, and ${me.jobs.length - 1} more` : ''}`); }
+    if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); const here = townOf(me.x, me.z), there = me.price[1 - here]; $('price').hidden = !me.price[here] && !there; text($('price'), me.price[here] ? `${pence(me.price[here])} on your head${there ? ', and more across the river' : ''}` : `${pence(there)} on your head in ${TOWNS[1 - here].name}`); const j = me.jobs[me.jobs.length - 1]; $('task').hidden = !j; if (j) text($('task'), `${brief(w, me, j)}${me.jobs.length > 1 ? `, and ${me.jobs.length - 1} more` : ''}`); }
   }
 }

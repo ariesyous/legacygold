@@ -1,5 +1,5 @@
 /** Every sound is made here out of noise and simple waves. Nothing is recorded, and nothing is downloaded. */
-import { BUILDINGS, CREEK, footing, PROPS, shore } from '../sim/town';
+import { BUILDINGS, CREEK, footing, outOf, PROPS, shore } from '../sim/town';
 import { clamp, type Ev, type World } from '../sim/types';
 
 const TAVERN = BUILDINGS.find((b) => b.kind === 'tavern')!, FIRES = PROPS.filter((p) => p.kind === 'brazier');
@@ -47,7 +47,7 @@ export class Audio {
   hear(e: Ev, w: World) {
     if (!this.c || this.muted || this.c.state !== 'running') return; const far = { shout: 70, bell: 160, horn: 400, bark: 80, bite: 20, whistle: 90, neigh: 80, hoof: 45, clink: 48, say: 13, thud: 26, fall: 26, splat: 30, cut: 34, slash: 22, stab: 18, steel: 26, bang: 260, ram: 20, ready: 20, click: 20, counter: 40, roll: 20, glint: 16, loose: 34, stuck: 30, slain: 40 }[e.kind as string] ?? 24, { k, p } = this.place(e.x, e.z, far); if (k < 0.004 && !['caught', 'jailed', 'wanted', 'free', 'away', 'coin', 'died', 'hit', 'last'].includes(e.kind)) return; const r = 0.92 + Math.random() * 0.16;
     switch (e.kind) {
-      case 'step': { const g = this.to(k * (0.12 + e.n * 0.16), p), boards = footing(e.x, e.z) > 0.12 && Math.hypot(e.x, e.z) < 75; if (boards) this.tone(g, 'sine', 170 * r, 90, 0.07, 1.2); this.puff(g, 'lowpass', (boards ? 1500 : 800) * r, 200, 0.09, 1); break; }
+      case 'step': { const g = this.to(k * (0.12 + e.n * 0.16), p), boards = footing(e.x, e.z) > 0.12 && outOf(e.x, e.z) < 75; if (boards) this.tone(g, 'sine', 170 * r, 90, 0.07, 1.2); this.puff(g, 'lowpass', (boards ? 1500 : 800) * r, 200, 0.09, 1); break; }
       case 'hoof': { const g = this.to(k * (0.25 + e.n * 0.5), p); this.tone(g, 'sine', 150 * r, 55, 0.09, 1.1); this.puff(g, 'lowpass', 1300 * r, 260, 0.07, 0.7); this.tone(g, 'sine', 135 * r, 55, 0.08, 0.8, 0.075 + Math.random() * 0.02); break; }
       case 'splash': { const g = this.to(k * 0.5, p); this.puff(g, 'bandpass', 1500 * r, 500, 0.22, 1); this.puff(g, 'highpass', 2600, 1800, 0.12, 0.3, 0.05); break; }
       case 'whistle': { const g = this.to(k * 0.22, p); this.tone(g, 'sine', 1500, 2350, 0.18, 1, 0, 0.03); this.tone(g, 'sine', 2300, 1650, 0.32, 1, 0.24, 0.03); this.puff(g, 'bandpass', 2000, 2200, 0.45, 0.25, 0, 6); break; }
@@ -101,7 +101,7 @@ export class Audio {
   around(w: World, ears: Ears) {
     this.ears = ears; if (!this.c || this.muted) return; const c = this.c, s = w.sky, { x, z } = ears, me = w.players[0];
     const set = (n: string, k: number, p = 0) => { this.beds[n].gain.gain.setTargetAtTime(k, c.currentTime, 0.25); this.beds[n].pan!.pan.setTargetAtTime(p, c.currentTime, 0.2); };
-    const out = clamp((Math.hypot(x, z) - 55) / 60, 0, 1), light = clamp((s.hour - 5.2) * 0.8, 0, 1) * clamp((19.5 - s.hour) * 0.8, 0, 1), day = light * (1 - s.rain) * (1 - s.fog * 0.6);
+    const out = clamp((outOf(x, z) - 55) / 60, 0, 1), light = clamp((s.hour - 5.2) * 0.8, 0, 1) * clamp((19.5 - s.hour) * 0.8, 0, 1), day = light * (1 - s.rain) * (1 - s.fog * 0.6);
     set('wind', 0.05 + out * 0.09 + s.rain * 0.05 - s.fog * 0.03); set('rain', s.rain * 0.075); set('roof', s.rain * 0.05); const wet = Math.max(0, shore(x, z) - CREEK), gx = shore(x + 1, z) - shore(x - 1, z), gz = shore(x, z + 1) - shore(x, z - 1), gl = Math.hypot(gx, gz) || 1, cr = this.place(x - (gx / gl) * wet, z - (gz / gl) * wet, 34); set('creek', cr.k * 0.13, cr.p);
     set('rush', me.horse ? clamp((me.speed - 5) / 6, 0, 1) * 0.11 : 0);
     const fire = FIRES.map((f) => ({ f, ...this.place(f.x, f.z, 13) })).sort((a, b) => b.k - a.k)[0]; set('fire', fire.k * 0.1, fire.p); if (fire.k > 0.03) this.every('crackle', 0.16, () => this.puff(this.to(fire.k * 0.4, fire.p), 'bandpass', 1500 + Math.random() * 2200, 1200, 0.025, 1, 0, 2));

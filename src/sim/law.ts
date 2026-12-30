@@ -1,14 +1,14 @@
 /** What the law sends after you. The more you kill, the more of them come, and the price on your head stays when they have gone. */
 import { ahead, apart, clear, lying, open, sees, shot, sight, towards, turnTo, walk } from './bodies';
 import { hush, takeUp } from './crime';
-import { LAWMEN, NOTED, PRICE_OF, WANTED } from './feel';
+import { LAWMEN, NOTED, PRICE_OF, TIDINGS, WANTED } from './feel';
 import { assail, loose, mend, morning, snipe, WHOLE, wound } from './fight';
-import { act, rouse, somebody } from './folk';
+import { act, homeOf, rouse, somebody } from './folk';
 import { dismount, drive, driveTo, horseOf, mount } from './horse';
 import { go } from './paths';
 import { nextRandom, pick, range } from './rng';
 import { line, note, say } from './say';
-import { BUILDINGS, doorstep, fence, footing, inside, offRoad, wading } from './town';
+import { BUILDINGS, doorstep, fence, footing, inside, offRoad, outOf, TOWNS, wading } from './town';
 import { run as hound } from './wild';
 import { type Arm, clamp, type Deer, type Folk, type Horse, type Officer, type Player, STEP, type Trade, type World, wrap } from './types';
 
@@ -27,8 +27,9 @@ const NAMES: Record<Sent, string[]> = {
 };
 /** Out of the world, where nothing is drawn. */
 const FAR = 9999;
-/** The reeve's own door, where a price is paid or served. */
-export const DOOR = doorstep(BUILDINGS[1]);
+/** The reeve's own door and the watch house, where a price is paid or served. */
+const HOUSES = [BUILDINGS[1], BUILDINGS[24]];
+export const DOORS = HOUSES.map(doorstep);
 export const isLaw = (t: Trade) => t === 'reeve' || t === 'posse' || t === 'hunter' || t === 'rider';
 const away = (o: { inside: boolean; dead: number }) => o.inside || o.dead > 0;
 
@@ -91,7 +92,7 @@ export const after = (w: World) => out(w).length + w.dogs.filter((d) => loosed(d
 function muster(w: World) {
   const c = w.cry, p = w.players.find((q) => q.id === c.who); if (!c.on || !p || p.dead || p.stocks) return;
   let n = seals(w); c.rise = Math.max(0, c.rise - STEP); if (n > 1 && n < 5 && c.kills >= WANTED.kills[n + 1] && c.rise <= 0) n++;
-  if (n > c.level) { c.level = n; if (n > 2) c.rise = WANTED.rise; note(w, 'wanted', p, n); if (n > 2) c.next = Math.min(c.next || 99, WANTED.first); }
+  if (n > c.level) { c.level = n; if (n > 2) c.rise = WANTED.rise; note(w, 'wanted', p, n); if (n > 2) c.next = Math.min(c.next || 99, WANTED.first); if (n > 4) { for (const q of p.news) p.price[q.to] += q.pence; p.news = []; } }
   // Those who came for less are told to leave it to the ones who come for more.
   if (n > 3) { for (const o of out(w)) if (o.trade === 'posse' || (n > 4 && o.trade === 'hunter')) { o.mode = 'flee'; o.modeT = 0; o.act = o.horse ? 'ride' : 'none'; } if (n > 4) for (const d of w.dogs) if (loosed(d)) d.mode = 'graze'; }
   if (n < 3 || (c.next -= STEP) > 0) return; c.next = WANTED.again;
@@ -188,38 +189,49 @@ function dog(w: World, d: Deer) {
 /** The road is no safer than the town, for somebody worth the ride. */
 function roads(w: World) {
   if (w.hunt > 0) w.hunt -= STEP; if (w.cry.on || w.hunt > 0 || nextRandom(w) > STEP / 30) return;
-  const p = w.players.find((q) => !q.dead && !q.stocks && worth(q) > NOTED.hunted && Math.hypot(q.x, q.z) > 95); if (!p || w.bandits.some((b) => b.mode === 'chase' && !b.dead && apart(b, p) < 60)) return;
+  const p = w.players.find((q) => !q.dead && !q.stocks && worth(q) > NOTED.hunted && outOf(q.x, q.z) > 95); if (!p || w.bandits.some((b) => b.mode === 'chase' && !b.dead && apart(b, p) < 60)) return;
   const at = from(w, p.x, p.z, 48, 80, p.facing); if (!at) return; w.hunt = 330; const n = 2 + Math.floor(nextRandom(w) * 1.7); let got = 0; for (let i = 0; i < n; i++) if (send(w, 'hunter', at, p)) got++; if (!got) return;
-  raise(w, p, 1, 0); note(w, 'horn', { x: at[0], z: at[1] }, 2); note(w, 'note', p, 0, 'Bounty hunters!');
+  raise(w, p, 1, 0, p.price[1] > p.price[0] ? 1 : 0); note(w, 'horn', { x: at[0], z: at[1] }, 2); note(w, 'note', p, 0, 'Bounty hunters!');
 }
 export const worth = (p: Player) => Math.max(...p.price);
 /** Start it off without anybody having to shout. */
-function raise(w: World, p: Player, blood: number, kills: number) { const c = w.cry; c.on = true; c.who = p.id; c.t = c.lost = 0; c.x = p.x; c.z = p.z; c.blood = blood; c.kills = kills; c.heat = Math.max(c.heat, 2); c.level = c.next = c.owed = c.rise = 0; }
+function raise(w: World, p: Player, blood: number, kills: number, town: number) { const c = w.cry; c.on = true; c.town = town; c.who = p.id; c.t = c.lost = 0; c.x = p.x; c.z = p.z; c.blood = blood; c.kills = kills; c.heat = Math.max(c.heat, 2); c.level = c.next = c.owed = c.rise = 0; }
 /** A man of the law who has seen the poster. */
 function faces(w: World) {
   for (const p of w.players) {
-    if (w.cry.on || p.dead || p.stocks || p.price[0] < NOTED.face || (!p.out && Math.hypot(p.x - DOOR[0], p.z - DOOR[1]) < 8)) { p.stared = 0; continue; }
-    const f = w.folk.find((q) => q.trade === 'reeve' && !q.dead && !q.inside && q.stun <= 0 && apart(q, p) < 11 && sees(w, q, p)); p.stared = f ? p.stared + STEP * (apart(f, p) < 5 ? 1.6 : 0.8) : Math.max(0, p.stared - STEP * 0.5);
+    if (w.cry.on || p.dead || p.stocks || worth(p) < NOTED.face || (!p.out && DOORS.some(([x, z]) => Math.hypot(p.x - x, p.z - z) < 8))) { p.stared = 0; continue; }
+    const f = w.folk.find((q) => q.trade === 'reeve' && p.price[homeOf(q)] >= NOTED.face && !q.dead && !q.inside && q.stun <= 0 && apart(q, p) < 11 && sees(w, q, p)); p.stared = f ? p.stared + STEP * (apart(f, p) < 5 ? 1.6 : 0.8) : Math.max(0, p.stared - STEP * 0.5);
     if (f && p.stared > 0.5 && p.stared - STEP * 1.6 <= 0.5) { note(w, 'note', p, 0, 'That one is trying to place your face'); }
-    if (!f || p.stared < 2.6) continue; p.stared = 0; raise(w, p, 1, p.price[0] >= NOTED.feared ? WANTED.kills[3] : 0); w.cry.on = false; takeUp(w, f); f.knows = true; say(w, f, line(w, 'known'), true);
+    if (!f || p.stared < 2.6) continue; p.stared = 0; raise(w, p, 1, p.price[homeOf(f)] >= NOTED.feared ? WANTED.kills[3] : 0, homeOf(f)); w.cry.on = false; takeUp(w, f); f.knows = true; say(w, f, line(w, 'known'), true);
   }
 }
 
 /** Put it on the price, or hold it until somebody lives to shout about it. */
-export function charge(w: World, p: Player, pence: number) { if (w.cry.on) p.price[0] += pence; else w.cry.owed += pence; }
+export function charge(w: World, p: Player, pence: number) { if (w.cry.on) owe(w, p, pence); else w.cry.owed += pence; }
+/** On the price here at once, and in the other town when the news gets there. The king's riders bring it with them. */
+export function owe(w: World, p: Player, pence: number) {
+  if (!pence) return; const t = w.cry.town, to = 1 - t; p.price[t] += pence; if (w.cry.level > 4) { p.price[to] += pence; return; }
+  const same = p.news.find((q) => q.to === to && q.left > TIDINGS - 60); if (same) same.pence += pence; else p.news.push({ to, pence, left: TIDINGS });
+}
+/** Square with one town. Nobody rides out with old news, but what the other town has already heard it goes on knowing. */
+export function settled(p: Player, town: number) { p.price[town] = 0; p.news = p.news.filter((q) => q.to === town); }
+export function tidings(w: World, p: Player, secs: number) {
+  if (!p.news.length) return; for (const q of p.news) q.left -= secs;
+  for (const q of p.news) if (q.left <= 0) { p.price[q.to] += q.pence; note(w, 'note', p, 0, `They have heard about you in ${TOWNS[q.to].name}`); } p.news = p.news.filter((q) => q.left > 0);
+}
 export const victim = (t: Trade) => PRICE_OF[t === 'rider' ? 'rider' : isLaw(t) ? 'law' : 'folk'];
 
-/** What can be done at the reeve's door. */
+/** What can be done at either door. */
 export function amends(w: World, p: Player): Player['offer'] {
-  if (w.cry.on || !p.price[0] || Math.hypot(p.x - DOOR[0], p.z - DOOR[1]) > 1.8) return null; const n = p.price[0];
-  return p.purse >= n ? { use: 'amends', to: 0, text: `Pay the ${n} pence on your head` } : { use: 'serve', to: 0, text: `Hand yourself in for the ${n} pence on your head` };
+  const t = DOORS.findIndex(([x, z]) => Math.hypot(p.x - x, p.z - z) < 1.8); if (w.cry.on || t < 0 || !p.price[t]) return null; const n = p.price[t];
+  return p.purse >= n ? { use: 'amends', to: t, text: `Pay the ${n} pence on your head` } : { use: 'serve', to: t, text: `Hand yourself in for the ${n} pence on your head` };
 }
 export const days = (price: number) => clamp(1 + Math.floor(price / 50), 1, 3);
-/** A cell, and as many mornings as it takes. It squares everything, and it empties your purse. */
-export function jail(w: World, p: Player, what: string) {
-  const lost = p.purse, n = days(p.price[0]); if (p.horse) dismount(w, p); hush(w, 'caught'); w.events.pop(); for (let i = 0; i < n; i++) morning(w, false);
-  p.purse = 0; p.price[0] = 0; p.x = p.px = DOOR[0]; p.z = p.pz = DOOR[1]; p.facing = p.pf = Math.PI; p.speed = p.held = p.hold = p.stun = p.slip = p.stared = p.up = p.vy = p.vx = p.vz = p.pull = p.load = p.roll = p.hip = p.want = 0; p.out = p.aim = false; p.hp = WHOLE; p.grit = 5; act(p, 'none');
+/** A cell, and as many mornings as it takes. It squares everything with that town, and it empties your purse. */
+export function jail(w: World, p: Player, what: string, town = w.cry.town) {
+  const lost = p.purse, n = days(p.price[town]), door = DOORS[town]; if (p.horse) dismount(w, p); hush(w, 'caught'); w.events.pop(); for (let i = 0; i < n; i++) morning(w, false);
+  p.purse = 0; settled(p, town); p.x = p.px = door[0]; p.z = p.pz = door[1]; p.facing = p.pf = (HOUSES[town].face * Math.PI) / 2; p.speed = p.held = p.hold = p.stun = p.slip = p.stared = p.up = p.vy = p.vx = p.vz = p.pull = p.load = p.roll = p.hip = p.want = 0; p.out = p.aim = false; p.hp = WHOLE; p.grit = 5; act(p, 'none');
   note(w, 'jailed', p, lost, `${what}. ${n === 1 ? 'A night' : `${n} nights`} in the cell`);
 }
 
-export function law(w: World) { muster(w); for (const o of w.law) one(w, o); for (const d of w.dogs) dog(w, d); roads(w); faces(w); }
+export function law(w: World) { for (const p of w.players) tidings(w, p, STEP); muster(w); for (const o of w.law) one(w, o); for (const d of w.dogs) dog(w, d); roads(w); faces(w); }

@@ -4,35 +4,43 @@ import { CHIEF } from './bandits';
 import { GLADES } from './country';
 import { nextRandom, pick, range } from './rng';
 import { note, say } from './say';
-import { CAMPS, COUNTERS, PLACES, SPOTS, spotOf } from './town';
+import { FIRST, homeOf } from './folk';
+import { BEHIND, CAMPS, COUNTERS, PLACES, SPOTS, spotOf, TOWNS } from './town';
+import { travels } from './travel';
+import { EAST_GLADES } from './east';
 import { type Folk, type Job, type JobKind, type Player, type World } from './types';
 import { wrong } from './crime';
 
 export const CARRY = 3;
 const GOODS = ['a fiddle', 'a wedding ring', 'a prayer book', 'a silver spoon', 'a good left boot', 'a deed', 'a tin whistle', 'a locket'];
-const HOME: Partial<Record<Folk['trade'], string>> = { hermit: "Hermit's Hollow", fisher: 'Stillwater' };
+/** Those who live out of town, and where. */
+const FARMS = ['Goose Mill', 'Honeycott Farm', 'Sorrel Farm', 'Sorrel Farm'];
+const yonder = (f: Folk) => (f.trade === 'hermit' ? "Hermit's Hollow" : f.trade === 'fisher' ? 'Stillwater' : f.trade === 'farmer' ? FARMS[f.id - FIRST - 40] : undefined);
+/** Who buys venison, and at which door. */
+export const TABLES = [{ name: 'The Honest Scale', door: 'in3' }, { name: 'The Weary Goose', door: 'in21' }];
 /** Where a lost thing lies, at each place in turn. */
-export const LAIN: [number, number][] = [[3.4, -8.6], [-6, -8], [8.6, 4.4], [6.4, -9.6], [4.6, 3.2], [9, 5]];
+export const LAIN: [number, number][] = [[3.4, -8.6], [-6, -8], [8.6, 4.4], [6.4, -9.6], [4.6, 3.2], [9, 5], [-2.2, 7.7], [-5.8, 1.7], [-7.8, -1.7], [-7.7, 2.3], [7.3, -3.3], [5, 3.2]];
 export const lostAt = (j: Job) => { const s = PLACES[j.to], [x, z] = LAIN[j.to]; return { x: s.x + x, z: s.z + z }; };
 const person = (w: World, id: number) => w.folk.find((f) => f.id === id);
 const well = (f: Folk | undefined, name: string) => !!f && !f.dead && f.name === name;
-const camp = (n: number) => (n < 2 ? CAMPS[n].name : 'Wolf Crown');
+const camp = (n: number) => (n < 2 ? CAMPS[n].name : n === 4 ? CAMPS[2].name : 'Wolf Crown');
 /** Who is left at a camp. At the fort only the chief counts. */
 const left = (w: World, j: Job) => w.bandits.filter((b) => !b.dead && (j.to === 3 ? b.id === CHIEF && b.name === j.name : b.camp === j.to)).length;
 const pence = (n: number) => `${n} ${n === 1 ? 'penny' : 'pence'}`;
 
-/** A new day: yesterday's offers are gone, and five people want something. */
-export function newDay(w: World) {
-  w.day++; w.risen = true; w.jobs = []; const busy = new Set(w.players.flatMap((p) => p.jobs.map((j) => j.from)));
-  const list = w.folk.filter((f) => !f.dead && f.trade !== 'hermit' && f.trade !== 'fisher'), kinds: JobKind[] = ['parcel', 'bounty', 'lost', 'venison', 'debt'];
+/** A new day: yesterday's offers are gone, and five people in each town want something. */
+export function newDay(w: World) { w.day++; w.risen = true; w.jobs = []; drawUp(w, 0); drawUp(w, 1); }
+export function drawUp(w: World, town: number) {
+  const busy = new Set(w.players.flatMap((p) => p.jobs.map((j) => j.from)));
+  const list = w.folk.filter((f) => !f.dead && homeOf(f) === town && !yonder(f) && !travels(f)), kinds: JobKind[] = ['parcel', 'bounty', 'lost', 'venison', 'debt'];
   const some = (ok: (f: Folk) => boolean) => { const all = list.filter((f) => !busy.has(f.id) && ok(f)); if (!all.length) return null; const f = pick(w, all); busy.add(f.id); return f; };
   kinds.forEach((kind, i) => {
     const f = some((q) => (q.trade === 'reeve') === (kind === 'bounty')); if (!f) return;
-    const j: Job = { id: w.day * 10 + i, kind, from: f.id, giver: f.name, to: 0, name: '', what: '', pay: 0, owed: 0, got: false, asked: false };
-    if (kind === 'parcel') { const far = nextRandom(w) < 0.6, to = pick(w, w.folk.filter((q) => !q.dead && q !== f && !!HOME[q.trade] === far)); if (!to) return; j.to = to.id; j.name = to.name; j.pay = Math.floor(far ? range(w, 13, 20) : range(w, 4, 8)); }
-    else if (kind === 'bounty') { const chief = w.bandits.find((b) => b.id === CHIEF); if (nextRandom(w) < 0.35 && chief && !chief.dead) { j.to = 3; j.name = chief.name; j.pay = Math.floor(range(w, 45, 65)); } else { const c = [0, 1].filter((n) => w.bandits.filter((b) => b.camp === n && !b.dead).length > 1); if (!c.length) return; j.to = pick(w, c); j.name = camp(j.to); j.pay = Math.floor(range(w, 22, 32)); } }
-    else if (kind === 'lost') { j.to = Math.floor(nextRandom(w) * PLACES.length); j.name = PLACES[j.to].name; j.what = pick(w, GOODS); j.pay = Math.floor(j.to === 5 ? range(w, 30, 40) : range(w, 13, 21)); }
-    else if (kind === 'venison') { j.name = 'The Honest Scale'; j.pay = Math.floor(range(w, 13, 19)); }
+    const j: Job = { id: w.day * 10 + i + town * 5, kind, from: f.id, giver: f.name, to: 0, name: '', what: '', pay: 0, owed: 0, got: false, asked: false };
+    if (kind === 'parcel') { const far = nextRandom(w) < 0.6, over = nextRandom(w) < 0.4, to = pick(w, w.folk.filter((q) => !q.dead && q !== f && !travels(q) && (over ? homeOf(q) !== town && !yonder(q) : homeOf(q) === town && !!yonder(q) === far))); if (!to) return; j.to = to.id; j.name = to.name; j.pay = Math.floor(over ? range(w, 26, 36) : far ? range(w, 13, 20) : range(w, 4, 8)); }
+    else if (kind === 'bounty') { const chief = w.bandits.find((b) => b.id === CHIEF); if (nextRandom(w) < 0.35 && chief && !chief.dead) { j.to = 3; j.name = chief.name; j.pay = Math.floor(range(w, 45, 65)); } else { const c = (town ? [4] : [0, 1]).filter((n) => w.bandits.filter((b) => b.camp === n && !b.dead).length > 1); if (!c.length) return; j.to = pick(w, c); j.name = camp(j.to); j.pay = Math.floor(range(w, 22, 32)); } }
+    else if (kind === 'lost') { j.to = Math.floor(nextRandom(w) * 6) + town * 6; j.name = PLACES[j.to].name; j.what = pick(w, GOODS); j.pay = Math.floor(j.to === 5 ? range(w, 30, 40) : range(w, 13, 21)); }
+    else if (kind === 'venison') { j.to = town; j.name = TABLES[town].name; j.pay = Math.floor(town ? range(w, 18, 26) : range(w, 13, 19)); }
     else { const to = pick(w, list.filter((q) => q !== f && q.trade !== 'reeve')); if (!to) return; j.to = to.id; j.name = to.name; j.owed = Math.floor(range(w, 8, 17)); j.pay = Math.floor(j.owed * range(w, 0.55, 0.85)); }
     w.jobs.push(j);
   });
@@ -40,40 +48,41 @@ export function newDay(w: World) {
 
 /** What they say when you ask. */
 export function asks(w: World, j: Job): string {
-  const f = person(w, j.to), far = f && HOME[f.trade];
+  const f = person(w, j.to), by = person(w, j.from), far = f && (yonder(f) ?? (by && homeOf(f) !== homeOf(by) ? TOWNS[homeOf(f)].name : undefined));
   switch (j.kind) {
-    case 'parcel': return `Take this to ${j.name}${far ? `, out at ${far}` : ''}. ${pence(j.pay)} when it gets there.`;
+    case 'parcel': return `Take this to ${j.name}${far ? `, ${far === TOWNS[1].name || far === TOWNS[0].name ? 'over in' : 'out at'} ${far}` : ''}. ${pence(j.pay)} when it gets there.`;
     case 'bounty': return j.to === 3 ? `${j.name}, at Wolf Crown. ${pence(j.pay)} dead, and nobody asks how.` : `${j.name} is full of thieves. Empty it, and there is ${pence(j.pay)} for you.`;
     case 'lost': return `I left ${j.what} at ${j.name}. ${pence(j.pay)} if it comes back.`;
-    case 'venison': return `The Honest Scale is out of venison. ${pence(j.pay)} for a deer, at the door.`;
+    case 'venison': return `${j.name} is out of venison. ${pence(j.pay)} for a deer, at the door.`;
     case 'debt': return `${j.name} owes me ${pence(j.owed)}. Get it, however you like, and ${pence(j.pay)} is yours.`;
   }
 }
+const lawman = (j: Job) => (homeOf({ id: j.from }) ? 'the watch' : "a reeve's man");
 const the = (s: string) => s.replace(/^an? /, 'the ');
 /** One line, for the corner of the screen and the back of the map. */
 export function brief(w: World, p: Player, j: Job): string {
   switch (j.kind) {
-    case 'parcel': { const f = person(w, j.to), far = f && HOME[f.trade]; return `Parcel for ${j.name}${far ? `, at ${far}` : ''}`; }
-    case 'bounty': return j.got ? `Tell a reeve's man it is done` : j.to === 3 ? `Bounty on ${j.name}, at Wolf Crown` : `Clear ${j.name}, ${left(w, j)} left`;
+    case 'parcel': { const f = person(w, j.to), far = f && (yonder(f) ?? TOWNS[homeOf(f)].name); return `Parcel for ${j.name}${far ? `, ${f && !yonder(f) ? 'in' : 'at'} ${far}` : ''}`; }
+    case 'bounty': return j.got ? `Tell ${lawman(j)} it is done` : j.to === 3 ? `Bounty on ${j.name}, at Wolf Crown` : `Clear ${j.name}, ${left(w, j)} left`;
     case 'lost': return j.got ? `Take ${the(j.what)} back to ${j.giver}` : `Find ${j.what} at ${j.name}`;
-    case 'venison': return p.venison ? 'Take the venison to The Honest Scale' : 'Venison for The Honest Scale';
+    case 'venison': return `${p.venison ? 'Take the venison to' : 'Venison for'} ${j.name}`;
     case 'debt': return j.got ? `Take ${pence(j.owed)} back to ${j.giver}` : j.asked ? `Get ${pence(j.owed)} out of ${j.name}` : `Ask ${j.name} for ${pence(j.owed)}`;
   }
 }
 /** Where to go about it. */
 export function goal(w: World, p: Player, j: Job): { x: number; z: number; text: string } | null {
-  const at = (o: { x: number; z: number } | undefined, text: string) => (o ? { x: o.x, z: o.z, text } : null), door = SPOTS[spotOf('in3')];
+  const at = (o: { x: number; z: number } | undefined, text: string) => (o ? { x: o.x, z: o.z, text } : null), home = homeOf({ id: j.from });
   switch (j.kind) {
     case 'parcel': return at(person(w, j.to), j.name);
-    case 'bounty': return j.got ? at(w.folk.filter((f) => f.trade === 'reeve' && !f.dead).sort((a, b) => +a.inside - +b.inside || apart(p, a) - apart(p, b))[0], "A reeve's man") : at(j.to === 3 ? PLACES[5] : CAMPS[j.to], 'Bounty');
+    case 'bounty': return j.got ? at(w.folk.filter((f) => f.trade === 'reeve' && homeOf(f) === home && !f.dead).sort((a, b) => +a.inside - +b.inside || apart(p, a) - apart(p, b))[0], home ? 'The watch' : "A reeve's man") : at(j.to === 3 ? PLACES[5] : CAMPS[j.to === 4 ? 2 : j.to], 'Bounty');
     case 'lost': return j.got ? at(person(w, j.from), j.giver) : at(PLACES[j.to], `Lost: ${j.what.replace(/^an? /, '')}`);
-    case 'venison': { if (p.venison) return at(door, 'Venison'); const [x, z] = [...GLADES].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0]; return { x, z, text: 'Deer' }; }
+    case 'venison': { if (p.venison) return at(SPOTS[spotOf(TABLES[j.to].door)], 'Venison'); const [x, z] = [...GLADES, ...EAST_GLADES].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0]; return { x, z, text: 'Deer' }; }
     case 'debt': return j.got ? at(person(w, j.from), j.giver) : at(person(w, j.to), j.name);
   }
 }
 
 /** Whoever stands behind the counter you are at. A stall is wider than an arm is long, but not than a voice carries. */
-export function keeper(w: World, p: Player): Folk | null { const c = COUNTERS.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.35); return c < 0 ? null : (w.folk.find((f) => !f.inside && !lying(f) && f.there && f.mode === 'live' && f.spot === spotOf(`stall${c}`)) ?? null); }
+export function keeper(w: World, p: Player): Folk | null { const c = COUNTERS.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.35); return c < 0 ? null : (w.folk.find((f) => !f.inside && !lying(f) && f.there && f.mode === 'live' && f.spot === BEHIND[c]) ?? null); }
 const faced = (w: World, p: Player): Folk[] => { const k = keeper(w, p), l = w.folk.filter((f) => !f.inside && !lying(f) && !f.horse && f.mode === 'live' && f !== k && apart(p, f) < 2 && ahead(p, f, 1.2)).sort((a, b) => apart(p, a) - apart(p, b)); return k ? [k, ...l] : l; };
 
 /** Finishing something comes before nearly everything else you could do. */
@@ -84,7 +93,7 @@ export function handing(w: World, p: Player): Player['offer'] {
   for (const j of p.jobs) if (j.kind === 'debt' && !j.got && j.asked) { const f = person(w, j.to); if (f && f.act === 'down' && !f.dead && apart(p, f) < 1.7) return { use: 'squeeze', to: j.id, text: `Take the ${pence(j.owed)} ${j.name} owes`, bad: true }; }
   for (const f of faced(w, p)) for (const j of p.jobs) {
     if (j.kind === 'parcel' && f.id === j.to) return { use: 'give', to: j.id, text: `Give ${f.name} the parcel` };
-    if (j.kind === 'bounty' && j.got && f.trade === 'reeve') return { use: 'give', to: j.id, text: `Claim ${pence(j.pay)} from ${f.name}` };
+    if (j.kind === 'bounty' && j.got && f.trade === 'reeve' && homeOf(f) === homeOf({ id: j.from })) return { use: 'give', to: j.id, text: `Claim ${pence(j.pay)} from ${f.name}` };
     if (j.kind === 'lost' && j.got && f.id === j.from) return { use: 'give', to: j.id, text: `Give ${f.name} ${the(j.what)}` };
     if (j.kind === 'debt' && f.id === j.from && j.got) return { use: 'give', to: j.id, text: `Give ${f.name} the ${pence(j.owed)}` };
     if (j.kind === 'debt' && f.id === j.from && j.asked && p.purse >= j.owed) return { use: 'settle', to: j.id, text: `Pay ${j.name}'s ${pence(j.owed)} yourself` };

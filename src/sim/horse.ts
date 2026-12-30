@@ -2,7 +2,7 @@
 import { apart, clear, settle } from './bodies';
 import { plain, seek } from './paths';
 import { note } from './say';
-import { footing, STANDS, wading } from './town';
+import { FAR_STANDS, footing, STANDS, wading } from './town';
 import { clamp, type Horse, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
 export const TROT = 4.2, GALLOP = 10.6;
@@ -10,6 +10,9 @@ export function makeHorses(you: number, reeves: number[]): Horse[] {
   const law = [...reeves];
   return STANDS.map((s, i) => ({ id: 500 + i, name: s.name, x: s.x, z: s.z, px: s.x, pz: s.z, facing: 0, pf: 0, speed: 0, gone: 0, up: 0, vy: 0, owner: s.whose === 'you' ? you : s.whose === 'reeve' ? law.shift()! : 0, rider: 0, mode: 'wait' as const, way: [], wayT: 0, hx: s.x, hz: s.z, hf: 0, coat: s.coat }));
 }
+/** The one with a cart behind. */
+export const CARTER = 505;
+export const eastHorses = (): Horse[] => FAR_STANDS.map((s, i) => ({ id: CARTER + i, name: s.name, x: s.x, z: s.z, px: s.x, pz: s.z, facing: s.face, pf: s.face, speed: 0, gone: 0, up: 0, vy: 0, owner: s.whose < 0 ? 0 : 100 + s.whose, rider: 0, mode: 'wait', way: [], wayT: 0, hx: s.x, hz: s.z, hf: s.face, coat: s.coat }));
 export const horseOf = (w: World, id: number) => w.horses.find((h) => h.id === id);
 
 /** One step of a horse asked to go a certain way at a certain speed. It leans into turns, so going fast means turning wide. */

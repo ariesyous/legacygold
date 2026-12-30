@@ -11,7 +11,7 @@ const cell = (v: number, most = N) => Math.min(most - 1, Math.max(0, Math.round(
  * What it costs to cross a square: the street is easiest, the creek is a last resort, and 0 means shut. Horses need more room, so they have a map of their own.
  * A square is only looked at the first time somebody asks about it, because the valley is large and most of it is never crossed.
  */
-function at(c: number): number { const map = wide_ ? broad : slim, v = map[c]; return v >= 0 ? v : (map[c] = price(c, wide_)); }
+function at(c: number): number { const map = wide_ ? broad : slim; if (map[c] < 0) map[c] = price(c, wide_); return map[c]; } // Always read back, or the first answer would be a hair finer than all the rest.
 function price(c: number, wide: boolean): number {
   const i = c % N, j = (c / N) | 0, x = metre(i), z = metre(j); if (i < 1 || j < 1 || i >= N - 1 || j >= M - 1) return 0;
   return clear(x, z, wide ? 0.85 : RADIUS + 0.12) && clear(x, z, RADIUS + 0.12) ? (wading(x, z) ? 6 : offRoad(x, z) < 0 ? 1 : 1.35) : 0;
@@ -121,7 +121,7 @@ export function go(w: World, f: Folk, tx: number, tz: number, pace: number, tol 
   else { const was = f.stuck; f.stuck += STEP; if (was < 2.2 && f.stuck >= 2.2) f.way = []; if (f.stuck > 12) { f.x = gx; f.z = gz; f.stuck = 0; return false; } if (!f.way.length) return false; }
   // Lean away from whoever is close, and to the left of them, so that two people meeting pass each other.
   if (f.stuck < 5) {
-    const lean = (ox: number, oz: number, r: number, k0: number) => { const x = f.x - ox, z = f.z - oz, e = Math.hypot(x, z); if (e < r && e > 0.01 && (x * dx + z * dz < 0 || e < 0.8)) { const k = (r - e) * k0; dx += ((x + z * 0.7) / e) * k; dz += ((z - x * 0.7) / e) * k; } };
+    const lean = (ox: number, oz: number, r: number, k0: number) => { if (Math.abs(ox - f.x) > r) return; const x = f.x - ox, z = f.z - oz, e = Math.hypot(x, z); if (e < r && e > 0.01 && (x * dx + z * dz < 0 || e < 0.8)) { const k = (r - e) * k0; dx += ((x + z * 0.7) / e) * k; dz += ((z - x * 0.7) / e) * k; } };
     for (const o of w.players) lean(o.x, o.z, 1.5, 1.1);
     for (const l of [w.folk, w.bandits, w.law]) for (const o of l) if (o !== f && !o.inside && !o.horse && !o.dead) lean(o.x, o.z, 1.5, 1.1);
     for (const h of w.horses) if (h.id !== f.horse) lean(h.x, h.z, 2.2, 1);

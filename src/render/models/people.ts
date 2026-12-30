@@ -39,7 +39,8 @@ export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
     switch (trade) {
       case 'digger': return { hat: from(['cap', 'hood', 'brim'] as const, 7) as Look['hat'], hatC: from([0x6a553f, 0x5a5348, 0x7a4436], 8), tool: 'pick', beard: r(9) > 0.35 };
       case 'merchant': return { tunic: from([0x7a3f4a, 0x3f5f6a, 0x5f4a6a], 7), skirt: 'coat', hat: 'cap', hatC: 0x3a2f3c, stout: 1.14, beard: r(8) > 0.5 };
-      case 'reeve': return { tunic: 0x7a8088, hat: 'helm', hatC: 0x8a909a, skirt: 'tunic', skirtC: 0x2f4666, cape: 0x2f4666, tool: 'spear', stout: 1.06 };
+      case 'reeve': if (n >= 20000) return { tunic: 0x6f7a72, hat: 'helm', hatC: 0x9a938a, skirt: 'tunic', skirtC: 0x3c5c48, cape: 0x3c5c48, scarf: 0xb8ae9c, tool: 'spear', stout: 1.06 };
+        return { tunic: 0x7a8088, hat: 'helm', hatC: 0x8a909a, skirt: 'tunic', skirtC: 0x2f4666, cape: 0x2f4666, tool: 'spear', stout: 1.06 };
       case 'monk': return { tunic: 0x54463c, skirt: 'robe', hat: r(7) > 0.5 ? 'hood' : 'tonsure', hatC: 0x54463c, tool: 'staff' };
       case 'washer': return { tunic: 0x9c8f7a, skirt: 'robe', skirtC: 0x6d5560, apron: 0xc8bca2, hat: 'coif', hatC: 0xc8bca2, tool: 'basket' };
       case 'smith': return { tunic: 0x5c5650, apron: 0x6a4630, hat: 'none', tool: 'hammer', stout: 1.18 };
@@ -50,6 +51,10 @@ export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
       case 'rider': return { tunic: 0x8c2230, legs: 0xb8ae9c, boots: 0x1f1a1a, skirt: 'coat', skirtC: 0x7a1c2a, cape: 0x26304a, hat: 'helm', hatC: 0xb4bac4, scarf: 0xd2cabb, stout: 1.08, tall: 1.05, arms: [arm] };
       case 'hermit': return { tunic: 0x5f665a, skirt: 'robe', skirtC: 0x565c50, hat: 'hood', hatC: 0x4a5246, tool: 'staff', hair: 0xb0a89c, beard: true, scarf: 0x7a5a48 };
       case 'fisher': return { tunic: 0x5f7a78, hat: 'brim', hatC: 0x77705a, skirt: 'coat', skirtC: 0x4d5f60, tool: 'basket', stout: 1.12, scarf: 0x8a5a4a };
+      case 'farmer': return { tunic: from([0x8a7a5e, 0x6f7a62, 0x7f6650], 7), hat: 'brim', hatC: 0x9a8258, skirt: 'tunic', apron: r(8) > 0.5 ? 0x8d8168 : undefined, tool: 'fork', scarf: from([0x6a7f86, 0x8a4a36], 9), stout: 1.08 };
+      case 'clerk': return { tunic: 0x33363f, skirt: 'robe', skirtC: 0x2f323c, cape: from([0x5a2b3a, 0x2f4a4c, 0x4a3c5c], 7), hat: 'cap', hatC: 0x24252c, scarf: 0xcfc6b2, beard: r(8) > 0.5 };
+      case 'carter': return { tunic: 0x6b5a4a, hat: 'brim', hatC: 0x5f5244, skirt: 'coat', skirtC: 0x57606a, scarf: 0x9a5a40, stout: 1.14 };
+      case 'courier': return { tunic: 0x7a3f38, legs: 0x4a4038, hat: 'cap', hatC: 0x2f4a56, skirt: 'coat', skirtC: 0x2f4a56, cape: 0x2f4a56, scarf: 0xc4b89e };
       case 'drover': return { tunic: 0x7a6a50, hat: 'brim', hatC: 0x7d6648, skirt: 'coat', skirtC: 0x5d4b3a, tool: 'fork', scarf: from([0x8a4a36, 0x4d6a5c], 7), beard: r(8) > 0.6 };
     }
   })();

@@ -3,8 +3,8 @@ import { NOTED, WANTED } from '../src/sim/feel';
 import { wound } from '../src/sim/fight';
 import { rouse } from '../src/sim/folk';
 import { wrong } from '../src/sim/crime';
-import { after, DOOR, seals } from '../src/sim/law';
-import { mount } from '../src/sim/horse';
+import { after, DOORS, seals } from '../src/sim/law';
+import { CARTER, mount } from '../src/sim/horse';
 import type { Folk, InputFrame, World } from '../src/sim/types';
 import { createWorld, step } from '../src/sim/world';
 import { SHEET } from '../src/render/actors';
@@ -45,13 +45,13 @@ describe('the wanted level', () => {
   it('gives up once it has lost you, goes home, and leaves the price where it was', () => {
     const { w, p, near } = setup(6); for (let i = 0; i < 4; i++) kill(w, near[i]); wait(w, 10); const price = p.price[0]; expect(price).toBe(60);
     let t = 0; for (; t < 60 * 120 && w.cry.on; t++) { p.hp = 10; put(p, 150, -120 + (t % 2) * 0.01); if (t < 60) for (const d of w.dogs) put(d, 0, 0); step(w, [still]); } expect(w.cry.on).toBe(false); expect(t).toBeGreaterThan(60 * 30); expect(p.price[0]).toBe(price);
-    w.hunt = 9999; put(p, 150, -120); run(w, 60 * 70, () => { p.hp = 10; return still; }); expect(w.law.every((o) => o.inside)).toBe(true); expect(w.horses.every((h) => h.rider === 0)).toBe(true); expect(w.dogs.every((d) => d.x > 5000)).toBe(true);
+    w.hunt = 9999; put(p, 150, -120); run(w, 60 * 70, () => { p.hp = 10; return still; }); expect(w.law.every((o) => o.inside)).toBe(true); expect(w.horses.every((h) => h.rider === 0 || h.id >= CARTER)).toBe(true); expect(w.dogs.every((d) => d.x > 5000)).toBe(true);
   });
 });
 
 describe('the price on your head', () => {
-  it('can be paid at the reeve\'s door', () => { const w = noon(), p = w.players[0]; w.folk = []; p.price[0] = 30; p.purse = 45; put(p, ...DOOR); step(w, [still]); expect(p.offer?.use).toBe('amends'); step(w, [{ ...still, use: true }]); expect(p.price[0]).toBe(0); expect(p.purse).toBe(15); });
-  it('or served, if you cannot', () => { const w = noon(), p = w.players[0], day = w.day; p.price[0] = 60; p.purse = 5; put(p, ...DOOR); w.folk.forEach((f) => { if (f.trade === 'reeve') put(f, 60, 0); }); step(w, [still]); expect(p.offer?.use).toBe('serve'); step(w, [{ ...still, use: true }]); expect(p.price[0]).toBe(0); expect(p.purse).toBe(0); expect(w.day).toBe(day + 2); expect(w.events.some((e) => e.kind === 'jailed')).toBe(true); run(w, 120); expect(w.cry.on).toBe(false); });
+  it('can be paid at the reeve\'s door', () => { const w = noon(), p = w.players[0]; w.folk = []; p.price[0] = 30; p.purse = 45; put(p, ...DOORS[0]); step(w, [still]); expect(p.offer?.use).toBe('amends'); step(w, [{ ...still, use: true }]); expect(p.price[0]).toBe(0); expect(p.purse).toBe(15); });
+  it('or served, if you cannot', () => { const w = noon(), p = w.players[0], day = w.day; p.price[0] = 60; p.purse = 5; put(p, ...DOORS[0]); w.folk.forEach((f) => { if (f.trade === 'reeve') put(f, 60, 0); }); step(w, [still]); expect(p.offer?.use).toBe('serve'); step(w, [{ ...still, use: true }]); expect(p.price[0]).toBe(0); expect(p.purse).toBe(0); expect(w.day).toBe(day + 2); expect(w.events.some((e) => e.kind === 'jailed')).toBe(true); run(w, 120); expect(w.cry.on).toBe(false); });
   it('gets you recognised, but not for a trifle', () => {
     for (const [price, on] of [[5, false], [30, true]] as const) { const w = noon(), p = w.players[0], r = w.folk.find((f) => f.trade === 'reeve')!; w.folk = [r]; rouse(r); put(r, 0, 0); put(p, 4, 0); r.facing = 1.57; r.chat = r.id; r.chatT = 99; p.price[0] = price; run(w, 60 * 6, () => { r.facing = 1.57; p.held = 0; p.hp = 10; return still; }); expect(w.cry.on, String(price)).toBe(on); }
   });

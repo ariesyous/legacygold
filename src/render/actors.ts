@@ -14,7 +14,7 @@ import { BONE_W } from './shaders';
 import type { Shot } from './shot';
 
 /** One sheet of photographs: how many bodies it can hold, how many squares across, and pixels to a square. */
-export const SHEET = { rows: 96, across: 10, cell: 128 };
+export const SHEET = { rows: 144, across: 12, cell: 128 };
 /** Below the ground, where nothing is drawn. */
 const AWAY = -60;
 
@@ -22,11 +22,21 @@ const AWAY = -60;
 export class Actors {
   readonly solid: Mesh; readonly flat: Mesh; readonly bones: RawTexture;
   private data = new Float32Array(BONE_W * SHEET.rows * 4); private looks: Look[] = []; private key = '';
+  /** Every triangle of every body, where each body's begin, and which bodies are being drawn. */
+  private every = new Uint32Array(0); private starts: number[] = []; private shown = new Uint8Array(SHEET.rows); private drawn = '';
 
   /** Build every body, in the order of the rows they will be moved by. */
   private bodies(w: World) {
     this.key = this.who(w); this.looks = [...w.players.map((p) => hero(p.look)), ...[...w.folk, ...w.bandits, ...w.law].map((f) => lookOf(f.trade, f.look, f.arm))];
-    const g = new Geo(); this.looks.forEach((l, i) => person(g, i, l)); w.horses.forEach((h, i) => horse(g, this.looks.length + i, h.coat)); w.deer.forEach((d, i) => deer(g, this.looks.length + w.horses.length + i, d.stag, i)); w.dogs.forEach((d, i) => dog(g, this.looks.length + w.horses.length + w.deer.length + i, i)); return g.build('people', this.scene);
+    const g = new Geo(), n = this.looks.length, m = n + w.horses.length, o = m + w.deer.length, begin = () => this.starts.push(g.idx.length); this.starts = []; this.drawn = '';
+    this.looks.forEach((l, i) => { begin(); person(g, i, l); }); w.horses.forEach((h, i) => { begin(); horse(g, n + i, h.coat); }); w.deer.forEach((d, i) => { begin(); deer(g, m + i, d.stag, i); }); w.dogs.forEach((d, i) => { begin(); dog(g, o + i, i); }); begin(); this.every = Uint32Array.from(g.idx); return g.build('people', this.scene);
+  }
+  /** Most bodies are indoors, across the river or not yet sent for. Leave those out of the mesh, so that no pass has to look at them. */
+  private thin() {
+    const now = this.shown.join(''); if (now === this.drawn) return; this.drawn = now; const list = new Uint32Array(this.every.length); let n = 0;
+    for (let i = 0; i + 1 < this.starts.length; i++) if (this.shown[i]) { list.set(this.every.subarray(this.starts[i], this.starts[i + 1]), n); n += this.starts[i + 1] - this.starts[i]; }
+    // A mesh of nothing at all upsets the engine, so there is always one triangle, with no size.
+    const v = n ? list.slice(0, n) : new Uint32Array(3); this.solid.geometry!.updateIndices(v, 0);
   }
   private who(w: World) { let s = ''; for (const l of [w.players, w.folk, w.bandits, w.law]) for (const p of l) s += p.look + ','; return s; }
 
@@ -48,7 +58,7 @@ export class Actors {
       const x = b.px + (b.x - b.px) * k, z = b.pz + (b.z - b.pz) * k, face = b.pf + wrap(b.facing - b.pf) * k, turn = (Math.PI * 2) / ways;
       // Bodies face only so many ways, as if somebody had drawn each one. Flat pictures are chosen by where you see them from.
       const from = s.persp ? Math.atan2(x - s.eye[0], z - s.eye[2]) : style.yaw, rel = Math.round(wrap(face - from) / turn) * turn;
-      y += Math.max(0, b.up - b.vy * (1 - k) / 60); const near = shown && Math.hypot(x - s.eye[0], z - s.eye[2]) < Math.min(240, s.far * 0.7);
+      y += Math.max(0, b.up - b.vy * (1 - k) / 60); const near = shown && Math.hypot(x - s.eye[0], z - s.eye[2]) < Math.min(240, s.far * 0.7); this.shown[i] = near ? 1 : 0;
       this.data.set([x, near ? footing(x, z) + y : AWAY, z, style.flat ? face : Math.round(face / turn) * turn, rel, near ? 1 : 0, picture, near && picture === i ? 1 : 0], i * BONE_W * 4 + BONES * 12);
     };
     people.forEach((b, i) => {
@@ -64,6 +74,6 @@ export class Actors {
     w.horses.forEach((h, i) => { solve(this.data, (n + i) * BONE_W * 4, horsePose(h.speed, beat(h.gone, h.speed), Math.floor(w.tick / 5) + i * 53, !!h.rider, h.vy / 4), 1, HORSE_JOINTS); put(n + i, h, 16, n + i, true); });
     const m = n + w.horses.length, me = w.players[0]; w.deer.forEach((d, i) => { solve(this.data, (m + i) * BONE_W * 4, deerPose(d.speed, beat(d.gone * 1.3, d.speed), Math.floor(w.tick / 5) + i * 31, d.dead, d.mode === 'graze' && Math.hypot(d.x - me.x, d.z - me.z) < 30), DEER_TALL, HORSE_JOINTS); put(m + i, d, 16, m + i, !d.dead || d.back > 0); });
     const o = m + w.deer.length; w.dogs.forEach((d, i) => { solve(this.data, (o + i) * BONE_W * 4, deerPose(d.speed, beat(d.gone * 1.9, d.speed * 1.2), Math.floor(w.tick / 5) + i * 31, d.dead, true), DOG_TALL, HORSE_JOINTS); put(o + i, d, 16, o + i, d.x < 5000); });
-    this.bones.update(this.data);
+    this.bones.update(this.data); this.thin();
   }
 }

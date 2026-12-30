@@ -12,7 +12,9 @@ import { law, makeLaw } from './law';
 import { fresh } from './paths';
 import { nextRandom, range } from './rng';
 import { line, say } from './say';
-import { NUGGETS } from './town';
+import { settleEast } from './settle';
+import { NUGGETS, OLD_GOLD } from './town';
+import { travels } from './travel';
 import { type Body, clamp, type Folk, type InputFrame, type Person, type Sky, STEP, type World } from './types';
 import { makeDeer, wild } from './wild';
 
@@ -26,9 +28,9 @@ export function createWorld(seed: number): World {
     seed, rng: seed | 0, tick: 0,
     sky: { hour: 16.6, rate: 24 / DAY, kind: 'clear', turn: 100, rain: 0, fog: 0, wet: 0.35 },
     players: [makePlayer(1, 0)],
-    folk: [], horses: [], bandits: [], deer: [], law: [], dogs: [], hunt: 0, seen: new Array<number>(64).fill(0), found: [], day: 0, risen: true, jobs: [], packs: [], claim: { stage: 0, dug: 0 }, ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
+    folk: [], horses: [], bandits: [], deer: [], law: [], dogs: [], hunt: 0, seen: new Array<number>(64).fill(0), found: [], day: 0, risen: true, jobs: [], packs: [], claim: { stage: 0, dug: 0 }, ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.slice(0, OLD_GOLD).map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
   };
-  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); makeDeer(w); makeLaw(w); newDay(w); return w;
+  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); makeDeer(w); makeLaw(w); newDay(w); settleEast(w); return w;
 }
 
 function weather(w: World) {
@@ -66,7 +68,7 @@ function folk(w: World, f: Folk) {
   if (f.mode === 'gather') { gather(w, f); return; }
   if (f.mode !== 'live') { uproar(w, f); return; }
   // Somebody who has taken up the cry once will take it up again if you walk past.
-  if (f.knows && w.cry.on && f.hear <= 0 && !f.inside && w.cry.lost < 0.05 && nextRandom(w) < STEP / 2.5 && sees(w, f, w.players.find((p) => p.id === w.cry.who)!)) { rouse(f); f.mode = f.bold ? 'chase' : 'cry'; f.modeT = 4; return; }
+  if (f.knows && w.cry.on && !travels(f) && f.hear <= 0 && !f.inside && w.cry.lost < 0.05 && nextRandom(w) < STEP / 2.5 && sees(w, f, w.players.find((p) => p.id === w.cry.who)!)) { rouse(f); f.mode = f.bold ? 'chase' : 'cry'; f.modeT = 4; return; }
   day(w, f); greet(w, f);
 }
 
@@ -89,8 +91,8 @@ export function step(w: World, inputs: InputFrame[]) {
   for (const p of w.players) if (!p.horse) for (const g of w.graves) { const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < 0.65 && d > 1e-6) { p.x += ((p.x - g.x) / d) * (0.65 - d); p.z += ((p.z - g.z) / d) * (0.65 - d); } }
   for (let i = 0; i < all.length; i++) {
     const a = all[i];
-    for (let j = i + 1; j < all.length; j++) { const b = all[j], d = apart(a, b); if (d < 0.6 && d > 1e-6) { const k = (0.6 - d) / d / 2, x = (b.x - a.x) * k, z = (b.z - a.z) * k, sa = still(a) ? 0 : still(b) ? 2 : 1, sb = still(b) ? 0 : still(a) ? 2 : 1; a.x -= x * sa; a.z -= z * sa; b.x += x * sb; b.z += z * sb; } }
-    for (const h of w.horses) for (const o of [-0.6, 0, 0.6]) { const x = a.x - h.x - Math.sin(h.facing) * o, z = a.z - h.z - Math.cos(h.facing) * o, d = Math.hypot(x, z), m = 0.72; if (d < m && d > 1e-6 && !still(a)) { a.x += (x / d) * (m - d); a.z += (z / d) * (m - d); } }
+    for (let j = i + 1; j < all.length; j++) { const b = all[j]; if (Math.abs(b.x - a.x) > 0.6) continue; const d = apart(a, b); if (d < 0.6 && d > 1e-6) { const k = (0.6 - d) / d / 2, x = (b.x - a.x) * k, z = (b.z - a.z) * k, sa = still(a) ? 0 : still(b) ? 2 : 1, sb = still(b) ? 0 : still(a) ? 2 : 1; a.x -= x * sa; a.z -= z * sa; b.x += x * sb; b.z += z * sb; } }
+    for (const h of w.horses) if (Math.abs(h.x - a.x) < 1.4 && Math.abs(h.z - a.z) < 1.4) for (const o of [-0.6, 0, 0.6]) { const x = a.x - h.x - Math.sin(h.facing) * o, z = a.z - h.z - Math.cos(h.facing) * o, d = Math.hypot(x, z), m = 0.72; if (d < m && d > 1e-6 && !still(a)) { a.x += (x / d) * (m - d); a.z += (z / d) * (m - d); } }
     if (!still(a)) settle(a, RADIUS);
   }
 }

@@ -1,20 +1,21 @@
 /** Doing wrong, being seen doing it, and what the whole street does next. */
 import { aloft, apart, clear, lying, sees, settle, towards, turnTo, walk } from './bodies';
-import { act, live, rouse } from './folk';
+import { act, homeOf, live, rouse } from './folk';
 import { another, assail, wound } from './fight';
 import { dismount, driveTo, horseOf, mount } from './horse';
 import { NOTED, PRICE_OF } from './feel';
-import { charge, cold, jail, LAW, seals, sniffs, spots } from './law';
+import { charge, cold, jail, LAW, owe, seals, settled, sniffs, spots } from './law';
 import { go } from './paths';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
-import { footing, SPOTS, STOCKS } from './town';
+import { BEHIND, footing, outOf, STOCKS, townOf } from './town';
+import { travels } from './travel';
 import { clamp, type Cry, type Folk, type Person, type Player, STEP, type World } from './types';
 
 export const EARSHOT = 17;
-export const quiet = (): Cry => ({ on: false, who: 0, heat: 0, t: 0, lost: 0, x: 0, z: 0, voices: 0, what: '', blood: 0, kills: 0, level: 0, rise: 0, next: 0, owed: 0 });
+export const quiet = (): Cry => ({ on: false, who: 0, heat: 0, t: 0, lost: 0, x: 0, z: 0, voices: 0, what: '', blood: 0, kills: 0, level: 0, rise: 0, next: 0, owed: 0, town: 0 });
 /** What it takes to be let go on the spot. It settles everything they know about. */
-export const fine = (w: World) => Math.max(4 + Math.round(w.cry.heat) * 4 + w.cry.blood * 10, w.players.find((p) => p.id === w.cry.who)?.price[0] ?? 0);
+export const fine = (w: World) => Math.max(4 + Math.round(w.cry.heat) * 4 + w.cry.blood * 10, w.players.find((p) => p.id === w.cry.who)?.price[w.cry.town] ?? 0);
 const awake = (f: Folk) => !f.inside && !lying(f);
 
 /** How far off somebody would notice, or bother about, something small. And how long the street remembers it: a day. */
@@ -29,7 +30,7 @@ export function wrong(w: World, p: Player, what: string, heat: number, noise: nu
   for (const f of saw) { any = true; f.wary = 120; if (!f.knows) { f.knows = true; f.hear = range(w, 0.35, 1.1); } }
   // The law's own riders are witnesses too, once they are here.
   if (w.cry.on && w.law.some((o) => o.id !== blind && o.mode === 'chase' && !o.inside && !lying(o) && (apart(o, p) < Math.max(noise, 8) || spots(w, o, p)))) any = true;
-  if (any) { const c = w.cry; if (what !== 'blood' || !c.blood) charge(w, p, PRICE_OF[what] ?? 0); c.who = p.id; c.what = what; c.heat = Math.min(9, c.heat + heat); c.x = p.x; c.z = p.z; c.lost = 0; } else note(w, 'note', p, 0, 'Nobody saw');
+  if (any) { const c = w.cry; if (!c.who) c.town = townOf(p.x, p.z); if (what !== 'blood' || !c.blood) charge(w, p, PRICE_OF[what] ?? 0); c.who = p.id; c.what = what; c.heat = Math.min(9, c.heat + heat); c.x = p.x; c.z = p.z; c.lost = 0; } else note(w, 'note', p, 0, 'Nobody saw');
   return any;
 }
 /** A shout carries only so far, and everyone it reaches is bound to pass it on. */
@@ -40,15 +41,17 @@ export function spread(w: World, f: Folk, r = EARSHOT) {
 const strong = (f: Folk) => f.trade === 'reeve' || f.bold;
 /** It has sunk in. Shout, and then do whatever this sort of person does. */
 export function takeUp(w: World, f: Folk) {
-  const c = w.cry, first = !c.on; if (first) { c.on = true; c.t = 0; note(w, 'bell', f); const p = w.players.find((q) => q.id === c.who); if (p) p.price[0] += c.owed; c.owed = 0; }
+  const c = w.cry, first = !c.on; if (first) { c.on = true; c.t = 0; note(w, 'bell', f); const p = w.players.find((q) => q.id === c.who); if (p) owe(w, p, c.owed); c.owed = 0; }
+  // Nobody between towns stops for this. They only make sure that everybody hears.
+  if (travels(f)) { f.hear = 0; f.wary = 60; say(w, f, line(w, 'join'), true); spread(w, f); return; }
   rouse(f); f.chatT = 0; f.hear = 0; f.modeT = range(w, 6, 11);
-  const law = w.folk.filter((o) => o.trade === 'reeve' && !o.knows && !lying(o)).sort((a, b) => apart(a, f) - apart(b, f))[0];
+  const law = w.folk.filter((o) => o.trade === 'reeve' && !o.knows && !lying(o) && apart(o, f) < 150).sort((a, b) => apart(a, f) - apart(b, f))[0];
   // Past a certain point it is no longer a matter for greengrocers.
   if (seals(w) > 2 && f.trade !== 'reeve') { f.mode = 'flee'; f.modeT = 5; } else if (strong(f)) f.mode = 'chase';
   else if (f.grit < 3 || f.hp < 4) { f.mode = 'flee'; f.modeT = 5; }
   else if (law && !w.folk.some((o) => o.mode === 'fetch' && o.chat === law.id)) { f.mode = 'fetch'; f.chat = law.id; f.modeT = 40; }
   else f.mode = 'cry';
-  say(w, f, line(w, f.trade === 'reeve' ? 'reeve' : first ? (c.blood > 1 ? 'murder' : c.what === 'thief' ? 'thief' : 'brute') : f.mode === 'fetch' ? 'fetch' : 'join'), true); spread(w, f);
+  say(w, f, line(w, f.trade === 'reeve' ? 'reeve' : first ? (c.blood > 1 ? 'murder' : c.what === 'thief' ? 'thief' : 'brute') : f.mode === 'fetch' ? (homeOf(f) ? 'watch' : 'fetch') : 'join'), true); spread(w, f);
 }
 /** It is over, one way or another. */
 export function hush(w: World, kind: 'away' | 'coin' | 'caught') {
@@ -62,7 +65,7 @@ export function stepCry(w: World) {
   c.voices = w.folk.filter((f) => f.knows && f.hear <= 0).length; if (!c.on) return;
   const p = w.players.find((q) => q.id === c.who)!; c.t += STEP;
   if (w.folk.some((f) => f.knows && f.hear <= 0 && awake(f) && sees(w, f, p, 1.5)) || w.law.some((o) => o.mode === 'chase' && spots(w, o, p)) || sniffs(w, p)) { c.x = p.x; c.z = p.z; c.lost = 0; }
-  else { const was = c.lost; c.lost += STEP * (seals(w) < 3 && Math.hypot(p.x, p.z) > 80 ? 1.6 : 1); if (was < 4 && c.lost >= 4) { const f = [...w.folk, ...w.law].filter((q) => q.mode === 'chase' && !q.inside && !q.dead).sort((a, b) => apart(a, p) - apart(b, p))[0]; if (f) say(w, f, line(w, 'lost'), true); } }
+  else { const was = c.lost; c.lost += STEP * (seals(w) < 3 && outOf(p.x, p.z) > 80 ? 1.6 : 1); if (was < 4 && c.lost >= 4) { const f = [...w.folk, ...w.law].filter((q) => q.mode === 'chase' && !q.inside && !q.dead).sort((a, b) => apart(a, p) - apart(b, p))[0]; if (f) say(w, f, line(w, 'lost'), true); } }
   if (c.lost > cold(w)) hush(w, 'away');
 }
 
@@ -79,7 +82,7 @@ export function uproar(w: World, f: Folk) {
   if (f.mode === 'flee') { act(f, 'none'); const q = w.players.reduce((m, o) => (apart(o, f) < apart(m, f) ? o : m)), a = towards(q, f); walk(f, Math.sin(a), Math.cos(a), f.knows ? 4.2 : 2.9); if ((f.modeT -= STEP) <= 0) live(f); return; }
   if (f.mode === 'fetch') {
     const o = w.folk.find((q) => q.id === f.chat)!; act(f, 'none'); f.modeT -= STEP; if (o.knows || lying(o) || f.modeT <= 0) { live(f); return; }
-    if (go(w, f, o.x, o.z, 3.9, 3, 2.5)) { o.knows = true; o.hear = 0.35; say(w, f, line(w, 'fetch'), true); live(f); } return;
+    if (go(w, f, o.x, o.z, 3.9, 3, 2.5)) { o.knows = true; o.hear = 0.35; say(w, f, line(w, homeOf(f) ? 'watch' : 'fetch'), true); live(f); } return;
   }
   chase(w, f, p, saw);
 }
@@ -112,7 +115,7 @@ function chase(w: World, f: Folk, p: Player, saw: boolean) {
   if (go(w, f, tx, tz, (reeve ? 4.5 : 4.2) - clamp((c.t - 10) / 20, 0, 1) * 0.7, saw ? 0.75 : 1.5, saw ? 1.2 : 2.5) && !saw) search(w, f);
 }
 /** People behind a counter would sooner sell you something. */
-const KEEPS = SPOTS.flatMap((s, i) => (s.id.startsWith('stall') ? [i] : []));
+const KEEPS = BEHIND;
 /** A blade in the hand is nobody's business out on the trail. In the street it is everybody's. */
 export function bare(w: World, p: Player) {
   p.warned = Math.max(0, p.warned - STEP); if (!p.out || p.dead || p.stocks || w.cry.on || w.bandits.some((b) => b.mode === 'chase' && !b.dead && apart(b, p) < 25)) return;
@@ -137,20 +140,20 @@ export function hurt(w: World, o: Person, from: { x: number; z: number }, push: 
 
 /** Seconds in the stocks: the first time, and after that. */
 export const SENTENCE = [12, 26];
-/** Taken. The reeve empties your purse, and time passes. */
+/** Taken. They empty your purse, and time passes. */
 export function caught(w: World, p: Player) {
   // The gallows, for those who went too far. A cell, for blood. The stocks, for everything else.
   if (seals(w) > 2) { another(w, p, true); return; }
-  if (w.cry.blood || p.price[0] >= NOTED.face) { jail(w, p, w.cry.blood > 1 ? `Taken for the killing of ${p.deeds.victim}` : w.cry.blood ? 'Taken for drawing blood' : 'Taken, with a price on your head'); return; }
+  const t = w.cry.town, there = STOCKS[t]; if (w.cry.blood || p.price[t] >= NOTED.face) { jail(w, p, w.cry.blood > 1 ? `Taken for the killing of ${p.deeds.victim}` : w.cry.blood ? 'Taken for drawing blood' : 'Taken, with a price on your head'); return; }
   const lost = p.purse, heat = w.cry.heat; if (p.horse) { const h = horseOf(w, p.horse)!; dismount(w, p); if (h.owner !== p.id) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; } }
-  for (const f of w.folk) if (f.horse) { const h = horseOf(w, f.horse)!; dismount(w, f); h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; }
-  const crowd = w.folk.filter((f) => awake(f)).sort((a, b) => +b.knows - +a.knows || apart(a, STOCKS) - apart(b, STOCKS)); hush(w, 'caught');
+  for (const f of w.folk) if (f.horse && !travels(f)) { const h = horseOf(w, f.horse)!; dismount(w, f); h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; }
+  const crowd = w.folk.filter((f) => awake(f) && homeOf(f) === t && !travels(f)).sort((a, b) => +b.knows - +a.knows || apart(a, there) - apart(b, there)); hush(w, 'caught');
   w.events[w.events.length - 1].n = lost; w.events[w.events.length - 1].s = heat > 3 ? 'Riot and breach of the peace' : 'Breach of the peace';
-  p.purse = 0; p.price[0] = 0; p.x = p.px = STOCKS.x; p.z = p.pz = STOCKS.z; p.facing = p.pf = STOCKS.facing; p.speed = 0; p.stocks = p.term = SENTENCE[Math.min(p.times++, 1)]; p.up = p.vy = p.hold = 0; p.grit = 5; p.out = p.aim = false; p.pull = p.warned = p.load = p.roll = p.hip = p.want = p.vx = p.vz = 0; p.stun = 0; act(p, 'stocks'); w.sky.hour = (w.sky.hour + (w.sky.rate ? 0.6 : 0)) % 24;
+  p.purse = 0; settled(p, t); p.x = p.px = there.x; p.z = p.pz = there.z; p.facing = p.pf = there.facing; p.speed = 0; p.stocks = p.term = SENTENCE[Math.min(p.times++, 1)]; p.up = p.vy = p.hold = 0; p.grit = 5; p.out = p.aim = false; p.pull = p.warned = p.load = p.roll = p.hip = p.want = p.vx = p.vz = 0; p.stun = 0; act(p, 'stocks'); w.sky.hour = (w.sky.hour + (w.sky.rate ? 0.6 : 0)) % 24;
   // The street turns out to enjoy it.
   let n = 0; for (const f of crowd) {
     if (n >= 8) break; let put = false;
-    for (let k = 0; k < 14 && !put; k++) { const i = n + k * 0.37, a = STOCKS.facing + (((i * 0.618) % 1) - 0.5) * 2.3, r = 3.3 + ((i * 0.37) % 1) * 1.7, x = STOCKS.x + Math.sin(a) * r, z = STOCKS.z + Math.cos(a) * r; if (!clear(x, z, 0.36) || w.folk.some((o) => o.mode === 'gather' && Math.hypot(o.x - x, o.z - z) < 0.75)) continue; put = true; rouse(f); f.x = f.px = x; f.z = f.pz = z; f.facing = f.pf = a + Math.PI; }
+    for (let k = 0; k < 14 && !put; k++) { const i = n + k * 0.37, a = there.facing + (((i * 0.618) % 1) - 0.5) * 2.3, r = 3.3 + ((i * 0.37) % 1) * 1.7, x = there.x + Math.sin(a) * r, z = there.z + Math.cos(a) * r; if (!clear(x, z, 0.36) || w.folk.some((o) => o.mode === 'gather' && Math.hypot(o.x - x, o.z - z) < 0.75)) continue; put = true; rouse(f); f.x = f.px = x; f.z = f.pz = z; f.facing = f.pf = a + Math.PI; }
     if (!put) continue; f.speed = 0; f.mode = 'gather'; f.modeT = range(w, 1, 4); f.shy = 0; n++;
   }
 }

@@ -1,16 +1,17 @@
 # Legacy Gold
 
-The start of a lo-fi open world game for the browser, set in Cutpurse Creek, a muddy medieval gold-rush town. Built with [Babylon.js](https://www.babylonjs.com).
+The start of a lo-fi open world game for the browser, set round Cutpurse Creek, a muddy medieval gold-rush town, and Tollmere, the walled market town over the river. Built with [Babylon.js](https://www.babylonjs.com).
 
-It is a playable demo: one town in a valley half a kilometre across, twenty-eight people with names and jobs, three bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce. There is no story and no goal. It keeps itself in your browser, so you can come back.
+It is a playable demo: two towns in two valleys, nearly a kilometre from end to end, fifty-one people with names and jobs, four bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce. There is no story and no goal. It keeps itself in your browser, so you can come back.
 
 ## What there is to do
 
 - **Watch.** People get up, work, eat, drink, shelter from the rain and go to bed. A day lasts eight minutes.
 - **Ride.** Whistle, and Farthing comes to you. A gallop is twice as fast as a run and turns wide. People jump clear if they can.
-- **Explore.** Six places lie out past the ring trail: a ruined abbey, a lake, a hermit's hut, a drowned mine, a ring of stones and a hill fort that would rather you did not come. The map starts blank and fills in where you have been. Follow the signposts, or don't.
-- **Work, if you like.** People with a light square over their heads want something done: a parcel carried, a camp cleared, a thing found, a deer for the tavern, a debt collected. Ask, and then take it or don't. Three at a time, and the map shows where to go.
-- **Spend it.** Ale at the tavern, a bed at Widow Tansy's, a lantern from Aldous Finch, a bigger quiver from the fletcher, a better saddle from Hamo. There is also a muddy claim by the creek with a fallen tent on it. Dig it once a day, and build a cabin if it suits you.
+- **Explore.** Six places lie out past the ring trail: a ruined abbey, a lake, a hermit's hut, a drowned mine, a ring of stones and a hill fort that would rather you did not come. Then there is the far valley. The map starts blank and fills in where you have been. Follow the signposts, or don't.
+- **Cross the river.** Tollmere is a walled town with a market, a guildhall, an inn, a gunsmith and a watch in green. Two roads go there: north over Saint Tolliver's Bridge, or the shorter one past Wolf Crown and through the ford. A carter and two riders go back and forth all day. Round it lie farms, a windmill, a marsh, a gibbet at a crossroads, smugglers' caves and a wood to be careful in.
+- **Work, if you like.** People with a light square over their heads want something done: a parcel carried, a camp cleared, a thing found, a deer for the tavern, a debt collected. Ask, and then take it or don't. Three at a time, and the map shows where to go. Each town has its own work every morning, and a parcel for the other one pays best.
+- **Spend it.** Ale at the tavern, a bed at Widow Tansy's, a lantern from Aldous Finch, a bigger quiver from the fletcher, a better saddle from Hamo. In Tollmere, the gunsmith Hobb Fenn has a bigger shot pouch and a quicker lock, the Goose has beds, and venison and gold fetch more. There is also a muddy claim by the creek with a fallen tent on it. Dig it once a day, and build a cabin if it suits you.
 - **Hunt.** Deer graze in the clearings. Walk up slowly, because they hear running from a long way off and hooves from further.
 - **Fight.** You carry a knife, a sword, a bow, a two-barrelled pistol and a long gun. The knife is quickest, and kills silently from behind. The sword reaches further and hits everybody in front of you. Arrows are quiet and drop as they fly. Guns are loud, smoky and slow to load, and wake every camp in earshot. The head is worth aiming for. The fletcher sells arrows and shot, and everything works from the saddle.
 - **Answer back.** A light winks on a blade just before it falls. Press melee in that moment to knock it aside and hit back, or roll out of the way.
@@ -20,8 +21,9 @@ It is a playable demo: one town in a valley half a kilometre across, twenty-eigh
 - **Face the hue and cry.** The first small wrong in a day only gets you told off. After that, or for anything serious, the street rises. A crime only matters if somebody sees or hears it. They shout, whoever hears them shouts too, and the alarm spreads from mouth to mouth.
 - **Keep going, and it gets worse.** Five wax seals show how badly you are wanted. One brings the street. Two, for blood, brings the reeve's men, who would still sooner have you alive. Three brings a mounted posse, four brings bounty hunters with guns and dogs, and five brings the king's riders, who form a line across the road ahead of you. The dead are replaced, and there are never more than ten after you at once.
 - **Get out of it.** Break their line of sight and stay hidden, for ten seconds at one seal and a minute at five. The map shows where they are looking. A horse helps.
-- **Pay for it.** Every crime somebody lives to tell of goes on the price on your head, and that stays when the chase is over. A reeve's man who gets a good look at you starts it again, and above 40 pence hunters may find you on the road. Pay it at the reeve's door, or hand yourself in and serve it.
-- **Live with it.** Fists only knock people out, but blades and arrows kill, and anyone can die. The dead stay dead: they get a grave by the chapel, and in a day or two a newcomer walks in and takes the job. If you die yourself, another stranger arrives next morning, and the town remembers the last one. The claim and the map pass on. The price on your head does not. Your pence and gear lie where you fell for two days, unless you were hanged.
+- **Pay for it.** Every crime somebody lives to tell of goes on the price on your head, and that stays when the chase is over. A reeve's man who gets a good look at you starts it again, and above 40 pence hunters may find you on the road. Pay it at the reeve's door, or at the watch house in Tollmere, or hand yourself in and serve it.
+- **Or run for it.** Each town keeps its own price on your head. News takes a day to cross the river, unless the king's riders bring it, and paying at one door does not settle with the other.
+- **Live with it.** Fists only knock people out, but blades and arrows kill, and anyone can die. The dead stay dead: they get a grave in the churchyard, and in a day or two a newcomer walks in and takes the job. If you die yourself, another stranger arrives next morning, and the town remembers the last one. The claim and the map pass on. The price on your head does not. Your pence and gear lie where you fell for two days, unless you were hanged.
 
 ## Controls
 
@@ -61,7 +63,7 @@ The game is made for the first look, **Behind**. **Angled** and **Diorama** are 
 ```
 npm install
 npm run dev            # play locally
-npm test               # the simulation, about half a minute
+npm test               # the simulation, about a minute and a half
 npm run build          # type check and build to dist/
 npm run build:single   # everything in one HTML file, in dist-single/
 ```

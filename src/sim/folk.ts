@@ -1,12 +1,14 @@
-/** The people of Cutpurse Creek: who they are, where they ought to be at any hour, and what they do when nothing is wrong. */
+/** The people of both towns: who they are, where they ought to be at any hour, and what they do when nothing is wrong. */
 import { ahead, apart, clear, towards, turnTo, walk } from './bodies';
 import { dismount, driveTo, horseOf, TROT } from './horse';
 import { go } from './paths';
 import { nextRandom, pick, range } from './rng';
 import { chatter, hello, line, note, say } from './say';
-import { PLOTS, SPOTS, spotOf } from './town';
+import { FAR_PLOTS, PLOTS, SPOTS, spotOf, townOf } from './town';
+import { saddle, travel, travels } from './travel';
 import { type Act, type Body, type Folk, type Person, STEP, type Trade, type World } from './types';
 
+export const FIRST = 100;
 /** Name, trade, whether they will stand up to you, and the day: an hour, then places to choose from. The last entry is bed, and lasts until morning. */
 const CAST: [string, Trade, boolean, string][] = [
   ['Aldous Finch', 'merchant', false, '7 stall0; 17.8 square0|ale0|in3; 21.4 in6'],
@@ -37,10 +39,39 @@ const CAST: [string, Trade, boolean, string][] = [
   ['Rafe Underhill', 'merchant', false, '7.4 stall2; 17.6 square2|bench0; 21.2 in15'],
   ['Old Wenna', 'hermit', true, '6 hermit0; 9 hermit1; 11.5 hermit0; 15 hermit2; 17 hermit0; 22 in19'],
   ['Eel Magge', 'fisher', false, '5.4 jetty; 12 lakeseat; 13.5 jetty; 17.5 lakeline; 19 lakeseat; 21.2 in18'],
+  // Tollmere, and the farms round it.
+  ['Hobb Fenn', 'smith', true, '7 gunbench; 12.6 innale0|tbench0; 13.6 gunbench; 18.4 innale1|in21; 21.5 in23'],
+  ['Martha Crumb', 'merchant', false, '5.4 breaddoor; 12.5 twell|tbench1; 13.5 breaddoor; 18 cross0|innale2; 20.6 in26'],
+  ['Gilbert Goose', 'merchant', true, '9.5 innale2|in21; 14 innale0|in21; 17 in21'],
+  ['Doctor Lisle', 'lady', false, '9 in27; 11 tshopA|cross0; 14 in27; 17 tbench0|innale0; 20 in27'],
+  ['Canon Berengar', 'monk', false, '5.6 churchdoor|tgraves; 12 in22; 14 churchdoor|cross0; 18 in22'],
+  ['Alderman Pryce', 'clerk', false, '9 guilddoor|in20; 12.5 cross1|tshopB; 14 guilddoor|in20; 17.6 innale1|in21; 21 in28'],
+  ['Loud Wilmot', 'clerk', false, '8 crier; 12 innale2|cross2; 13 crier; 18 innale0|cross2; 22 in29'],
+  ['Sabine Oakley', 'merchant', false, '7 tstall0; 17.7 cross1|tbench0; 20.8 in30'],
+  ['Dob Harrow', 'merchant', false, '7.3 tstall1; 17.6 innale1|in21; 21.9 in31'],
+  ['Petra Stott', 'merchant', true, '7.8 tstall2; 17.5 tbench1|cross2; 21 in32'],
+  ['Meg Suds', 'washer', false, '6.3 tline; 11.5 twell; 13 tline; 17 cross0|twell; 19.7 in33'],
+  ['Lambert Ink', 'clerk', false, '8.2 in20; 12 tbench1|tshopC; 13 in20; 17.2 guilddoor; 19 innale2|in21; 22 in34'],
+  ['Josse Miller', 'farmer', true, '6 sacks; 9 milldoor; 12 in37; 13 sacks; 17 milldoor; 19.5 in37'],
+  ['Ada Honeycott', 'farmer', true, '5.5 reap; 12 hens; 13 reap; 17.6 hens; 19.6 in38'],
+  ['Noll Sorrel', 'farmer', false, '5.6 hoe; 12 swill; 13 hoe; 18 swill; 20 in40'],
+  ['Bet Sorrel', 'farmer', false, '6 pick; 12.4 in40; 13.4 pick; 19.4 in40'],
+  ['Sergeant Voss', 'reeve', true, '6 gatewest; 12 beat0; 18 gatewest; 23 in24'],
+  ['Hild Barrow', 'reeve', true, '6 gateeast; 14 beat1; 22 in24'],
+  ['Corm Tully', 'reeve', true, '10 beat1; 14 gateeast; 19 beat0; 2 in24'],
+  ['Ansel Night', 'reeve', true, '18 beat2; 21 gateeast; 5 in24'],
+  ['Moll Wainwright', 'carter', false, '0 road1|road0'],
+  ['Quick Ysanne', 'courier', false, '0 road0|road1'],
+  ['Osmund Lark', 'courier', false, '0 road1|road0'],
 ];
+/** How many of them belong to the first town. */
+const OLD = 28;
+/** Which town somebody belongs to: 0 for Cutpurse Creek and 1 for Tollmere. */
+export const homeOf = (f: { id: number }) => (f.id < FIRST + OLD ? 0 : 1);
+/** The watch wear green, and so does whoever comes after them. */
+const WATCH = 20000;
 const PLANS = CAST.map(([, , , day]) => day.split(';').map((s) => { const [h, where] = s.trim().split(' '); return { h: +h, spots: where.split('|').map(spotOf) }; }));
 const DRY = SPOTS.flatMap((s, i) => (s.dry ? [i] : []));
-export const FIRST = 100;
 
 /** Where someone may be at this hour. Everyone keeps their own time, a few minutes either way. */
 export function plan(f: Folk, hour: number): number[] {
@@ -64,13 +95,17 @@ export function somebody(w: World, id: number, name: string, trade: Trade, bold:
 }
 /** What it takes to kill them, for those who are harder to kill than most. */
 export const BODY: Partial<Record<Trade, number>> = { reeve: 9, smith: 6, bandit: 7, hermit: 6 };
+/** Somewhere there is always room. */
+const middle = (f: Folk) => spotOf(homeOf(f) ? 'cross2' : 'square0');
 /** Put them where they would be at this hour. */
 export function place(w: World, f: Folk) {
-  const all = plan(f, w.sky.hour).filter((s) => free(w, f, s)); f.spot = all[Math.floor(nextRandom(w) * all.length)] ?? spotOf('square0');
+  if (travels(f)) { if (!saddle(w, f)) f.spot = plan(f, 0)[0]; return; }
+  const all = plan(f, w.sky.hour).filter((s) => free(w, f, s)); f.spot = all[Math.floor(nextRandom(w) * all.length)] ?? middle(f);
   const s = SPOTS[f.spot], [x, z] = s.seat ?? [s.x, s.z]; f.x = x; f.z = z; if (s.loose) { const a = (f.id - FIRST) * 2.4, nx = x + Math.sin(a) * 0.8, nz = z + Math.cos(a) * 0.8; if (clear(nx, nz, 0.35)) { f.x = nx; f.z = nz; } }
   f.px = f.sx = f.x; f.pz = f.sz = f.z; f.facing = f.pf = s.face; f.there = true; f.inside = !!s.inside; f.act = s.act; f.speed = 0; f.mode = 'live'; f.way = []; f.chatT = 0;
 }
-export function makeFolk(w: World) { CAST.forEach(([name, trade, bold], i) => { const f = somebody(w, FIRST + i, name, trade, bold, i); w.folk.push(f); f.spot = -1; place(w, f); }); }
+function arrive(w: World, a: number, b: number) { CAST.slice(a, b).forEach(([name, trade, bold], k) => { const i = a + k, f = somebody(w, FIRST + i, name, trade, bold, trade === 'reeve' && i >= OLD ? WATCH + i : i); w.folk.push(f); f.spot = -1; place(w, f); }); }
+export const makeFolk = (w: World) => arrive(w, 0, OLD), eastFolk = (w: World) => arrive(w, OLD, CAST.length);
 
 const GIVEN = ['Alys', 'Barnaby', 'Cecily', 'Drogo', 'Edith', 'Fulk', 'Gundred', 'Hawis', 'Isaac', 'Juliana', 'Kit', 'Lettice', 'Milo', 'Orla', 'Perkin', 'Rohese', 'Simkin', 'Thea', 'Ulric', 'Wymond'], FAMILY = ['Ashdown', 'Blackthorn', 'Clay', 'Dray', 'Eastwick', 'Fenn', 'Gall', 'Holloway', 'Ironmonger', 'Kettle', 'Larkin', 'Mould', 'Nettle', 'Oakes', 'Pinch', 'Quarrel', 'Rush', 'Slate', 'Turnpenny', 'Weir'];
 /** The dead lie where they fell for a while, then have a grave. Some days later a stranger walks in and takes up the work. */
@@ -78,16 +113,18 @@ export function ghost(w: World, f: Folk) {
   f.dead += STEP; f.back -= STEP; const seen = w.players.some((p) => apart(p, f) < 16);
   if (!f.inside && ((f.dead > 25 && !seen) || f.dead > 120)) bury(w, f);
   if (f.inside && f.back <= 0) {
+    const far = homeOf(f) === 1, own = travels(f) ? w.horses.find((h) => h.owner === f.id) : undefined; if (own && (own.rider || w.players.some((p) => Math.hypot(p.x - own.hx, p.z - own.hz) < 60))) { f.back = 20; return; }
     let name = ''; do name = `${pick(w, GIVEN)} ${pick(w, FAMILY)}`; while (w.folk.some((o) => o.name === name) || w.graves.some((g) => g.name === name));
-    const east = nextRandom(w) < 0.5; Object.assign(f, somebody(w, f.id, name, f.trade, f.trade === 'reeve' || nextRandom(w) < 0.4, 100 + Math.floor(nextRandom(w) * 9000)));
-    f.x = f.px = f.sx = east ? 100 : -99; f.z = f.pz = f.sz = east ? 5.5 : -3; f.facing = f.pf = east ? -1.57 : 1.57; f.there = false; f.spot = plan(f, w.sky.hour)[0];
+    const east = nextRandom(w) < 0.5; Object.assign(f, somebody(w, f.id, name, f.trade, f.trade === 'reeve' || nextRandom(w) < 0.4, (far && f.trade === 'reeve' ? WATCH : 100) + Math.floor(nextRandom(w) * 9000)));
+    if (own) { place(w, f); return; }
+    f.x = f.px = f.sx = far ? (east ? 502 : 368) : east ? 100 : -99; f.z = f.pz = f.sz = far ? (east ? 7 : 7.4) : east ? 5.5 : -3; f.facing = f.pf = east ? -1.57 : 1.57; f.there = false; f.spot = plan(f, w.sky.hour)[0];
   }
 }
-export function bury(w: World, f: Folk) { f.inside = true; dig(w, f.name); }
-/** Another name for the chapel yard. When it is full, the oldest makes room. */
-export function dig(w: World, name: string) {
-  const taken = (x: number, z: number) => w.graves.some((g) => g.x === x && g.z === z); if (w.graves.length >= PLOTS.length) w.graves.shift();
-  const [x, z] = PLOTS.find(([a, b]) => !taken(a, b))!; w.graves.push({ name, x, z });
+export function bury(w: World, f: Folk) { const t = travels(f) ? townOf(f.x, f.z) : homeOf(f); f.inside = true; dig(w, f.name, t); }
+/** Another name for one churchyard or the other. When it is full, the oldest makes room. */
+export function dig(w: World, name: string, town: number) {
+  const taken = (x: number, z: number) => w.graves.some((g) => g.x === x && g.z === z); const plots = town ? FAR_PLOTS : PLOTS, full = w.graves.filter((g) => townOf(g.x, g.z) === town); if (full.length >= plots.length) w.graves.splice(w.graves.indexOf(full[0]), 1);
+  const [x, z] = plots.find(([a, b]) => !taken(a, b))!; w.graves.push({ name, x, z });
 }
 
 /** Work you can hear. */
@@ -95,6 +132,7 @@ function noise(w: World, f: Folk, id: string) { if (f.act === 'swing' && Math.fl
 
 /** An ordinary moment in somebody's day. */
 export function day(w: World, f: Folk) {
+  if (travels(f)) { travel(w, f); return; }
   if (f.horse) { // Ride back, tie up, and carry on.
     const h = horseOf(w, f.horse); if (!h) { f.horse = 0; return; }
     if (driveTo(w, h, h.hx, h.hz, TROT, 1.6) || h.wayT > 6) { h.x = h.hx; h.z = h.hz; h.facing = h.hf; h.speed = 0; dismount(w, f); rouse(f); } return;
@@ -111,7 +149,7 @@ export function day(w: World, f: Folk) {
     // In the rain they make for the nearest roof, unless they were going somewhere with one anyway.
     let list = ways.filter((s) => free(w, f, s) && (!wet || SPOTS[s].dry));
     if (!list.length && wet) list = [DRY.filter((s) => free(w, f, s) && !['in13', 'in14'].includes(SPOTS[s].id)).reduce((a, b) => (apart(f, SPOTS[b]) < apart(f, SPOTS[a]) ? b : a))];
-    if (!list.length) list = ways.length > 1 || !free(w, f, ways[0]) ? [spotOf('square0')] : ways;
+    if (!list.length) list = ways.length > 1 || !free(w, f, ways[0]) ? [middle(f)] : ways;
     const next = list[Math.floor(nextRandom(w) * list.length)];
     if (next !== f.spot) { if (wet && !here.dry && f.sayT <= 0 && nextRandom(w) < 0.35) say(w, f, line(w, 'rain')); rouse(f); f.spot = next; }
     f.modeT = range(w, 22, 55);
@@ -126,7 +164,7 @@ export function day(w: World, f: Folk) {
   f.speed = 0;
   if (s.loose || s.act === 'talk') { // Company, if there is any.
     const o = w.folk.find((q) => q !== f && !q.dead && q.there && !q.inside && q.mode === 'live' && apart(q, f) < 3.4 && q.act !== 'swing' && q.act !== 'stoop');
-    if (o) { turnTo(f, towards(f, o), 4); const mine = (Math.floor(w.tick / 210) + f.id) % 2 === 0; act(f, mine ? 'talk' : 'none'); if (mine && f.sayT <= 0 && nextRandom(w) < STEP / 7) say(w, f, chatter(w)); return; }
+    if (o) { turnTo(f, towards(f, o), 4); const mine = (Math.floor(w.tick / 210) + f.id) % 2 === 0; act(f, mine ? 'talk' : 'none'); if (mine && f.sayT <= 0 && nextRandom(w) < STEP / 7) say(w, f, chatter(w, f)); return; }
     turnTo(f, s.face, 4); act(f, 'none'); return;
   }
   turnTo(f, s.face, 5); act(f, s.act); noise(w, f, s.id);
@@ -136,7 +174,7 @@ function meet(w: World, f: Folk) {
   f.shy -= STEP; if (f.shy > 0 || w.sky.rain > 0.3 || f.id % 4 !== w.tick % 4) return;
   const o = w.folk.find((q) => q !== f && !q.dead && q.mode === 'live' && !q.there && !q.inside && !q.horse && q.chatT <= 0 && q.shy <= 0 && apart(q, f) < 1.9 && ahead(f, q, 1.2)); if (!o) return;
   if (nextRandom(w) < 0.4) { f.shy = range(w, 8, 20); return; }
-  const t = range(w, 4, 7.5); f.chat = o.id; o.chat = f.id; f.chatT = t; o.chatT = t + 0.4; say(w, f, chatter(w));
+  const t = range(w, 4, 7.5); f.chat = o.id; o.chat = f.id; f.chatT = t; o.chatT = t + 0.4; say(w, f, chatter(w, f));
 }
 /** Notice a stranger who comes close. */
 export function greet(w: World, f: Folk) {

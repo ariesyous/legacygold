@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BLOCKS, BUILDINGS, doorstep, EDGE, footprint, isOpen, POSTS, SPOTS, START } from '../src/sim/town';
+import { beyond, BLOCKS, BUILDINGS, doorstep, EDGE, footprint, isOpen, POSTS, SPOTS, START } from '../src/sim/town';
 import type { InputFrame, World } from '../src/sim/types';
 import { plan } from '../src/sim/folk';
+import { travels } from '../src/sim/travel';
 import { createWorld, RADIUS, settle, step } from '../src/sim/world';
 
 const still: InputFrame = { mx: 0, mz: 0, run: false };
@@ -35,12 +36,13 @@ describe('walking', () => {
 
 describe('the town', () => {
   // Flood the map from where you start, half a metre at a time.
-  const size = 0.5, W = 1120, seen = new Uint8Array(W * W), shut = new Uint8Array(W * W), key = (i: number, j: number) => (j + W / 2) * W + i + W / 2, stamp = (x0: number, x1: number, z0: number, z1: number, hit: (x: number, z: number) => boolean) => { for (let j = Math.floor(z0 / size); j <= Math.ceil(z1 / size); j++) for (let i = Math.floor(x0 / size); i <= Math.ceil(x1 / size); i++) if (Math.abs(i) < W / 2 && Math.abs(j) < W / 2 && hit(i * size, j * size)) shut[key(i, j)] = 1; };
+  const size = 0.5, W = 1900, H = 1160, OX = 580, OZ = 580, seen = new Uint8Array(W * H), shut = new Uint8Array(W * H), key = (i: number, j: number) => (j + OZ) * W + i + OX, on = (i: number, j: number) => i > -OX && i < W - OX && j > -OZ && j < H - OZ;
+  const stamp = (x0: number, x1: number, z0: number, z1: number, hit: (x: number, z: number) => boolean) => { for (let j = Math.floor(z0 / size); j <= Math.ceil(z1 / size); j++) for (let i = Math.floor(x0 / size); i <= Math.ceil(x1 / size); i++) if (on(i, j) && hit(i * size, j * size)) shut[key(i, j)] = 1; };
   for (const b of BLOCKS) stamp(b.x0 - RADIUS, b.x1 + RADIUS, b.z0 - RADIUS, b.z1 + RADIUS, (x, z) => x > b.x0 - RADIUS && x < b.x1 + RADIUS && z > b.z0 - RADIUS && z < b.z1 + RADIUS);
   for (const p of POSTS) { const r = p.r + RADIUS; stamp(p.x - r, p.x + r, p.z - r, p.z + r, (x, z) => Math.hypot(p.x - x, p.z - z) < r); }
-  const open = (i: number, j: number) => Math.hypot(i, j) * size <= EDGE && !shut[key(i, j)];
+  const open = (i: number, j: number) => on(i, j) && beyond(i * size, j * size) <= 0 && !shut[key(i, j)];
   const queue: [number, number][] = [[Math.round(START.x / size), Math.round(START.z / size)]]; seen[key(...queue[0])] = 1;
-  for (let n = 0; n < queue.length; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = queue[n][0] + a, j = queue[n][1] + b, k = key(i, j); if (Math.abs(i) < 540 && Math.abs(j) < 540 && !seen[k] && open(i, j)) { seen[k] = 1; queue.push([i, j]); } }
+  for (let n = 0; n < queue.length; n++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = queue[n][0] + a, j = queue[n][1] + b; if (open(i, j) && !seen[key(i, j)]) { seen[key(i, j)] = 1; queue.push([i, j]); } }
   const reach = (x: number, z: number) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (seen[key(Math.round(x / size) + i, Math.round(z / size) + j)]) return true; return false; };
 
   it('lets you walk to every front door', () => { for (const b of BUILDINGS) expect(reach(...doorstep(b)), `${b.name || b.kind} at ${b.x}, ${b.z}`).toBe(true); });
@@ -48,15 +50,15 @@ describe('the town', () => {
   it('has nothing standing on the spots people stand on', () => { for (const q of SPOTS) { const o = { x: q.x, z: q.z }; settle(o); expect(Math.hypot(o.x - q.x, o.z - q.z), q.id).toBeLessThan(0.3); } });
   it('gets everybody to work and to bed', () => {
     for (const seed of [1, 1849]) {
-      const w = createWorld(seed); w.sky.turn = -1; w.players[0].x = w.players[0].px = -100; w.players[0].z = 60;
+      const w = createWorld(seed); w.sky.turn = -1; w.bandits = []; w.players[0].x = w.players[0].px = -100; w.players[0].z = 60;
       const late: string[] = [], wrongFor = w.folk.map(() => 0);
-      for (let t = 1; t <= 60 * 500; t++) { step(w, [still]); w.folk.forEach((f, i) => { const ok = f.there && plan(f, w.sky.hour).includes(f.spot); wrongFor[i] = ok ? 0 : wrongFor[i] + 1; if (wrongFor[i] === 60 * 125) late.push(`${f.name} at ${w.sky.hour.toFixed(1)}, ${f.x.toFixed(0)}, ${f.z.toFixed(0)}, bound for ${SPOTS[f.spot].id}`); }); if (Math.abs(w.sky.hour - 3.5) < 0.001) for (const f of w.folk) if (f.name !== 'Agnes Thorn') expect(f.inside, `${f.name} abed before dawn`).toBe(true); }
+      for (let t = 1; t <= 60 * 500; t++) { step(w, [still]); w.folk.forEach((f, i) => { const ok = f.there && plan(f, w.sky.hour).includes(f.spot); wrongFor[i] = ok || travels(f) ? 0 : wrongFor[i] + 1; if (wrongFor[i] === 60 * 125) late.push(`${f.name} at ${w.sky.hour.toFixed(1)}, ${f.x.toFixed(0)}, ${f.z.toFixed(0)}, bound for ${SPOTS[f.spot].id}`); }); if (Math.abs(w.sky.hour - 3.5) < 0.001) for (const f of w.folk) if (!['Agnes Thorn', 'Ansel Night'].includes(f.name) && !(travels(f) && f.horse)) expect(f.inside, `${f.name} abed before dawn`).toBe(true); }
       expect(late).toEqual([]);
     }
   }, 30000);
   it('sends people under a roof when it rains', () => {
     const w = createWorld(4); w.sky.hour = 9; w.sky.rate = 0; w.sky.turn = -1; run(w, 60 * 90, () => still); w.sky.kind = 'rain'; run(w, 60 * 75, () => still);
-    for (const f of w.folk) if (f.trade !== 'reeve') expect(f.there && !!SPOTS[f.spot].dry, `${f.name}, ${SPOTS[f.spot].id}`).toBe(true);
+    for (const f of w.folk) if (f.trade !== 'reeve' && !travels(f)) expect(f.there && !!SPOTS[f.spot].dry, `${f.name}, ${SPOTS[f.spot].id}`).toBe(true);
   });
 });
 

@@ -190,6 +190,9 @@ export function prop(g: Geo, p: Prop) {
   g.place(p.x, high, p.z, p.turn, () => MAKE[p.kind](g, p.n, p));
 }
 
+/** The same cart that stands about in both towns, for one that does not stand about. */
+export const wagon = (g: Geo) => MAKE.cart(g, 0, {} as Prop);
+
 /** The plot by the creek: a tent somebody gave up on, the same tent put right, or a cabin. Its door looks along +z. */
 export function claim(g: Geo, stage: number) {
   const LOG: Paint = { c: 0x7a5d48, t: T.bark }, W = 4.8, D = 4;

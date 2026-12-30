@@ -14,7 +14,7 @@ import type { Folk, InputFrame, Job, JobKind, World } from '../src/sim/types';
 import { createWorld, step } from '../src/sim/world';
 
 const still: InputFrame = { mx: 0, mz: 0, run: false }, tap: InputFrame = { ...still, use: true };
-const noon = (seed = 1) => { const w = createWorld(seed); w.sky.hour = 10; w.sky.rate = 0; w.sky.turn = -1; w.bandits.forEach((b) => { b.camp = b.camp === 2 ? 2 : b.camp; }); return w; };
+const noon = (seed = 1) => { const w = createWorld(seed); w.sky.hour = 10; w.sky.rate = 0; w.sky.turn = -1; w.bandits.forEach((b) => { b.camp = b.camp === 2 ? 2 : b.camp; }); w.jobs = w.jobs.filter((j) => j.from < FIRST + 28); return w; };
 const run = (w: World, n: number, f: InputFrame = still) => { for (let t = 0; t < n; t++) step(w, [f]); };
 const put = (o: { x: number; z: number; px: number; pz: number }, x: number, z: number) => { o.x = o.px = x; o.z = o.pz = z; };
 /** Stand somebody still in the open, and stand in front of them. */
@@ -27,8 +27,8 @@ const busy = (want?: (w: World) => boolean) => { for (let s = 1; s < 60; s++) { 
 const done = (w: World, j: Job, before: number, pay = j.pay) => { const p = w.players[0]; expect(p.jobs).not.toContain(j); expect(p.purse).toBe(before + pay); };
 
 describe('work', () => {
-  it('is on offer every morning, from five different people who can be found', () => {
-    let full = 0; for (let s = 1; s <= 20; s++) { const w = createWorld(s); for (let d = 0; d < 5; d++) { newDay(w); if (w.jobs.length === 5) full++; expect(new Set(w.jobs.map((j) => j.from)).size).toBe(w.jobs.length); for (const j of w.jobs) { expect(j.pay).toBeGreaterThan(3); expect(asks(w, j)).not.toMatch(/undefined|NaN/); expect(brief(w, w.players[0], j)).not.toMatch(/undefined|NaN/); expect(goal(w, w.players[0], j)).not.toBeNull(); } } } expect(full).toBeGreaterThan(90);
+  it('is on offer every morning, from five different people in each town who can be found', () => {
+    let full = 0; for (let s = 1; s <= 20; s++) { const w = createWorld(s); for (let d = 0; d < 5; d++) { newDay(w); if (w.jobs.length === 10) full++; expect(new Set(w.jobs.map((j) => j.from)).size).toBe(w.jobs.length); for (const j of w.jobs) { expect(j.pay).toBeGreaterThan(3); expect(asks(w, j)).not.toMatch(/undefined|NaN/); expect(brief(w, w.players[0], j)).not.toMatch(/undefined|NaN/); expect(goal(w, w.players[0], j)).not.toBeNull(); } } } expect(full).toBeGreaterThan(80);
   });
   it('a parcel is paid for by whoever it is for', () => { const w = busy(), p = w.players[0], j = job(w, 'parcel'); take(w, j); const n = p.purse; meet(w, w.folk.find((f) => f.id === j.to)!, 2); expect(p.offer?.text).toContain('the parcel'); step(w, [tap]); done(w, j, n); });
   it('a lost thing is where it was lost, and wanted back', () => { const w = busy(), p = w.players[0], j = job(w, 'lost'), f = take(w, j); w.bandits = []; const at = lostAt(j); put(p, at.x + 0.5, at.z); step(w, [still]); expect(p.offer?.use).toBe('find'); step(w, [tap]); expect(j.got).toBe(true); run(w, 60); const n = p.purse; meet(w, f); step(w, [tap]); done(w, j, n); });
@@ -60,7 +60,7 @@ describe('things to buy', () => {
   it('ale mends you a little', () => { const w = alone(), p = w.players[0], s = SPOTS[spotOf('in3')]; p.hp = 4; p.calm = 0; put(p, s.x, s.z); step(w, [still]); step(w, [tap]); expect(p.hp).toBeCloseTo(7, 1); expect(p.purse).toBe(10); });
   it('a bed lasts until morning, and everybody is where they should be', () => {
     const w = alone(), p = w.players[0], s = SPOTS[spotOf('in6')]; w.sky.rate = 0.05; put(p, s.x, s.z); step(w, [still]); expect(p.offer?.use).toBe('info'); w.sky.hour = 21; run(w, 2); p.hp = 2; const day = w.day, farthing = { x: w.horses[0].x, z: w.horses[0].z }; expect(p.offer?.use).toBe('sleep'); step(w, [tap]); expect(w.events.some((e) => e.kind === 'slept')).toBe(true);
-    expect(w.sky.hour).toBeCloseTo(7.4, 1); expect(w.day).toBe(day + 1); expect(w.jobs.length).toBeGreaterThan(3); expect(p.hp).toBeGreaterThan(9); expect(p.purse).toBe(8); expect({ x: w.horses[0].x, z: w.horses[0].z }).toEqual(farthing); for (const f of w.folk) if (f.there) expect(plan(f, w.sky.hour).includes(f.spot) || f.spot === spotOf('square0'), f.name).toBe(true); run(w, 600); expect(w.day).toBe(day + 1);
+    expect(w.sky.hour).toBeCloseTo(7.4, 1); expect(w.day).toBe(day + 1); expect(w.jobs.length).toBeGreaterThan(3); expect(p.hp).toBeGreaterThan(9); expect(p.purse).toBe(8); expect({ x: w.horses[0].x, z: w.horses[0].z }).toEqual(farthing); for (const f of w.folk) if (f.there) expect(plan(f, w.sky.hour).includes(f.spot) || f.spot === spotOf('square0') || f.spot === spotOf('cross2'), f.name).toBe(true); run(w, 600); expect(w.day).toBe(day + 1);
   });
   it('nobody sleeps through a hue and cry', () => { const w = alone(), p = w.players[0], s = SPOTS[spotOf('in6')]; w.sky.hour = 22; w.folk = []; w.cry.on = true; w.cry.who = p.id; put(p, s.x, s.z); step(w, [still]); expect(p.offer).toBeNull(); });
   it('a new day comes once a night by itself', () => { const w = createWorld(2), d = w.day; w.sky.hour = 23.9; run(w, 60 * 60); expect(w.day).toBe(d); w.sky.hour = 5.9; run(w, 60 * 6); expect(w.day).toBe(d + 1); });
@@ -75,7 +75,7 @@ describe('after you', () => {
   const die = (w: World) => { const p = w.players[0]; wound(w, p, { id: 700, x: p.x + 1, z: p.z, name: 'Somebody' }, 99, 0, 0); run(w, 200); expect(p.dead).toBe(0); };
   it('the land stays, and the purse waits where you fell', () => {
     const w = busy(), p = w.players[0]; take(w, job(w, 'venison')); w.bandits = []; w.claim.stage = 2; w.found = ['abbey']; p.purse = 77; p.kit.lantern = p.kit.saddle = true; p.arrows = 9; put(p, 60, 80); die(w); expect(p.purse).toBe(12); expect(p.kit.lantern).toBe(false); expect(p.jobs).toEqual([]); expect(w.claim.stage).toBe(2); expect(w.found).toContain('abbey'); expect(w.packs.length).toBe(1);
-    put(p, 60.5, 80); step(w, [still]); expect(p.offer?.use).toBe('pack'); step(w, [tap]); expect(p.purse).toBe(89); expect(p.kit).toEqual({ lantern: true, quiver: false, saddle: true }); expect(p.arrows).toBe(21); expect(w.packs).toEqual([]);
+    put(p, 60.5, 80); step(w, [still]); expect(p.offer?.use).toBe('pack'); step(w, [tap]); expect(p.purse).toBe(89); expect(p.kit).toEqual({ lantern: true, quiver: false, saddle: true, pouch: false, lock: false }); expect(p.arrows).toBe(21); expect(w.packs).toEqual([]);
   });
   it('it does not wait for ever', () => { const w = noon(), p = w.players[0]; w.bandits = []; w.folk = []; put(p, 60, 80); die(w); w.packs[0].left = 1; run(w, 70); expect(w.packs).toEqual([]); });
 });

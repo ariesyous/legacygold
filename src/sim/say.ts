@@ -16,22 +16,30 @@ const HELLO: Record<Trade, string[]> = {
   bandit: ['You are lost, friend.'], posse: ['Eyes open.'], hunter: ['Nothing personal.'], rider: ['Make way.'],
   hermit: ['I came out here for the quiet.', 'You are the third this year. Too many.', 'The stones moved again. Do not tell me they did not.', 'There is a wolf on the east hill, and it wears a hat.', 'Go home. Or sit. But hush.'],
   fisher: ['Shh. Eels.', 'It is deeper than it looks. So am I.', 'Caught a boot. Good boot.', 'The creek brings me all your rubbish.', 'Something big lives under the rock.'],
+  farmer: ['Barley will not cut itself.', 'Mind the rows.', 'Geese are worse than bandits. Bandits get tired.', 'Town folk. Always lost.', 'Rain Tuesday. My knee says so.'],
+  clerk: ['Name, and nature of business?', 'There is a form for that.', 'All goods to be declared.', 'Stamp first. Questions after.', 'You are not on my list.'],
+  carter: ['Mind the wheels.', 'Bridge road. Always the bridge road.'], courier: ['No time!', 'Letters for the other side.'],
   drover: ['Whistle and she will come.', 'Never stand behind one.', 'A horse knows an honest hand.', 'Good legs on that one.'],
 };
 const TALK = [
   'They say he found one as big as a fist.', 'Third claim jumped this week.', 'Tuppence for an egg!', 'The mine groaned again last night.', 'I dug for nine days. Nine.', 'She sold the cow for a sieve.', 'The reeve takes a tenth, and then another tenth.', 'My cousin went up the hill. Has not come down.',
   'It was a village last spring. It was a field last winter.', 'The well tastes of pennies.', 'He bit it. It was brass.', 'Never lend a digger a shovel.', 'Coffins are up again.', 'There was a wedding, but he found a nugget on the way.', 'I heard wolves on the ring trail.',
 ];
+/** The other side of the river has its own troubles. */
+const FAR_TALK = [
+  'They toll you in, they toll you out.', 'He declared one goose. There were nine.', 'The clock is slow. The guild says the sun is fast.', 'Never buy a pistol from somebody with nine fingers.', 'They dig for gold over there. With their hands!', 'Somebody whistles in the holes at night.', 'My boot is still in the slough.', 'The gibbet creaks when it is going to rain.',
+  'A penny to cross, a penny to complain.', 'I saw a light in Magpie Wood.', 'Fenn says it will not explode. Again.', 'The Goose waters the ale. The river does the rest.', 'Creek folk smell of pennies.', 'There is brandy in the font. I am not complaining.',
+];
 const WARY = ['You again.', 'Hands where I can see them.', 'I remember that hat.', 'Keep walking.', 'I have counted my coins, you know.'];
 const LINES = {
   shove: ['Oi!', 'Watch it!', 'Were you raised in a barn?', 'Use your eyes!'], hurt: ['Ow! My nose!', 'Murder! Nearly!', 'Get off me!'], thief: ['Stop, thief!', 'Thief! Thief!', 'Out! Out! Hue and cry!'],
-  brute: ['Out! Out! Stop that brute!', 'Hue and cry! Hue and cry!', 'Seize them!'], join: ['Out! Out!', 'Which way?', 'After them!', 'Hue and cry!', 'There! That hat!'], fetch: ['Reeve! Reeve!', 'Fetch the reeve!'], reeve: ['Stand, in the name of the law!', 'Hold there!', 'You! Stay where you are!'],
+  brute: ['Out! Out! Stop that brute!', 'Hue and cry! Hue and cry!', 'Seize them!'], join: ['Out! Out!', 'Which way?', 'After them!', 'Hue and cry!', 'There! That hat!'], fetch: ['Reeve! Reeve!', 'Fetch the reeve!'], watch: ['Watch! Watch!', 'Call the watch!'], reeve: ['Stand, in the name of the law!', 'Hold there!', 'You! Stay where you are!'],
   lost: ['Where did they go?', 'Lost them.', 'Check behind the tavern.', 'They cannot have gone far.'], jump: ['Whoa!', 'Mind the street!', 'Mad thing!', 'Slow that beast!'], jeer: ['Boo!', 'Have a turnip!', 'That is for my onions!', 'Shame!', 'Good arm, Bess!', 'Aim for the hat!'],
   scold: ['I saw that.', 'Do that again and I shout.', 'Hands to yourself!', 'Not in this street, friend.', 'Your mother would weep.'],
   bang: ['What was that?', 'Saints alive!', 'Get down!', 'Was that thunder?', 'Mind my ears!'],
   blade: ['Put that away!', 'Easy, now.', 'No need for steel.', 'I want no part of this.'], warn: ['Blades stay in their belts. Put it up.', 'Sheathe that. I will not ask twice.'], murder: ['Murder! Murder!', 'Blood in the street!', 'Murder! Hue and cry!'],
   bandit: ['Your purse or your throat!', 'Wrong trail, friend.', 'Leave the boots on. I want them clean.', 'Get them!', 'That coat is mine.'], quit: ['Not worth it.', 'Let them run.', 'Gone. Back to the fire.'],
-  posse: ['There! Ride!', 'Cut them off!', 'For the Creek!', 'Do not lose that coat!', 'Round the side!'], hunter: ['Dead pays the same.', 'Hold still. It is cheaper.', 'I can smell the money.', 'Mine! That one is mine!', 'Let the dogs work.'],
+  posse: ['There! Ride!', 'Cut them off!', 'For the reward!', 'Do not lose that coat!', 'Round the side!'], hunter: ['Dead pays the same.', 'Hold still. It is cheaper.', 'I can smell the money.', 'Mine! That one is mine!', 'Let the dogs work.'],
   rider: ["In the king's name!", 'Close up! Close up!', 'No prisoners!', 'Form on me!', 'Ride them down!'], known: ['That is the face on the poster!', 'You! I know you!', 'There is a price on that head!'],
   hero: ['The last stranger thinned out the bandits. You have a hat to live up to.', 'Trail has been quieter since that other one.'],
   grab: ['Got you!', 'Hold still!', 'Here! I have them!'], rain: ['Here it comes.', 'Under cover, quick.', 'Lovely. More mud.'], night: ['Late to be about.', 'Lamps do not see everything.', 'Get indoors.'],
@@ -39,6 +47,6 @@ const LINES = {
 /** A line nobody else is in the middle of saying. */
 const fresh = (w: World, list: string[]) => { const left = list.filter((s) => !w.folk.some((f) => f.sayT > 0 && f.said === s)); return pick(w, left.length ? left : list); };
 export const line = (w: World, k: keyof typeof LINES) => fresh(w, LINES[k]);
-export const chatter = (w: World) => fresh(w, TALK);
+export const chatter = (w: World, f: Person) => fresh(w, f.x > 230 ? FAR_TALK : TALK);
 const TALE = ['The last one with a hat like that killed # .', 'We buried # because of a stranger. Keep your distance.', 'You are not another of that sort, are you? Poor # .'];
 export const hello = (w: World, f: Folk) => w.tale.kind !== 'none' && nextRandom(w) < 0.35 ? (w.tale.kind === 'hero' ? line(w, 'hero') : pick(w, TALE).replace('# .', `${w.tale.victim}.`).replace('#', w.tale.victim)) : f.wary > 0 ? pick(w, WARY) : (w.sky.hour > 21.5 || w.sky.hour < 4.5) && f.trade !== 'digger' ? line(w, 'night') : pick(w, HELLO[f.trade]);

@@ -270,6 +270,8 @@ export const BLOCKS: Block[] = [
 
 /** Room for those who have not died yet. */
 export const PLOTS: P[] = Array.from({ length: 16 }, (_, i): P => [-73 + (i % 4) * 2.3, 21.8 + Math.floor(i / 4) * 3.1]);
+/** The yard of Saint Tolliver, for the other town. */
+export const FAR_PLOTS: P[] = Array.from({ length: 12 }, (_, i): P => [430 + (i % 2) * 2.4, -33.4 + Math.floor(i / 2) * 2.3]);
 /** Things put up after the forest had grown, so that they do not move a single tree that they do not stand on. */
 const LATE: Prop[] = [p('stall', 19, -9.5, 0, 3), p('sign', CLAIM.sign[0] - 0.7, CLAIM.sign[1] + 0.6, 2.7, 2), p('spoil', CLAIM.dig[0] + 2.2, CLAIM.dig[1] + 1.6, 0, 9), p('barrow', CLAIM.dig[0] + 0.4, CLAIM.dig[1] + 2.6, 0.9), ...CAMPS.slice(0, 2).flatMap((c, k) => {
   const at = (kind: PropKind, a: number, d: number, n = 0, turn = a + Math.PI) => p(kind, c.x + Math.sin(a) * d, c.z + Math.cos(a) * d, turn, n);
@@ -387,14 +389,16 @@ export const SPOTS: Spot[] = [
 const INDEX = new Map(SPOTS.map((q, i) => [q.id, i]));
 export const spotOf = (id: string) => { const i = INDEX.get(id); if (i === undefined) throw new Error(`No spot called ${id}`); return i; };
 
-/** Where the stocks hold you, and which way you look out of them. */
-export const STOCKS = { x: -10.55, z: -12.95, facing: 0.15 };
-/** Loose gold, for those who look. Height is above the ground. */
+/** Where the stocks hold you in each town, and which way you look out of them. */
+export const STOCKS = [{ x: -10.55, z: -12.95, facing: 0.15 }, { x: 418.4, z: -2.45, facing: 0 }];
+/** Loose gold, for those who look. Height is above the ground. The first `OLD_GOLD` of it is this side of the river. */
+export const OLD_GOLD = 9 + LEFT.length;
 export const NUGGETS: [number, number, number][] = [[9.2, 8.3, 0.76], [62.8, 48.8, 0.1], [54.4, 52.6, 0.1], [23.4, -36, 0.1], [45.9, -37.6, 0.1], [-69.55, 22.4, 0.1], ...CAMPS.slice(0, 2).map((c): [number, number, number] => [c.x + 2.6, c.z - 3.4, 0.1]), [2.2, -64.4, 0.1], ...LEFT, ...EAST_LEFT];
 /** Stolen from the front of a stall. */
 export const COUNTERS = PROPS.filter((q) => q.kind === 'stall').map((q) => ({ x: q.x, z: q.z + 1.35 }));
-/** The one that sells arrows. */
-export const FLETCHER = COUNTERS.length - 1;
+/** The one that sells arrows, in each town. And who stands behind each. */
+export const FLETCHER = 3, FLETCHERS = [FLETCHER, 6];
+export const BEHIND = COUNTERS.map((_, i) => spotOf(i < 4 ? `stall${i}` : `tstall${i - 4}`));
 /** Names of places, for the corner of the screen. */
 function farPlace(x: number, z: number): string {
   if (x > WALL.x0 && x < WALL.x1 && z > WALL.z0 && z < WALL.z1) return Math.hypot(x - 441, z - 3) < 15 ? 'Tollmere market' : Math.abs(z - 2) < 6 ? 'Bell Street' : 'Tollmere';
@@ -412,6 +416,12 @@ export function placeAt(x: number, z: number): string {
 export const STANDS: { name: string; x: number; z: number; coat: number; whose: 'you' | 'reeve' | 'street' }[] = [
   { name: 'Farthing', x: -10.4, z: 4.75, coat: 0, whose: 'you' }, { name: 'Writ', x: -46.4, z: 6.45, coat: 1, whose: 'reeve' }, { name: 'Bailiff', x: -44.8, z: 6.45, coat: 2, whose: 'reeve' },
   { name: "Hamo's cob", x: -3.6, z: 4.75, coat: 3, whose: 'street' }, { name: "the widow's mare", x: 43.4, z: 4.75, coat: 4, whose: 'street' },
+];
+
+/** And in the far valley. `whose` is one of the people there, counted from the first of them all, or nobody. */
+export const FAR_STANDS: { name: string; x: number; z: number; face: number; coat: number; whose: number }[] = [
+  { name: 'Dumpling', x: 460, z: 3.4, face: -Q, coat: 5, whose: 48 }, { name: 'Magpie', x: 33.6, z: 2.6, face: Q, coat: 2, whose: 49 }, { name: 'Hurry', x: 463.6, z: 3.4, face: -Q, coat: 1, whose: 50 },
+  { name: 'Statute', x: 407, z: -1.3, face: S, coat: 1, whose: 44 }, { name: 'the inn\'s grey', x: 467.6, z: 5.4, face: 0, coat: 4, whose: -1 },
 ];
 
 /** Where new arrivals step down. */

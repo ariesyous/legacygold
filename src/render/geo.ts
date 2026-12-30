@@ -26,7 +26,7 @@ export interface Mark { kind: 'smoke' | 'flame' | 'lamp' | 'window'; x: number; 
 
 /** Collects textured convex shapes into one mesh. `place` moves and turns everything built inside it. */
 export class Geo {
-  private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private tex: number[] = []; private bon: number[] = []; private idx: number[] = [];
+  private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private tex: number[] = []; private bon: number[] = []; readonly idx: number[] = [];
   private stack: { x: number; y: number; z: number; s: number; c: number; k: number }[] = [];
   readonly marks: Mark[] = [];
   /** Which bone new shapes hang from, and whose. Only people and animals use it. */

@@ -6,20 +6,23 @@ import { go } from './paths';
 import { nextRandom, pick, range } from './rng';
 import { line, note, say } from './say';
 import { FORT } from './country';
-import { CAMPS, offRoad, PLACES } from './town';
+import { CAMPS, offRoad, outOf, PLACES } from './town';
 import { type Arm, type Bandit, type Player, STEP, type World } from './types';
 
 export const OUTLAW = 700;
 /** Each camp, by number. The road has no fire to sit round. */
-const DENS = [CAMPS[0], CAMPS[1], { x: 0, z: 0 }, FORT];
+const DENS = [CAMPS[0], CAMPS[1], { x: 0, z: 0 }, FORT, CAMPS[2]];
 export const CHIEF = OUTLAW + 10;
 const KIT: [number, Arm][] = [[0, 'sword'], [0, 'club'], [0, 'bow'], [0, 'sword'], [1, 'sword'], [1, 'bow'], [1, 'club'], [2, 'sword'], [2, 'club'], [2, 'bow'],
   // Wolf Crown: a chief, two on the bank with bows, and three who mean it.
-  [3, 'sword'], [3, 'bow'], [3, 'bow'], [3, 'club'], [3, 'sword'], [3, 'sword']];
+  [3, 'sword'], [3, 'bow'], [3, 'bow'], [3, 'club'], [3, 'sword'], [3, 'sword'],
+  // Magpie Wood, in the far valley.
+  [4, 'sword'], [4, 'bow'], [4, 'club'], [4, 'sword'], [4, 'bow']];
+const OLD = 16;
 const CHIEFS = ['Godric Wolf', 'Hild Halfhand', 'Black Morwenna', 'Sir Hugh Unpaid', 'Ragged Isobel', 'The Miller of Dunn'];
 /** What it takes to kill one. */
 export const stout = (b: Bandit) => (b.id === CHIEF ? 20 : b.camp === 3 ? 9 : BODY.bandit!);
-const NAMES = ['Crooked Alwin', 'Red Mab', 'Nine-Finger Tom', 'Sour Wilkin', 'Black Annis', 'Dirk the Lesser', 'Old Scratch', 'Hob No-Name', 'Lame Gib', 'Sly Merrin', 'Cutty Joan', 'Pox Harry', 'Grim Eda', 'One-Eyed Watt', 'Silent Bram', 'Mother Knuckle'];
+const NAMES = ['Crooked Alwin', 'Red Mab', 'Nine-Finger Tom', 'Sour Wilkin', 'Black Annis', 'Dirk the Lesser', 'Old Scratch', 'Hob No-Name', 'Lame Gib', 'Sly Merrin', 'Cutty Joan', 'Pox Harry', 'Grim Eda', 'One-Eyed Watt', 'Silent Bram', 'Mother Knuckle', 'Magpie Nan', 'Six-Bells Roger', 'Weeping Colm', 'Bess No-Thumbs', 'The Sexton'];
 
 /** Where each of them stands when there is nobody to rob. */
 const post = (b: Bandit): [number, number] => { const c = DENS[b.camp], a = (b.id - OUTLAW) * 1.9; return [c.x + Math.sin(a) * 2.5, c.z + Math.cos(a) * 2.5]; };
@@ -28,9 +31,10 @@ function fresh(w: World, b: Bandit, x: number, z: number) {
   const chief = b.id === CHIEF, free = (chief ? CHIEFS : NAMES).filter((n) => !w.bandits.some((o) => o !== b && o.name === n)), arm = KIT[b.id - OUTLAW][1];
   Object.assign(b, somebody(w, b.id, pick(w, free), 'bandit', true, (chief ? 20000 : 300) + Math.floor(nextRandom(w) * 9000))); b.hp = stout(b); if (chief) b.grit = 6; b.arm = arm; b.there = false; b.pocket = Math.floor(chief ? range(w, 38, 56) : range(w, 4, 11)); b.x = b.px = b.sx = x; b.z = b.pz = b.sz = z; b.modeT = 0;
 }
-export function makeBandits(w: World) {
-  KIT.forEach(([camp], i) => { const b: Bandit = { ...somebody(w, OUTLAW + i, '', 'bandit', true, 0), camp }; w.bandits.push(b); const [x, z] = camp !== 2 ? post(b) : [0, 0]; fresh(w, b, x, z); b.inside = camp === 2; });
+function gather(w: World, a: number, b: number) {
+  KIT.slice(a, b).forEach(([camp], k) => { const i = a + k; const b: Bandit = { ...somebody(w, OUTLAW + i, '', 'bandit', true, 0), camp }; w.bandits.push(b); const [x, z] = camp !== 2 ? post(b) : [0, 0]; fresh(w, b, x, z); b.inside = camp === 2; });
 }
+export const makeBandits = (w: World) => gather(w, 0, OLD), eastBandits = (w: World) => gather(w, OLD, KIT.length);
 /** One of them has seen you, or felt you. The rest of the fire gets up as well. */
 export function rally(w: World, b: Bandit, p?: Player) {
   const first = !w.bandits.some((o) => o.camp === b.camp && o.mode === 'chase'), at = p ?? b;
@@ -58,7 +62,7 @@ function one(w: World, b: Bandit) {
   if (saw) { b.jx = p.x; b.jz = p.z; b.modeT = 0; } else b.modeT += STEP;
   const home = b.camp !== 2 ? Math.hypot(b.x - DENS[b.camp].x, b.z - DENS[b.camp].z) : 0;
   // They will not follow you into town, or for ever.
-  if (!p || b.modeT > 7 || home > 55 || Math.hypot(b.x, b.z) < 68) { if (b.sayT <= 0 && nextRandom(w) < 0.4) say(w, b, line(w, 'quit')); b.mode = b.camp === 2 ? 'flee' : 'live'; b.modeT = 14; b.way = []; act(b, 'none'); return; }
+  if (!p || b.modeT > 7 || home > 55 || outOf(b.x, b.z) < 68) { if (b.sayT <= 0 && nextRandom(w) < 0.4) say(w, b, line(w, 'quit')); b.mode = b.camp === 2 ? 'flee' : 'live'; b.modeT = 14; b.way = []; act(b, 'none'); return; }
   if (saw && b.sayT <= 0 && nextRandom(w) < STEP / 9) say(w, b, line(w, 'bandit'), true);
   if (b.arm === 'bow' && b.act !== 'strike' && d > 3.2) {
     if (b.act === 'aim' || (saw && d < 19 && shot(b, p))) { if (snipe(w, b, p)) return; act(b, 'none'); if (d < 7.5) { const a = towards(p, b); walk(b, Math.sin(a), Math.cos(a), 2.6); } else { walk(b, 0, 0, 0); turnTo(b, towards(b, p), 6); } return; }
@@ -71,7 +75,7 @@ function one(w: World, b: Bandit) {
 /** After dark the roads out of town belong to somebody else. */
 function road(w: World) {
   if (w.ambush > 0) { w.ambush -= STEP; return; } if (dark(w.sky.hour) < 0.8 || nextRandom(w) > STEP / 14) return;
-  const p = w.players.find((q) => { const r = Math.hypot(q.x, q.z); return !q.dead && r > 80 && offRoad(q.x, q.z) < 9 && [...CAMPS, ...PLACES].every((c) => Math.hypot(c.x - q.x, c.z - q.z) > 42); }); if (!p) return;
+  const p = w.players.find((q) => { return !q.dead && outOf(q.x, q.z) > 80 && offRoad(q.x, q.z) < 9 && [...CAMPS, ...PLACES].every((c) => Math.hypot(c.x - q.x, c.z - q.z) > 42); }); if (!p) return;
   const gang = w.bandits.filter((b) => b.camp === 2 && b.inside).slice(0, nextRandom(w) < 0.5 ? 2 : 3); if (gang.length < 2) return; w.ambush = 420; const way = p.facing + range(w, -0.5, 0.5);
   gang.forEach((b, i) => { for (let k = 0; k < 24; k++) { const a = way + (i - 1) * 0.8 + range(w, -0.4, 0.4), r = range(w, 14, 20), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (!clear(x, z, 0.5)) continue; fresh(w, b, x, z); b.facing = b.pf = towards(b, p); break; } });
   const out = gang.filter((b) => !b.inside); if (out.length) { rally(w, out[0], p); note(w, 'note', p, 0, 'Ambush!'); }

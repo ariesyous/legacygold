@@ -8,7 +8,7 @@ A lo-fi open world demo for the browser, in TypeScript with Babylon.js and Vite.
 npm install
 npm run dev          # play locally
 npm run typecheck    # a second or two
-npm test             # everything, about half a minute
+npm test             # everything, about a minute and a half
 npm run build        # type check, then build to dist/
 ```
 
@@ -23,6 +23,9 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/world.ts` | `createWorld` and `step`, which calls everything else in a fixed order |
 | `src/sim/town.ts` | The map as data: buildings, props, roads, the creek, and `SPOTS`, the places people do things |
 | `src/sim/country.ts` | The valley outside town as data: the six places, the lake, the outer roads, signposts and lost gold |
+| `src/sim/east.ts` | The far valley as data: Tollmere, its walls and people's places, the river, the farms and both roads |
+| `src/sim/settle.ts` | Puts everything that lives in the far valley into a world, new or loaded |
+| `src/sim/travel.ts` | The carter and the two riders between the towns |
 | `src/sim/bodies.ts` | Walking, bumping into things, and who can see what |
 | `src/sim/paths.ts` | Finding the way (`route`) and following it (`go`) |
 | `src/sim/folk.ts` | The cast and their days. `day` is an ordinary moment in one |
@@ -55,7 +58,13 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 - `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
 - `players` is a list. Never assume there is only one inside `src/sim`.
 
-**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not.
+**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4. `tests/save3.json` is a real game from version 3: keep it as it is, and try to bring the next version along as well.
+
+**There are two towns.** `TOWNS` lists them, and town 0 is Cutpurse Creek. `STOCKS`, `DOORS`, `price` and `faces` have one entry for each, `homeOf(f)` says where somebody belongs, and `w.cry.town` says whose chase it is. Never measure "in town" from the middle of the map: ask `outOf`. The cast is in one list, so new people go at the end, and `FIRST` + index is their id.
+
+**The world is two round valleys and a gap.** `inside` and `beyond` say where it ends. The grids for paths and the map grow to the east only, so old coordinates stay good.
+
+**The path search must not remember.** Costs are worked out the first time a square is looked at and kept as Float32. `at` always reads the kept one back, because the first answer has more digits, and two worlds in one process would drift apart.
 
 **Nothing that blocks the way may come or go.** Walls and the path search are fixed when the game loads, which is why the tent and the cabin on the claim stand on the same ground.
 
@@ -75,7 +84,7 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 
 **Height** is `up` on a body. A low thing in `POSTS` or `BLOCKS` has an `h` and can be jumped; without one it is a wall. Moving anybody by hand means setting `up` and `vy` to 0.
 
-**Nothing in town may move.** Woods and rocks come from a seeded sequence, so new land is always added after the old. `tests/valley.test.ts` compares the town with `tests/town.json`.
+**Nothing in Cutpurse Creek may move.** Woods and rocks come from a seeded sequence, so new land is always added after the old. `tests/valley.test.ts` compares the town with `tests/town.json`.
 
 **Only what is near is drawn.** Land comes in tiles (`land.ts`), each far place is a mesh of its own (`view.ts`), and solid trees and grass are gathered round the player (`forest.ts`). `offRoad`, `shore` and `ground` are called a million times while loading, so keep them cheap.
 
