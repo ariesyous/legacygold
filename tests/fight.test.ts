@@ -44,7 +44,7 @@ describe('arrows', () => {
   it('are used up, can be picked up again, and can be bought', () => {
     const w = noon(), p = w.players[0]; w.bandits = []; w.cry.on = false; const keeper = w.folk.find((f) => f.name === 'Ysolt Reed')!; put(p, 0, -1.5); p.arm = 'bow'; p.out = true; run(w, 40, (t) => ({ ...still, aim: true, yaw: Math.PI / 2, pitch: 0, fire: t === 39 })); run(w, 90); expect(p.arrows).toBe(QUIVER - 1); expect(w.arrows.length).toBe(1);
     put(p, w.arrows[0].x, w.arrows[0].z); run(w, 90); expect(p.arrows).toBe(QUIVER); expect(w.arrows.length).toBe(0);
-    w.sky.rate = 0; run(w, 60 * 60); expect(keeper.there).toBe(true); put(p, COUNTERS[FLETCHER].x, COUNTERS[FLETCHER].z); step(w, [still]); expect(p.offer?.use).toBe('buy'); step(w, [{ ...still, use: true }]); expect(p.arrows).toBe(QUIVER + 6); expect(p.purse).toBe(8);
+    w.sky.rate = 0; run(w, 60 * 60); w.jobs = []; expect(keeper.there).toBe(true); put(p, COUNTERS[FLETCHER].x, COUNTERS[FLETCHER].z); step(w, [still]); expect(p.offer?.use).toBe('buy'); step(w, [{ ...still, use: true }]); expect(p.arrows).toBe(QUIVER + 6); expect(p.purse).toBe(8);
   });
   it('do nothing at all without any left', () => { const w = noon(), p = w.players[0]; p.arrows = 0; p.arm = 'bow'; p.out = true; run(w, 60, (t) => ({ ...still, aim: true, yaw: 0, fire: t % 20 === 19 })); run(w, 5); expect(w.arrows.length).toBe(0); });
 });

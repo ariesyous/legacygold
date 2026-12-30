@@ -13,7 +13,7 @@ const HELLO: Record<Trade, string[]> = {
   washer: ['Mud. Always mud.', 'Wipe your feet, wherever they are going.', 'That coat wants a wash.', 'I have found more gold in pockets than they have in the creek.'],
   smith: ['Picks, shoes, hinges. No swords.', 'Mind the sparks.', 'If it bends, bring it here.', 'Hot work.'],
   lady: ['Do stand downwind.', 'I own half this street. Which half is a matter for the courts.', 'Charming. What is that smell?', 'You there. Hm. No.'],
-  bandit: ['You are lost, friend.'],
+  bandit: ['You are lost, friend.'], posse: ['Eyes open.'], hunter: ['Nothing personal.'], rider: ['Make way.'],
   hermit: ['I came out here for the quiet.', 'You are the third this year. Too many.', 'The stones moved again. Do not tell me they did not.', 'There is a wolf on the east hill, and it wears a hat.', 'Go home. Or sit. But hush.'],
   fisher: ['Shh. Eels.', 'It is deeper than it looks. So am I.', 'Caught a boot. Good boot.', 'The creek brings me all your rubbish.', 'Something big lives under the rock.'],
   drover: ['Whistle and she will come.', 'Never stand behind one.', 'A horse knows an honest hand.', 'Good legs on that one.'],
@@ -31,6 +31,8 @@ const LINES = {
   bang: ['What was that?', 'Saints alive!', 'Get down!', 'Was that thunder?', 'Mind my ears!'],
   blade: ['Put that away!', 'Easy, now.', 'No need for steel.', 'I want no part of this.'], warn: ['Blades stay in their belts. Put it up.', 'Sheathe that. I will not ask twice.'], murder: ['Murder! Murder!', 'Blood in the street!', 'Murder! Hue and cry!'],
   bandit: ['Your purse or your throat!', 'Wrong trail, friend.', 'Leave the boots on. I want them clean.', 'Get them!', 'That coat is mine.'], quit: ['Not worth it.', 'Let them run.', 'Gone. Back to the fire.'],
+  posse: ['There! Ride!', 'Cut them off!', 'For the Creek!', 'Do not lose that coat!', 'Round the side!'], hunter: ['Dead pays the same.', 'Hold still. It is cheaper.', 'I can smell the money.', 'Mine! That one is mine!', 'Let the dogs work.'],
+  rider: ["In the king's name!", 'Close up! Close up!', 'No prisoners!', 'Form on me!', 'Ride them down!'], known: ['That is the face on the poster!', 'You! I know you!', 'There is a price on that head!'],
   hero: ['The last stranger thinned out the bandits. You have a hat to live up to.', 'Trail has been quieter since that other one.'],
   grab: ['Got you!', 'Hold still!', 'Here! I have them!'], rain: ['Here it comes.', 'Under cover, quick.', 'Lovely. More mud.'], night: ['Late to be about.', 'Lamps do not see everything.', 'Get indoors.'],
 };

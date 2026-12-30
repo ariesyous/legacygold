@@ -134,6 +134,10 @@ function house(g: Geo, b: Building, i: number) {
   });
   for (let k = 0; k < q.chimney.length; k += 2) chimney(g, q.chimney[k], q.chimney[k + 1], top + q.rise + 0.5, i + k);
   if (q.porch) porch(g, w, d, 2.1, { ...q.roof, c: tone(q.roof.c, 0.92) });
+  if (b.kind === 'reeve') { // Faces the law would like to see again.
+    const z = d / 2 + 0.08; g.box(2.1, 1.75, z, 1.7, 1.25, 0.08, { c: 0x6d5440, t: T.beam });
+    for (const [x, y, a, s] of [[1.65, 1.8, 0.05, 1], [2.25, 1.72, -0.06, 1.15], [2.72, 1.86, 0.09, 0.8]]) { g.box(x, y, z + 0.06, 0.42 * s, 0.6 * s, 0.02, { c: 0xd8caa6, t: T.cloth }, { rz: a }); g.box(x, y + 0.05, z + 0.075, 0.2 * s, 0.22 * s, 0.02, { c: 0x4a3428, t: T.skin }, { rz: a }); g.box(x, y + 0.17 * s + 0.03, z + 0.08, 0.3 * s, 0.05, 0.02, { c: 0x2a1b19, t: T.skin }, { rz: a }); g.box(x + 0.1, y - 0.2 * s, z + 0.08, 0.08, 0.08, 0.02, { c: 0xa8282a, t: T.skin }); }
+  }
   if (shop) sign(g, w / 2 - 1.1, q.porch ? 3.9 : 3.2, d / 2 + (q.floors > 1 ? q.jetty : 0), b.kind);
 }
 function dormer(g: Geo, x: number, y: number, z: number, q: Plan) {

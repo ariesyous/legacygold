@@ -35,5 +35,17 @@ export const ROLL = { secs: 0.46, speed: 7.6, wait: 0.4, safe: 0.4 };
 /** The camera: metres it comes in, how much narrower the view gets, and how much slower the mouse turns while it does. */
 export const ZOOM: Record<string, { near: number; view: number; mouse: number }> = { bow: { near: 2.9, view: 0.12, mouse: 0.72 }, pistol: { near: 3, view: 0.1, mouse: 0.75 }, long: { near: 3.5, view: 0.27, mouse: 0.42 }, blade: { near: 1.4, view: 0.03, mouse: 0.9 } };
 /** Radians for each pixel the mouse moves, before the slider. */ export const MOUSE = 0.0024;
+/** The wanted level. Everything here is by seals, 0 to 5, unless it says otherwise. */
+export const WANTED = {
+  /** Killings it takes to reach each. The first two come from smaller things. */ kills: [0, 0, 0, 2, 4, 7],
+  /** Seconds at each seal before the next, however many you have killed. */ rise: 20,
+  /** Seconds out of sight before they give up. */ cold: [9, 10, 20, 30, 45, 60],
+  /** How many of each are sent, and how many of anybody can be after you at once. */ posse: [0, 0, 0, 4, 0, 0], hunter: [0, 0, 0, 0, 4, 0], rider: [0, 0, 0, 0, 0, 6], dogs: [0, 0, 0, 0, 2, 0], most: 10,
+  /** Seconds before the first of them set out, and between those who take the place of the dead. */ first: 3, again: 20, /** And how many come each time. */ few: 2,
+};
+/** Pence on your head for each thing. */ export const PRICE_OF: Record<string, number> = { thief: 3, brute: 2, blood: 5, folk: 15, law: 25, rider: 40 };
+/** Below the first, nobody troubles to know your face. Above the second, hunters do. The third is a face that brings a posse at once. */ export const NOTED = { face: 15, hunted: 40, feared: 60 };
+/** What the law can do. `wait` is between shots, and `off` is how far they stray in radians. */
+export const LAWMEN = { posse: { hp: 7, harm: 2.2 }, hunter: { hp: 7, harm: 2 }, rider: { hp: 10, harm: 2.4 }, gun: { pistol: { harm: 1.5, show: 0.8, wait: [3, 4.8], off: 0.07, far: 24 }, long: { harm: 2.4, show: 1.15, wait: [4.4, 6.6], off: 0.05, far: 34 } }, dog: { hp: 3, harm: 0.8, pace: 7.4, wait: 1.5 } };
 /** How slow the world goes with the wheel open, and for how long and how slow on a counter or the last of a gang. */
 export const SLOW = { wheel: 0.18, kill: 0.5, rate: 0.26 };

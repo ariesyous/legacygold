@@ -55,6 +55,18 @@ export function deer(g: Geo, row: number, stag: boolean, n: number) {
   for (const [a, b, back] of [[FL, FL2, 0], [FR, FR2, 0], [BL, BL2, 1], [BR, BR2, 1]]) { on(a).tube(0, back ? -0.18 : -0.22, 0, 0.05, 0.06, back ? 0.12 : 0.085, back ? 0.18 : 0.11, 0.6, 7, C(0.96)); on(b).tube(0, -0.24, 0, 0.034, 0.036, 0.046, 0.05, 0.52, 6, C(0.82)); g.tube(0, -0.555, 0.015, 0.05, 0.065, 0.038, 0.045, 0.11, 6, D); }
 }
 
+/** A hunting dog, on the same bones again. */
+export const DOG_TALL = 0.5;
+export function dog(g: Geo, row: number, n: number) {
+  g.row = row; const c = [0x3a2f2c, 0x7d6a56][n % 2], C = (k = 1): Paint => ({ c: tone(c, k), t: T.skin }), D: Paint = { c: 0x1a1517, t: T.skin }, R: Paint = { c: 0x8a2a28, t: T.cloth }, on = (b: number) => { g.bone = b; return g; };
+  on(BODY).ball(0, 0, 0.02, 0.29, 0.31, 0.66, C(), { n: 8 }); g.ball(0, -0.04, 0.42, 0.31, 0.38, 0.36, C(1.08), { n: 8 }); g.ball(0, 0.03, -0.52, 0.27, 0.3, 0.3, C(0.95), { n: 8 });
+  on(NECK).tube(0, 0.16, 0.12, 0.19, 0.24, 0.16, 0.19, 0.5, 7, C(), { rx: 0.8 }); g.tube(0, 0.2, 0.17, 0.2, 0.24, 0.19, 0.23, 0.13, 7, R, { rx: 0.8 });
+  on(HEAD).ball(0, 0.02, 0.04, 0.22, 0.22, 0.23, C(1.05), { n: 8 }); g.box(0, -0.05, 0.3, 0.21, 0.36, 0.18, C(0.9), { rx: -1.35, taper: 1.2 }); g.ball(0, -0.02, 0.48, 0.08, 0.07, 0.07, D, { n: 6 });
+  for (const s of [-1, 1]) { g.box(s * 0.16, 0.02, -0.02, 0.06, 0.26, 0.14, C(0.7), { rz: s * 0.25 }); g.box(s * 0.1, 0.07, 0.17, 0.04, 0.05, 0.04, D); }
+  on(TAIL).pole([0, 0, 0], [0, 0.3, -0.42], 0.065, C(0.85));
+  for (const [a, b, back] of [[FL, FL2, 0], [FR, FR2, 0], [BL, BL2, 1], [BR, BR2, 1]]) { on(a).tube(0, back ? -0.18 : -0.22, 0, 0.085, 0.095, back ? 0.17 : 0.13, back ? 0.23 : 0.17, 0.6, 7, C(0.96)); on(b).tube(0, -0.27, 0.01, 0.07, 0.085, 0.075, 0.08, 0.58, 6, C(0.82)); }
+}
+
 const TAU = Math.PI * 2;
 export type Gait = 'stand' | 'walk' | 'trot' | 'gallop';
 export const gait = (speed: number): Gait => (speed < 0.3 ? 'stand' : speed < 2.7 ? 'walk' : speed < 6 ? 'trot' : 'gallop');

@@ -28,6 +28,7 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/folk.ts` | The cast and their days. `day` is an ordinary moment in one |
 | `src/sim/horse.ts` | Riding, and horses left to themselves |
 | `src/sim/crime.ts` | Witnesses, the hue and cry, the chase and the stocks |
+| `src/sim/law.ts` | The five seals, who is sent for each, searching, and the price on your head |
 | `src/sim/feel.ts` | Every number that decides how weapons, counters, rolls, zoom and slow motion feel |
 | `src/sim/hero.ts` | What a player can do |
 | `src/sim/fight.ts` | Blades, bows, guns, counters, wounds, dying, and the next stranger |
@@ -59,6 +60,10 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 **Nothing that blocks the way may come or go.** Walls and the path search are fixed when the game loads, which is why the tent and the cabin on the claim stand on the same ground.
 
 **Anyone can die.** A dead townsperson keeps their place in `w.folk` and is lying there, then buried, then replaced by a newcomer with the same id and job. Anything that looks for a person must skip the `dead` ones, and anything that remembers one keeps the name as well as the id. Fists never kill: only `wound` does. After changing damage or timing, look at the balance tests in `tests/fight.test.ts`, where bots fight one, two and four bandits.
+
+**The law's own people** are in `w.law`, `w.dogs` and the horses owned by `LAW`. They exist from the start, parked out of the world with `inside` set, and are handed out and called back, so nothing is ever added or removed. Seals come from `cry.kills`, climb one at a time, and only witnessed killings count. After changing `WANTED` or `LAWMEN`, check that three seals can be fought, five cannot, and a horse gets you away from all of them.
+
+**A knockout is not a kill.** `hit` has `n` 0 for a knockout, 1 or 2 for a wound and 3 or 4 for a kill, and the marks and sounds differ so that nobody seems to come back to life.
 
 **Aiming never fires.** `aim` only points, and `fire` is a separate press. `hit` is melee with anything, and becomes a counter while somebody's blow is between `STRIKE.flash` and `STRIKE.land`. `tests/arms.test.ts` holds all of this down.
 

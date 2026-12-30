@@ -28,7 +28,7 @@ export class Sparks {
   private light(x: number, y: number, z: number, k: number, life: number) { this.flash.push({ kind: 'lamp', x, y, z, n: 4, k, t: 0, life }); }
 
   happen(e: Ev, w: World) {
-    const all: Person[] = [...w.players, ...w.folk, ...w.bandits], who = all.find((p) => p.id === e.who), me = w.players[0], y = footing(e.x, e.z) + (who ? who.up + (who.horse ? 1 : 0) : 0), away = Math.atan2(e.x - me.x, e.z - me.z), sx = Math.sin(away), sz = Math.cos(away);
+    const all: Person[] = [...w.players, ...w.folk, ...w.bandits, ...w.law], who = all.find((p) => p.id === e.who), me = w.players[0], y = footing(e.x, e.z) + (who ? who.up + (who.horse ? 1 : 0) : 0), away = Math.atan2(e.x - me.x, e.z - me.z), sx = Math.sin(away), sz = Math.cos(away);
     switch (e.kind) {
       case 'bang': {
         const p = w.players.find((q) => q.id === e.who); if (!p) break; const big = e.n > 1, reach = big ? 1.35 : 1, c = Math.cos(p.ap), dx = Math.sin(p.ay) * c, dy = Math.sin(p.ap), dz = Math.cos(p.ay) * c, h = footing(p.x, p.z) + p.up + (p.horse ? 2.35 : 1.42), x = p.x + dx * reach + Math.cos(p.ay) * 0.16, q = h + dy * reach, z = p.z + dz * reach - Math.sin(p.ay) * 0.16;
@@ -53,7 +53,7 @@ export class Sparks {
   private dizzy = 0;
   update(dt: number, w: World) {
     // Stars round the head of anybody who will be getting up again.
-    if ((this.dizzy -= dt) < 0) { this.dizzy = 0.07; const me = w.players[0]; for (const f of [...w.folk, ...w.bandits]) if (f.act === 'down' && !f.dead && !f.inside && Math.hypot(f.x - me.x, f.z - me.z) < 28) for (let i = 0; i < 2; i++) { const a = w.tick * 0.075 + i * Math.PI + f.id, x = f.x - Math.sin(f.facing) * 0.95, z = f.z - Math.cos(f.facing) * 0.95; this.add(GLOW, PALE, x + Math.sin(a) * 0.3, footing(x, z) + 0.55 + Math.sin(a * 2) * 0.05, z + Math.cos(a) * 0.3, [0, 0, 0], 0.2, 0.04); } }
+    if ((this.dizzy -= dt) < 0) { this.dizzy = 0.07; const me = w.players[0]; for (const f of [...w.folk, ...w.bandits, ...w.law]) if (f.act === 'down' && !f.dead && !f.inside && Math.hypot(f.x - me.x, f.z - me.z) < 28) for (let i = 0; i < 2; i++) { const a = w.tick * 0.075 + i * Math.PI + f.id, x = f.x - Math.sin(f.facing) * 0.95, z = f.z - Math.cos(f.facing) * 0.95; this.add(GLOW, PALE, x + Math.sin(a) * 0.3, footing(x, z) + 0.55 + Math.sin(a * 2) * 0.05, z + Math.cos(a) * 0.3, [0, 0, 0], 0.2, 0.04); } }
     for (const f of this.flash) f.t += dt; this.flash = this.flash.filter((f) => f.t < f.life);
     for (const b of this.bits) {
       b.t += dt; const k = Math.exp(-dt * b.drag); b.vx *= k; b.vz *= k; b.vy = b.vy * k - b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.size += b.grow * dt; if (b.kind === SMOKE) b.vy += 0.22 * dt;

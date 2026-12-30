@@ -2,10 +2,11 @@
 import { ahead, aloft, apart, lying, open, settle, shot, stops, towards, turnTo, walk } from './bodies';
 import { AIRBORNE, ARMS, BANG, BLADES, COUNTER, GUNS, HEAD, RECALL, SHOT, STRIKE, WAKE } from './feel';
 import { rally, stout } from './bandits';
-import { quiet, shove, wrong } from './crime';
+import { caught, quiet, shove, wrong } from './crime';
 import { act, BODY, bury, dig, live, place, rouse } from './folk';
 import { newDay } from './jobs';
 import { dismount, horseOf } from './horse';
+import { charge, LAW, recall, seals, victim } from './law';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
 import { EDGE, footing, placeAt, START } from './town';
@@ -18,13 +19,13 @@ export const WHOLE = 10, QUIVER = 12;
 export const room = (p: Player) => (p.kit.quiver ? 50 : 30);
 const isPlayer = (o: Person): o is Player => 'purse' in o;
 /** Everybody a blade could reach. */
-export const others = (w: World): Folk[] => [...w.folk, ...w.bandits].filter((f) => !f.inside && !f.dead);
+export const others = (w: World): Folk[] => [...w.folk, ...w.bandits, ...w.law].filter((f) => !f.inside && !f.dead);
 export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (w.cry.who === p.id && w.cry.blood > 0 && f.mode === 'chase');
 
 export function makePlayer(id: number, look: number): Player {
   return {
     id, look, x: START.x, z: START.z, px: START.x, pz: START.z, facing: START.facing, pf: START.facing, speed: 0, gone: 0, up: 0, vy: 0, name: 'You', act: 'none', t: 0, grit: 5, stun: 0, horse: 0, said: '', sayT: 0,
-    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, kit: { lantern: false, quiver: false, saddle: false }, jobs: [], heard: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, shot: SHOT, loaded: { pistol: GUNS.pistol.holds, long: GUNS.long.holds }, load: 0, aim: false, hip: 0, kick: 1, want: 0, roll: 0, wind: 0, guard: 0, rx: 0, rz: 0, vx: 0, vz: 0, swing: 0, more: false, cut: 0, warned: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
+    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, kit: { lantern: false, quiver: false, saddle: false }, jobs: [], heard: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, shot: SHOT, loaded: { pistol: GUNS.pistol.holds, long: GUNS.long.holds }, load: 0, aim: false, hip: 0, kick: 1, want: 0, roll: 0, wind: 0, guard: 0, rx: 0, rz: 0, vx: 0, vz: 0, swing: 0, more: false, cut: 0, warned: 0, price: [0, 0], stared: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
   };
 }
 
@@ -40,18 +41,20 @@ export function wound(w: World, o: Person, by: { id: number; x: number; z: numbe
   const p = w.players.find((q) => q.id === by.id), a = towards(by, o), f = isPlayer(o) ? null : (o as Folk), law = !!f && f.trade !== 'bandit', wasDown = lying(o);
   o.hp -= harm; o.calm = 0; note(w, 'cut', o, harm, String(by.id));
   if (p && f) note(w, 'hit', o, (head ? 2 : 1) + (o.hp <= 0 ? 2 : 0), String(p.id));
+  // Up to two seals the reeve's men want you alive, and stop when you do.
+  if (isPlayer(o) && o.hp <= 0 && w.cry.on && w.cry.who === o.id && seals(w) < 3 && w.folk.some((q) => q.id === by.id && q.trade === 'reeve')) { o.hp = 1; caught(w, o); return; }
   if (o.hp <= 0) shove(o, a, push * 1.5);
   if (f && f.trade === 'bandit' && !hush) rally(w, f as Bandit, p);
-  if (o.hp <= 0) { slay(w, o, by.name); if (p && f && !law && !hush && !w.bandits.some((b) => !b.dead && !b.inside && b.mode === 'chase')) note(w, 'last', o, 1, String(p.id)); if (p && f) { if (law) { p.deeds.folk++; p.deeds.victim = f.name; if (wrong(w, p, 'murder', 4, noise, f.id)) w.cry.blood = 2; } else p.deeds.bandits++; } return; }
+  if (o.hp <= 0) { slay(w, o, by.name); if (p && f && !law && !hush && !w.bandits.some((b) => !b.dead && !b.inside && b.mode === 'chase')) note(w, 'last', o, 1, String(p.id)); if (p && f) { if (law) { p.deeds.folk++; p.deeds.victim = f.name; if (wrong(w, p, 'murder', 4, noise, f.id)) { const c = w.cry; c.blood = 2; c.kills += f.trade === 'reeve' ? 2 : 1; charge(w, p, victim(f.trade)); } } else p.deeds.bandits++; } return; }
   // A blow that has already started comes through a light cut. A heavy one stops it.
   if (f && f.act === 'strike' && f.t > 0.06 && stun < 0.6) { /* they grit their teeth */ } else if (!o.horse) {
-    if (f) { const was = f.mode; rouse(f); if (f.trade === 'bandit') f.mode = was; }
+    if (f) { const was = f.mode; rouse(f); if (f.trade === 'bandit' || f.id >= LAW) f.mode = was; }
     if (!busy(o)) shove(o, a, push);
     // Somebody in the middle of a swing finishes it, if it is you. That is what makes it feel quick.
     if (!busy(o)) { o.stun = Math.max(o.stun, stun); o.speed = 0; if (!wasDown) { o.act = 'hurt'; o.t = 0; } else act(o, 'down'); }
   }
   // In the thick of a fight with bandits, one slip is an accident.
-  if (p && f && law && p.spared <= 0 && !w.cry.on && w.bandits.some((b) => !b.dead && b.mode === 'chase' && apart(b, p) < 15)) { p.spared = 480; f.wary = 120; say(w, f, 'Mind that thing! I am on your side!', true); note(w, 'note', p, 0, 'An accident, they decide. This once'); return; }
+  if (p && f && law && f.id < LAW && p.spared <= 0 && !w.cry.on && w.bandits.some((b) => !b.dead && b.mode === 'chase' && apart(b, p) < 15)) { p.spared = 480; f.wary = 120; say(w, f, 'Mind that thing! I am on your side!', true); note(w, 'note', p, 0, 'An accident, they decide. This once'); return; }
   if (p && f && law) { say(w, f, line(w, 'hurt'), true); if (wrong(w, p, 'blood', 2, noise)) w.cry.blood = Math.max(1, w.cry.blood); }
 }
 
@@ -73,7 +76,7 @@ function cleave(w: World, p: Player) {
     if (knife && !p.horse && !lying(f) && unaware(f, p)) { wound(w, f, p, 99, 0.1, 0, 0, false, true); continue; } // One, from behind, and nobody hears it.
     wound(w, f, p, p.horse ? 3 : b.harm[n], p.horse ? 1.2 : b.push[n], b.stun[n], b.noise);
   }
-  for (const d of w.deer) if (!d.dead && apart(p, d) < reach + 0.3 && ahead(p, d, wide)) strike(w, d, 3, p.id);
+  for (const d of [...w.deer, ...w.dogs]) if (!d.dead && apart(p, d) < reach + 0.3 && ahead(p, d, wide)) strike(w, d, 3, p.id);
 }
 /** Turn to whoever means you harm. Anybody else has to be right in front, so that bystanders are never picked out for you. */
 export function square(w: World, p: Player, reach: number) {
@@ -193,11 +196,11 @@ export function stepArrows(w: World) {
     const x = a.x + a.vx * STEP, y = a.y + a.vy * STEP, z = a.z + a.vz * STEP, dx = x - a.x, dz = z - a.z, l2 = dx * dx + dz * dz || 1e-9; a.vy -= (a.ball ? FALL : 9.8) * STEP;
     let hit: Person | null = null, best = 2, head = false;
     for (const o of [...w.players.filter((q) => !q.dead && !q.stocks), ...others(w)]) {
-      if (o.id === a.by || (a.by >= 700 && o.id >= 700) || slippery(o)) continue; const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(o.x, o.z) - o.up, low = o.act === 'down';
+      if (o.id === a.by || (a.by >= 700 && o.id >= 700) || (a.by >= LAW && !isPlayer(o)) || slippery(o)) continue; const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(o.x, o.z) - o.up, low = o.act === 'down';
       if (t < best && Math.hypot(o.x - a.x - dx * t, o.z - a.z - dz * t) < (o.horse ? 0.6 : 0.42) && up > (o.horse ? 0.9 : 0) && up < (o.horse ? 2.9 : low ? 0.5 : 1.9)) { best = t; hit = o; head = !isPlayer(o) && !low && up > (o.horse ? 2.9 : 1.9) - HEAD.tall; }
     }
     if (!hit) {
-      const d = w.deer.find((q) => { if (q.dead) return false; const t = clamp(((q.x - a.x) * dx + (q.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(q.x, q.z); return Math.hypot(q.x - a.x - dx * t, q.z - a.z - dz * t) < 0.6 && up > 0 && up < 1.5; });
+      const d = [...w.deer, ...w.dogs].find((q) => { if (q.dead || (a.by >= LAW && q.id >= LAW)) return false; const t = clamp(((q.x - a.x) * dx + (q.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(q.x, q.z); return Math.hypot(q.x - a.x - dx * t, q.z - a.z - dz * t) < 0.6 && up > 0 && up < 1.5; });
       if (d) { strike(w, d, a.harm, a.by); if (w.players.some((q) => q.id === a.by)) note(w, 'hit', d, d.dead ? 3 : 1, String(a.by)); if (a.ball) { a.rest = -1; continue; } a.x = d.x + dx * 0.6; a.z = d.z + dz * 0.6; a.y = footing(a.x, a.z) + 0.06; a.vy = -3; a.rest = nextRandom(w) < 0.6 ? 90 : -1; continue; }
     }
     if (hit && open(a.x, a.z, hit.x, hit.z)) { const from = { id: a.by, x: a.x - a.vx, z: a.z - a.vz, name: a.name }; wound(w, hit, from, a.harm * (head ? HEAD.times : 1), a.push, a.stun, a.ball ? BANG : 5, head); if (a.ball) { a.rest = -1; continue; } a.x = hit.x + dx * 0.6; a.z = hit.z + dz * 0.6; a.y = footing(a.x, a.z) + 0.06; a.vy = -3; a.rest = nextRandom(w) < 0.6 ? 90 : -1; continue; }
@@ -209,7 +212,7 @@ export function stepArrows(w: World) {
 
 /** Everything that happens between now and breakfast. `all` puts the horses back too, and otherwise yours stays where you left her. */
 export function morning(w: World, all: boolean) {
-  for (const f of w.folk) if (f.horse) dismount(w, f);
+  recall(w); for (const f of w.folk) if (f.horse) dismount(w, f);
   for (const h of w.horses) if (all || !w.players.some((p) => p.id === h.owner)) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; h.mode = 'wait'; h.way = []; }
   const night = (7.4 - w.sky.hour + 24) % 24; if (w.sky.rate || !all) w.sky.hour = 7.4; w.cry = quiet(); w.arrows = []; w.thrown = [];
   for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back = Math.max(f.back - night * 20, 200); } // Nobody walks in to take over from the dead before breakfast is over.

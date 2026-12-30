@@ -35,9 +35,9 @@ describe('guns', () => {
   });
   it('do nothing without shot, and more can be bought', () => {
     const { w, p } = field('pistol'); p.shot = 0; p.loaded.pistol = 0; expect(run(w, 100, (t) => ({ ...look(0), fire: t % 30 === 0 }))).not.toContain('bang');
-    const v = noon(), q = v.players[0]; v.bandits = []; run(v, 60 * 60); q.arm = 'pistol'; q.out = true; q.shot = 0; put(q, COUNTERS[FLETCHER].x, COUNTERS[FLETCHER].z); step(v, [still]); expect(q.offer?.use).toBe('balls'); step(v, [{ ...still, use: true }]); expect(q.shot).toBeGreaterThan(4); expect(q.shot).toBeLessThanOrEqual(SHOTS); expect(q.purse).toBe(8);
+    const v = noon(), q = v.players[0]; v.bandits = []; run(v, 60 * 60); v.jobs = []; q.arm = 'pistol'; q.out = true; q.shot = 0; put(q, COUNTERS[FLETCHER].x, COUNTERS[FLETCHER].z); step(v, [still]); expect(q.offer?.use).toBe('balls'); step(v, [{ ...still, use: true }]); expect(q.shot).toBeGreaterThan(4); expect(q.shot).toBeLessThanOrEqual(SHOTS); expect(q.purse).toBe(8);
   });
-  it('hurt far more in the head', () => { const { w, b } = field('pistol', [[0, 8]]); run(w, 14, (t) => ({ ...look(0, crown(8)), aim: true, fire: t === 0 })); expect(b[0].dead).toBeGreaterThan(0); });
+  it('hurt far more in the head', () => { let dead = 0; for (let i = 0; i < 12; i++) { const { w, b } = field('pistol', [[0, 6]]); w.rng = i * 977 + 5; run(w, 14, (t) => ({ ...look(0, crown(6)), aim: true, fire: t === 0 })); if (b[0].dead) dead++; } expect(dead).toBe(12); });
   it('do not go through walls', () => { const w = noon(), p = w.players[0]; w.bandits = []; const f = w.folk[7]; w.folk = [f]; rouse(f); put(f, -7.5, 27); f.chatT = 999; f.chat = f.id; put(p, -7.5, 4); p.arm = 'long'; p.out = true; const was = f.hp; run(w, 60, (t) => ({ ...look(0), aim: true, fire: t === 5 })); expect(f.hp).toBe(was); expect(w.arrows.length).toBe(0); });
   it('stray further from the hip, on the run and in the air', () => {
     const miss = (f: Partial<InputFrame>, jump = false) => { let off = 0; for (let s = 1; s < 30; s++) { const { w, p } = field('long'); w.rng = s * 7919; if (jump) { step(w, [{ ...still, jump: true }]); run(w, 8); } else run(w, 20, () => ({ ...look(0), ...f, fire: false })); step(w, [{ ...look(0), ...f, fire: true }]); const a = w.arrows[0]; off += Math.abs(Math.atan2(a.vx, a.vz)); void p; } return off / 29; };

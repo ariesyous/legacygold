@@ -21,7 +21,7 @@ export function strike(w: World, d: Deer, harm: number, by: number) {
 }
 function flee(d: Deer, secs: number) { d.mode = 'bolt'; d.modeT = Math.max(d.modeT, secs); }
 /** Go toward a place without running into a tree on the way there. */
-function run(d: Deer, tx: number, tz: number, pace: number) {
+export function run(d: Deer, tx: number, tz: number, pace: number) {
   let a = Math.atan2(tx - d.x, tz - d.z); const look = 1.5 + d.speed * 0.35;
   for (const o of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) if (clear(d.x + Math.sin(a + o) * look, d.z + Math.cos(a + o) * look, 0.5)) { a += o; break; }
   d.facing = wrap(d.facing + clamp(wrap(a - d.facing), -STEP * 5, STEP * 5)); d.speed += clamp(pace - d.speed, -STEP * 8, STEP * 11);

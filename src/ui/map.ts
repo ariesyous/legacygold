@@ -60,6 +60,8 @@ export class Chart {
     for (const s of NAMED) if (w.found.includes(s.id)) { const [x, y] = at(s.x, s.z); c.fillStyle = '#3a2620'; c.fillRect(x - 3, y - 3, 6, 6); say(s.name, x, y + font * 0.95, '#3a2620'); }
     if (w.claim.stage) { const [x, y] = at(CLAIM.x, CLAIM.z); c.fillStyle = '#3a2620'; c.fillRect(x - 4, y - 4, 8, 8); say('Yours', x, y + font * 0.9, '#3a2620'); }
     const mine = w.players[0]; for (const r of [...mine.jobs.map((j) => goal(w, mine, j)), ...w.packs.filter((q) => q.owner === mine.id).map((q) => ({ x: q.x, z: q.z, text: 'The last stranger' }))]) { if (!r) continue; const [x, y] = at(r.x, r.z); c.strokeStyle = '#86382a'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, 13, 11, 0.4, 0.3, 6.9); c.stroke(); say(r.text, x, y - font, '#86382a'); }
+    // Where they last saw you, and how far round it they are looking.
+    if (w.cry.on && w.cry.lost > 1) { const [x, y] = at(w.cry.x, w.cry.z), r = (16 + w.cry.lost * 0.7) * k; c.fillStyle = '#b0302a33'; c.strokeStyle = '#9c2a26'; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); c.setLineDash([]); say('They are searching', x, y + r + font * 0.6, '#9c2a26'); }
     const me = w.players[0], h = w.horses.find((q) => q.owner === me.id);
     if (h && !me.horse) { const [x, y] = at(h.x, h.z); c.fillStyle = '#4c3329'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); if (Math.hypot(h.x - me.x, h.z - me.z) > 12) say(h.name, x, y - font * 0.8, '#4c3329'); }
     const [x, y] = at(me.x, me.z); c.save(); c.translate(x, y); c.rotate(me.facing); c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fillStyle = '#a64c30'; c.strokeStyle = '#1a1112'; c.lineWidth = 2.5; c.stroke(); c.fill(); c.restore();

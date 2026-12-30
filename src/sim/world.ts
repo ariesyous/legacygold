@@ -8,6 +8,7 @@ import { hero } from './hero';
 import { carry, horseOf, idle, makeHorses } from './horse';
 import { find } from './find';
 import { newDay, stepJobs } from './jobs';
+import { law, makeLaw } from './law';
 import { fresh } from './paths';
 import { nextRandom, range } from './rng';
 import { line, say } from './say';
@@ -25,9 +26,9 @@ export function createWorld(seed: number): World {
     seed, rng: seed | 0, tick: 0,
     sky: { hour: 16.6, rate: 24 / DAY, kind: 'clear', turn: 100, rain: 0, fog: 0, wet: 0.35 },
     players: [makePlayer(1, 0)],
-    folk: [], horses: [], bandits: [], deer: [], seen: new Array<number>(32).fill(0), found: [], day: 0, risen: true, jobs: [], packs: [], claim: { stage: 0, dug: 0 }, ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
+    folk: [], horses: [], bandits: [], deer: [], law: [], dogs: [], hunt: 0, seen: new Array<number>(32).fill(0), found: [], day: 0, risen: true, jobs: [], packs: [], claim: { stage: 0, dug: 0 }, ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
   };
-  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); makeDeer(w); newDay(w); return w;
+  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); makeDeer(w); makeLaw(w); newDay(w); return w;
 }
 
 function weather(w: World) {
@@ -71,19 +72,19 @@ function folk(w: World, f: Folk) {
 
 export function step(w: World, inputs: InputFrame[]) {
   w.tick++; w.events = []; fresh();
-  const people: Person[] = [...w.players, ...w.folk, ...w.bandits];
-  for (const b of [...people, ...w.horses, ...w.deer]) { b.px = b.x; b.pz = b.z; b.pf = b.facing; }
+  const people: Person[] = [...w.players, ...w.folk, ...w.bandits, ...w.law];
+  for (const b of [...people, ...w.horses, ...w.deer, ...w.dogs]) { b.px = b.x; b.pz = b.z; b.pf = b.facing; }
   for (const p of people) { p.t += STEP; if (p.stun > 0) p.stun -= STEP; if (p.sayT > 0) p.sayT -= STEP; if (p.act === 'hurt' && p.stun <= 0) act(p, 'none'); }
   for (const p of people) if (p.vx || p.vz) { if (!p.horse && !(p as Folk).inside) { p.x += p.vx * STEP; p.z += p.vz * STEP; settle(p); } p.vx *= 0.86; p.vz *= 0.86; if (Math.hypot(p.vx, p.vz) < 0.15) p.vx = p.vz = 0; }
   weather(w);
   w.players.forEach((q, i) => hero(w, q, inputs[i] ?? { mx: 0, mz: 0, run: false }));
-  for (const f of w.folk) folk(w, f); bandits(w); wild(w); find(w); stepJobs(w);
+  for (const f of w.folk) folk(w, f); bandits(w); law(w); wild(w); find(w); stepJobs(w);
   if (w.packs.length) { for (const q of w.packs) q.left -= STEP; w.packs = w.packs.filter((q) => q.left > 0); }
   for (const h of w.horses) { idle(w, h); if (!w.players.some((p) => p.id === h.rider)) fall(h, false); }
   for (const p of people) { const h = horseOf(w, p.horse); if (h) carry(p, h); }
   stepCry(w); stepThrown(w); stepArrows(w); for (const n of w.nuggets) if (n.back > 0) n.back -= STEP;
   // Nobody stands inside anybody else, apart from those who have been trying to get past for too long.
-  const all: Body[] = [...w.players.filter((p) => !p.horse && !p.stocks && !p.dead), ...[...w.folk, ...w.bandits].filter((f) => !f.inside && !f.horse && f.stuck < 5 && !lying(f) && f.mode !== 'gather')];
+  const all: Body[] = [...w.players.filter((p) => !p.horse && !p.stocks && !p.dead), ...[...w.folk, ...w.bandits, ...w.law].filter((f) => !f.inside && !f.horse && f.stuck < 5 && !lying(f) && f.mode !== 'gather')];
   const still = (b: Body) => { const a = (b as Person).act; return a === 'sit' || a === 'swing' || a === 'stoop'; };
   for (const p of w.players) if (!p.horse) for (const g of w.graves) { const d = Math.hypot(p.x - g.x, p.z - g.z); if (d < 0.65 && d > 1e-6) { p.x += ((p.x - g.x) / d) * (0.65 - d); p.z += ((p.z - g.z) / d) * (0.65 - d); } }
   for (let i = 0; i < all.length; i++) {
