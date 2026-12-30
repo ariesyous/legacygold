@@ -5,7 +5,7 @@ import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture
 import type { Scene } from '@babylonjs/core/scene';
 import type { V } from './geo';
 
-const UNIFORMS = ['world', 'VP', 'sunVP', 'eye', 'fwd', 'right', 'up', 'focus', 'persp', 'sunDir', 'sunCol', 'skyCol', 'dirtCol', 'fogCol', 'topCol', 'fogP', 'lampP', 'lampC', 'time', 'gust', 'wet', 'rain', 'night', 'dull', 'peek', 'feet', 'anchor', 'sheet', 'cell', 'tilt', 'span'];
+const UNIFORMS = ['world', 'VP', 'sunVP', 'eye', 'fwd', 'right', 'up', 'focus', 'persp', 'sunDir', 'sunCol', 'skyCol', 'dirtCol', 'fogCol', 'topCol', 'fogP', 'lampP', 'lampC', 'time', 'gust', 'wet', 'rain', 'night', 'dull', 'peek', 'feet', 'anchor', 'sheet', 'cell', 'tilt', 'span', 'paved'];
 const SAMPLERS = ['tiles', 'splat', 'sunMap', 'bones', 'look', 'shape'];
 export type Value = number | V | [number, number] | [number, number, number, number] | Matrix;
 

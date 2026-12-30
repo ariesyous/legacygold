@@ -9,7 +9,7 @@ import { dismount, horseOf } from './horse';
 import { charge, LAW, recall, seals, victim } from './law';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
-import { EDGE, footing, placeAt, START } from './town';
+import { beyond, footing, placeAt, START } from './town';
 import { scare, strike } from './wild';
 import { type Bandit, type Body, clamp, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
@@ -205,7 +205,7 @@ export function stepArrows(w: World) {
     }
     if (hit && open(a.x, a.z, hit.x, hit.z)) { const from = { id: a.by, x: a.x - a.vx, z: a.z - a.vz, name: a.name }; wound(w, hit, from, a.harm * (head ? HEAD.times : 1), a.push, a.stun, a.ball ? BANG : 5, head); if (a.ball) { a.rest = -1; continue; } a.x = hit.x + dx * 0.6; a.z = hit.z + dz * 0.6; a.y = footing(a.x, a.z) + 0.06; a.vy = -3; a.rest = nextRandom(w) < 0.6 ? 90 : -1; continue; }
     if (!open(a.x, a.z, x, z) || stops(x, z, y - footing(x, z))) { a.rest = a.ball ? -1 : 90; note(w, 'stuck', a, a.ball ? 1.4 : 1); continue; }
-    a.x = x; a.y = y; a.z = z; if (y <= footing(x, z) + 0.05) { a.y = footing(x, z) + 0.1; a.rest = a.ball ? -1 : 90; note(w, 'stuck', a, a.ball ? 1 : 0.4); } else if (Math.hypot(x, z) > EDGE + 20) a.rest = -1;
+    a.x = x; a.y = y; a.z = z; if (y <= footing(x, z) + 0.05) { a.y = footing(x, z) + 0.1; a.rest = a.ball ? -1 : 90; note(w, 'stuck', a, a.ball ? 1 : 0.4); } else if (beyond(x, z) > 20) a.rest = -1;
   }
   w.arrows = w.arrows.filter((a) => a.rest >= 0);
 }

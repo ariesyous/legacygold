@@ -1,25 +1,26 @@
-/** Finding the way. The valley is cut into half-metre squares once, and people look for the cheapest line across them. */
+/** Finding the way. Both valleys are cut into half-metre squares once, and people look for the cheapest line across them. */
 import { clear, RADIUS, walk } from './bodies';
-import { offRoad, wading } from './town';
+import { offRoad, ROADS, wading } from './town';
 import { type Folk, STEP, type World } from './types';
 
-const S = 0.5, N = 1120, HALF = N / 2, slim = new Float32Array(N * N).fill(-1), broad = new Float32Array(N * N).fill(-1);
+/** `N` squares to a row, and `M` rows. The first valley's middle is `HALF` from the west and the south. */
+const S = 0.5, N = 1840, M = 1120, HALF = M / 2, slim = new Float32Array(N * M).fill(-1), broad = new Float32Array(N * M).fill(-1);
 let wide_ = false;
-const cell = (v: number) => Math.min(N - 1, Math.max(0, Math.round(v / S) + HALF)), metre = (i: number) => (i - HALF) * S;
+const cell = (v: number, most = N) => Math.min(most - 1, Math.max(0, Math.round(v / S) + HALF)), metre = (i: number) => (i - HALF) * S;
 /**
  * What it costs to cross a square: the street is easiest, the creek is a last resort, and 0 means shut. Horses need more room, so they have a map of their own.
  * A square is only looked at the first time somebody asks about it, because the valley is large and most of it is never crossed.
  */
 function at(c: number): number { const map = wide_ ? broad : slim, v = map[c]; return v >= 0 ? v : (map[c] = price(c, wide_)); }
 function price(c: number, wide: boolean): number {
-  const i = c % N, j = (c / N) | 0, x = metre(i), z = metre(j); if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) return 0;
+  const i = c % N, j = (c / N) | 0, x = metre(i), z = metre(j); if (i < 1 || j < 1 || i >= N - 1 || j >= M - 1) return 0;
   return clear(x, z, wide ? 0.85 : RADIUS + 0.12) && clear(x, z, RADIUS + 0.12) ? (wading(x, z) ? 6 : offRoad(x, z) < 0 ? 1 : 1.35) : 0;
 }
 /** The nearest open square to a point. */
 function nearest(x: number, z: number): number {
-  const i = cell(x), j = cell(z); let best = -1, far = 1e9;
+  const i = cell(x), j = cell(z, M); let best = -1, far = 1e9;
   for (let r = 0; r < 7 && best < 0; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
-    if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const p = i + a, q = j + b; if (p < 1 || q < 1 || p >= N - 1 || q >= N - 1 || !at(q * N + p)) continue;
+    if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const p = i + a, q = j + b; if (p < 1 || q < 1 || p >= N - 1 || q >= M - 1 || !at(q * N + p)) continue;
     const d = Math.hypot(metre(p) - x, metre(q) - z); if (d < far) { far = d; best = q * N + p; }
   }
   return best;
@@ -31,7 +32,7 @@ function straight(a: number, b: number): number {
   return (sum / (n + 1)) * l;
 }
 
-const g = new Float32Array(N * N), from = new Int32Array(N * N), mark = new Uint32Array(N * N), shut = new Uint32Array(N * N); let run = 0;
+const g = new Float32Array(N * M), from = new Int32Array(N * M), mark = new Uint32Array(N * M), shut = new Uint32Array(N * M); let run = 0;
 const heapAt: number[] = [], heapF: number[] = [];
 function push(at: number, f: number) { let i = heapAt.length; heapAt.push(at); heapF.push(f); while (i > 0) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapAt[i] = heapAt[p]; heapF[i] = heapF[p]; i = p; } heapAt[i] = at; heapF[i] = f; }
 function pop() {
@@ -43,6 +44,10 @@ const STEPS: [number, number][] = [[1, 1], [-1, 1], [N, 1], [-N, 1], [N + 1, Mat
 
 /** The turns to take from one place to another, ending exactly where you asked if that is somewhere you can stand. Null if there is no way. */
 export function route(x: number, z: number, tx: number, tz: number, wide = false): [number, number][] | null {
+  if (Math.hypot(tx - x, tz - z) > FAR) { const r = journey(x, z, tx, tz, wide); if (r) return r; }
+  return across(x, z, tx, tz, wide);
+}
+function across(x: number, z: number, tx: number, tz: number, wide: boolean): [number, number][] | null {
   wide_ = wide;
   const a = nearest(x, z), b = nearest(tx, tz); if (a < 0 || b < 0) return null;
   const end: [number, number] = clear(tx, tz, wide ? 0.85 : RADIUS) ? [tx, tz] : [metre(b % N), metre((b / N) | 0)];
@@ -70,10 +75,30 @@ export function route(x: number, z: number, tx: number, tz: number, wide = false
   out[out.length - 1] = end; return out;
 }
 
+// ---- Long journeys go by road, so that no search ever has to cross the world. Every road is a string of knots, tied to its neighbours wherever two come close.
+const FAR = 230, KNOT = 5, knots: { x: number; z: number; to: number[] }[] = [];
+for (const r of ROADS) {
+  let last = -1; const tie = (a: number, b: number) => { knots[a].to.push(b); knots[b].to.push(a); };
+  for (let i = 1; i < r.pts.length; i++) {
+    const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / KNOT));
+    for (let k = i === 1 ? 0 : 1; k <= n; k++) { const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n, me = knots.push({ x, z, to: [] }) - 1; for (let o = 0; o < me - 1; o++) if (o !== last && Math.hypot(knots[o].x - x, knots[o].z - z) < KNOT + 1) tie(o, me); if (last >= 0) tie(last, me); last = me; }
+  }
+}
+const nearKnot = (x: number, z: number) => { let best = 0, far = 1e9; knots.forEach((k, i) => { const d = Math.hypot(k.x - x, k.z - z); if (d < far) { far = d; best = i; } }); return best; };
+function journey(x: number, z: number, tx: number, tz: number, wide: boolean): [number, number][] | null {
+  const a = nearKnot(x, z), b = nearKnot(tx, tz), cost = new Map<number, number>([[a, 0]]), back = new Map<number, number>(), done = new Set<number>(); heapAt.length = heapF.length = 0; push(a, 0);
+  while (heapAt.length) { const c = pop(); if (c === b) break; if (done.has(c)) continue; done.add(c); for (const o of knots[c].to) { const v = cost.get(c)! + Math.hypot(knots[o].x - knots[c].x, knots[o].z - knots[c].z) * (wading(knots[o].x, knots[o].z) ? 2.5 : 1); if (v < (cost.get(o) ?? 1e9)) { cost.set(o, v); back.set(o, c); push(o, v); } } }
+  if (a !== b && !back.has(b)) return null; const line: number[] = [b]; while (line[0] !== a) line.unshift(back.get(line[0])!);
+  // Between knots the way is worked out as usual, in short pieces, because there may be a well or a market cross in the road.
+  const out: [number, number][] = [], leg = (fx: number, fz: number, gx: number, gz: number) => { const r = across(fx, fz, gx, gz, wide); if (!r) return false; out.push(...r); return true; }; let px = x, pz = z;
+  for (let i = 0; i < line.length; i++) if (i % 6 === 0 || i === line.length - 1) { const k = knots[line[i]]; if (plain(px, pz, k.x, k.z, wide)) out.push([k.x, k.z]); else if (!leg(px, pz, k.x, k.z)) continue; [px, pz] = out[out.length - 1]; }
+  return leg(px, pz, tx, tz) ? out : null;
+}
+
 /** Whether you could walk there in a straight line without wading. */
 export function plain(x: number, z: number, tx: number, tz: number, wide = false): boolean {
   wide_ = wide;
-  const a = cell(z) * N + cell(x), b = cell(tz) * N + cell(tx); if (!at(a) || !at(b)) return false;
+  const a = cell(z, M) * N + cell(x), b = cell(tz, M) * N + cell(tx); if (!at(a) || !at(b)) return false;
   const l = Math.hypot(tx - x, tz - z), s = straight(a, b); return s >= 0 && s < l * 2.6 + 2;
 }
 // Looking for a way is the dear part, so only a couple of people may do it in any one step. The rest wait their turn.

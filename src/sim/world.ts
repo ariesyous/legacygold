@@ -26,7 +26,7 @@ export function createWorld(seed: number): World {
     seed, rng: seed | 0, tick: 0,
     sky: { hour: 16.6, rate: 24 / DAY, kind: 'clear', turn: 100, rain: 0, fog: 0, wet: 0.35 },
     players: [makePlayer(1, 0)],
-    folk: [], horses: [], bandits: [], deer: [], law: [], dogs: [], hunt: 0, seen: new Array<number>(32).fill(0), found: [], day: 0, risen: true, jobs: [], packs: [], claim: { stage: 0, dug: 0 }, ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
+    folk: [], horses: [], bandits: [], deer: [], law: [], dogs: [], hunt: 0, seen: new Array<number>(64).fill(0), found: [], day: 0, risen: true, jobs: [], packs: [], claim: { stage: 0, dug: 0 }, ambush: 0, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
   };
   makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); makeDeer(w); makeLaw(w); newDay(w); return w;
 }

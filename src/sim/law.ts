@@ -8,7 +8,7 @@ import { dismount, drive, driveTo, horseOf, mount } from './horse';
 import { go } from './paths';
 import { nextRandom, pick, range } from './rng';
 import { line, note, say } from './say';
-import { BUILDINGS, doorstep, EDGE, footing, offRoad, wading } from './town';
+import { BUILDINGS, doorstep, fence, footing, inside, offRoad, wading } from './town';
 import { run as hound } from './wild';
 import { type Arm, clamp, type Deer, type Folk, type Horse, type Officer, type Player, STEP, type Trade, type World, wrap } from './types';
 
@@ -60,7 +60,7 @@ export const sniffs = (w: World, p: Player) => w.dogs.some((d) => loosed(d) && !
 function from(w: World, x: number, z: number, near: number, far: number, way?: number): [number, number] | null {
   let best: [number, number] | null = null, top = -1e9;
   for (let i = 0; i < 18; i++) {
-    const a = way === undefined ? range(w, 0, 6.283) : way + range(w, -0.7, 0.7), r = range(w, near, far), q = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; if (Math.hypot(q.x, q.z) > EDGE - 6 || !clear(q.x, q.z, 1.3) || wading(q.x, q.z)) continue;
+    const a = way === undefined ? range(w, 0, 6.283) : way + range(w, -0.7, 0.7), r = range(w, near, far), q = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; if (!inside(q.x, q.z, 6) || !clear(q.x, q.z, 1.3) || wading(q.x, q.z)) continue;
     const close = Math.min(...w.players.map((p) => apart(p, q))); if (close < 38) continue;
     const score = (w.players.some((p) => shot(q, p)) ? 0 : 60) + Math.min(close, 90) * 0.4 - Math.max(0, offRoad(q.x, q.z)) * 2 + nextRandom(w) * 8; if (score > top) { top = score; best = [q.x, q.z]; }
   }
@@ -79,7 +79,7 @@ function send(w: World, kind: Sent, at: [number, number], p: { x: number; z: num
 function across_(w: World, p: Player): [number, number, number] | null {
   let best: [number, number, number] | null = null, top = 0;
   for (let i = 0; i < 40; i++) {
-    const a = p.facing + range(w, -0.6, 0.6), r = range(w, 62, 95), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, off = offRoad(x, z); if (off > -0.4 || Math.hypot(x, z) > EDGE - 8 || !clear(x, z, 1.2)) continue;
+    const a = p.facing + range(w, -0.6, 0.6), r = range(w, 62, 95), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, off = offRoad(x, z); if (off > -0.4 || !inside(x, z, 8) || !clear(x, z, 1.2)) continue;
     const s = 3 - Math.abs(wrap(a - p.facing)) * 3 - off * 0.3; if (s > top) { top = s; best = [x, z, Math.atan2(p.x - x, p.z - z)]; }
   } return best;
 }
@@ -123,10 +123,10 @@ const height = (b: { x: number; z: number }) => footing(b.x, b.z);
 function leave(w: World, o: Officer) {
   const p = w.players.reduce((m, q) => (apart(q, o) < apart(m, o) ? q : m)), d = apart(p, o), h = horseOf(w, o.horse); o.modeT += STEP; o.out = false;
   if (d > 150 || (d > 46 && !shot(o, p)) || (o.modeT > 45 && d > 60)) { if (h) { dismount(w, o); stable(h); } o.inside = true; o.mode = 'live'; return; }
-  const a = towards(p, o), x = clamp(o.x + Math.sin(a) * 30, -EDGE * 0.8, EDGE * 0.8), z = clamp(o.z + Math.cos(a) * 30, -EDGE * 0.8, EDGE * 0.8); if (h) { driveTo(w, h, x, z, 6, 3); } else { act(o, 'none'); go(w, o, x, z, 3, 2, 8); }
+  const a = towards(p, o), q = { x: o.x + Math.sin(a) * 30, z: o.z + Math.cos(a) * 30 }; fence(q); const { x, z } = q; if (h) { driveTo(w, h, x, z, 6, 3); } else { act(o, 'none'); go(w, o, x, z, 3, 2, 8); }
 }
 /** Look about near where you were last seen, a little wider each time. */
-function cast(w: World, o: Officer) { const c = w.cry, far = 8 + c.lost * 0.7; for (let i = 0; i < 6; i++) { const a = range(w, 0, 6.283), r = range(w, 4, far), x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (clear(x, z, 0.9) && Math.hypot(x, z) < EDGE - 3) { o.jx = x; o.jz = z; o.modeT = 7; o.way = []; return; } } }
+function cast(w: World, o: Officer) { const c = w.cry, far = 8 + c.lost * 0.7; for (let i = 0; i < 6; i++) { const a = range(w, 0, 6.283), r = range(w, 4, far), x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (clear(x, z, 0.9) && inside(x, z, 3)) { o.jx = x; o.jz = z; o.modeT = 7; o.way = []; return; } } }
 
 function ride(w: World, o: Officer, h: Horse, p: Player, saw: boolean) {
   const d = apart(o, p), c = w.cry, gun = o.arm !== 'sword' && o.arm !== 'bow', stays = o.trade === 'rider' && o.id % 2 === 0;

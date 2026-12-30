@@ -35,7 +35,7 @@ describe('the wider valley', () => {
   });
   it('remembers what you have seen, and says so once', () => {
     const w = noon(), p = w.players[0], s = PLACES[0]; w.bandits = []; let told = 0; const count = () => { let n = 0; for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) if (seen(w, i, j)) n++; return n; };
-    for (let t = 0; t < 30; t++) step(w, [still]); const first = count(); expect(first).toBeGreaterThan(8); expect(first).toBeLessThan(40); put(p, s.x, s.z); for (let t = 0; t < 90; t++) { step(w, [still]); told += w.events.filter((e) => e.kind === 'found').length; } expect(told).toBe(1); expect(count()).toBeGreaterThan(first); expect(NAMED.length).toBe(8);
+    for (let t = 0; t < 30; t++) step(w, [still]); const first = count(); expect(first).toBeGreaterThan(8); expect(first).toBeLessThan(40); put(p, s.x, s.z); for (let t = 0; t < 90; t++) { step(w, [still]); told += w.events.filter((e) => e.kind === 'found').length; } expect(told).toBe(1); expect(count()).toBeGreaterThan(first); expect(NAMED.length).toBe(16);
   });
   it('Farthing comes from the far side of it', () => { const w = noon(), p = w.players[0], h = w.horses[0]; w.bandits = []; put(p, PLACES[4].x + 14, PLACES[4].z); step(w, [{ ...still, whistle: true }]); for (let t = 0; t < 60 * 45; t++) step(w, [still]); expect(Math.hypot(h.x - p.x, h.z - p.z)).toBeLessThan(5); });
 });

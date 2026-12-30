@@ -1,4 +1,4 @@
-import { CELL, CELLS, NAMED, seen } from '../sim/find';
+import { CELL, CELLS, COLS, NAMED, seen } from '../sim/find';
 import { BUILDINGS, CREEK, footprint, ground, noise, offRoad, shore, TREES } from '../sim/town';
 import { CLAIM } from '../sim/country';
 import { brief, goal } from '../sim/jobs';
@@ -6,7 +6,7 @@ import type { World } from '../sim/types';
 
 const $ = (id: string) => document.getElementById(id)!;
 /** Metres to a dot of ink, and dots to a side. */
-const DOT = 2, SIDE = (CELLS * CELL) / DOT, HALF = (CELLS * CELL) / 2;
+const DOT = 2, SIDE = (CELLS * CELL) / DOT, LONG = (COLS * CELL) / DOT, HALF = (CELLS * CELL) / 2;
 type Ink = [number, number, number];
 const SHEET: Ink = [205, 183, 146], SEPIA: Ink = [96, 66, 52], WATER: Ink = [105, 137, 138], ROAD: Ink = [167, 126, 92], WOOD: Ink = [92, 104, 72], HILL: Ink = [150, 122, 92], STAIN: Ink = [186, 161, 122];
 
@@ -16,14 +16,14 @@ export class Chart {
   private land: Uint8ClampedArray | null = null; private sheet = document.createElement('canvas'); private paper = $('sheet') as HTMLCanvasElement;
   constructor(private world: World, private drop: (id: number) => void) {
     $('tasks').onclick = (e) => { e.stopPropagation(); const b = (e.target as HTMLElement).closest('button'); if (b) { this.drop(+b.dataset.id!); this.draw(); } };
-    this.sheet.width = this.sheet.height = SIDE; $('map').onclick = () => this.toggle(false); $('place').onclick = () => this.toggle(true); addEventListener('resize', () => { if (this.open) this.draw(); });
+    this.sheet.width = LONG; this.sheet.height = SIDE; $('map').onclick = () => this.toggle(false); $('place').onclick = () => this.toggle(true); addEventListener('resize', () => { if (this.open) this.draw(); });
   }
   toggle(on = !this.open) { if (on === this.open) return; this.open = on; $('map').hidden = !on; if (on) this.draw(); this.onToggle(on); }
 
-  /** The whole valley in ink. Done once, the first time anybody looks. */
+  /** Both valleys in ink. Done once, the first time anybody looks. */
   private survey(): Uint8ClampedArray {
-    const out = new Uint8ClampedArray(SIDE * SIDE * 3), metre = (i: number) => (i + 0.5) * DOT - HALF, put = (i: number, j: number, c: Ink) => { if (i >= 0 && j >= 0 && i < SIDE && j < SIDE) out.set(c, (j * SIDE + i) * 3); };
-    for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
+    const out = new Uint8ClampedArray(LONG * SIDE * 3), metre = (i: number) => (i + 0.5) * DOT - HALF, put = (i: number, j: number, c: Ink) => { if (i >= 0 && j >= 0 && i < LONG && j < SIDE) out.set(c, (j * LONG + i) * 3); };
+    for (let j = 0; j < SIDE; j++) for (let i = 0; i < LONG; i++) {
       const x = metre(i), z = -metre(j), wet = shore(x, z) - CREEK, off = offRoad(x, z), y = ground(x, z), fall = ground(x - 2, z + 2) - y;
       let c = noise(x * 0.04, z * 0.04) > 0.62 ? STAIN : SHEET;
       // Hills are hatched on the side away from the light, more closely the steeper they are.
@@ -40,20 +40,22 @@ export class Chart {
   /** What you have taken on, with a way out of each. */
   private list() { const me = this.world.players[0]; $('tasks').replaceChildren(...me.jobs.map((j) => { const l = document.createElement('li'), s = document.createElement('span'), b = document.createElement('button'); s.textContent = brief(this.world, me, j); b.textContent = 'Drop it'; b.dataset.id = String(j.id); l.append(s, b); return l; })); }
   draw() {
-    this.list(); const w = this.world, land = (this.land ??= this.survey()), g = this.sheet.getContext('2d')!, img = g.createImageData(SIDE, SIDE), step = CELL / DOT;
-    for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
+    this.list(); const w = this.world, land = (this.land ??= this.survey()), g = this.sheet.getContext('2d')!, img = g.createImageData(LONG, SIDE), step = CELL / DOT;
+    for (let j = 0; j < SIDE; j++) for (let i = 0; i < LONG; i++) {
       // The edge of what is known is ragged, because nobody draws in squares.
-      const x = i / step + (noise(i * 0.13, j * 0.13) - 0.5) * 1.5, y = j / step + (noise(i * 0.13 + 50, j * 0.13) - 0.5) * 1.5, known = seen(w, Math.floor(x), CELLS - 1 - Math.floor(y)), q = (j * SIDE + i) * 3, o = (j * SIDE + i) * 4, c = known ? [land[q], land[q + 1], land[q + 2]] : SHEET;
+      const x = i / step + (noise(i * 0.13, j * 0.13) - 0.5) * 1.5, y = j / step + (noise(i * 0.13 + 50, j * 0.13) - 0.5) * 1.5, known = seen(w, Math.floor(x), CELLS - 1 - Math.floor(y)), q = (j * LONG + i) * 3, o = (j * LONG + i) * 4, c = known ? [land[q], land[q + 1], land[q + 2]] : SHEET;
       img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);
-    const size = Math.floor(Math.min(innerWidth - 24, innerHeight - 76 - (innerHeight > innerWidth ? w.players[0].jobs.length * 54 : 0))), dpr = Math.min(3, devicePixelRatio || 1), p = this.paper; p.style.width = p.style.height = `${size}px`; p.width = p.height = size * dpr;
-    const c = p.getContext('2d')!; c.scale(dpr, dpr); c.imageSmoothingEnabled = false; c.drawImage(this.sheet, 0, 0, size, size);
-    const k = size / (HALF * 2), at = (x: number, z: number): [number, number] => [(x + HALF) * k, (HALF - z) * k], font = Math.max(16, Math.min(22, size / 30));
+    // Both valleys side by side if there is room, and otherwise the one you are in.
+    const tall = innerHeight - 76 - (innerHeight > innerWidth ? w.players[0].jobs.length * 54 : 0), both = innerWidth - 24 > tall * 1.15, ratio = both ? LONG / SIDE : 1, wide = Math.floor(Math.min(innerWidth - 24, tall * ratio)), size = Math.floor(wide / ratio), left = both ? -HALF : Math.max(-HALF, Math.min(HALF * -1 + (COLS - CELLS) * CELL, w.players[0].x - HALF));
+    const dpr = Math.min(3, devicePixelRatio || 1), p = this.paper; p.style.width = `${wide}px`; p.style.height = `${size}px`; p.width = wide * dpr; p.height = size * dpr;
+    const c = p.getContext('2d')!; c.scale(dpr, dpr); c.imageSmoothingEnabled = false; c.drawImage(this.sheet, (left + HALF) / DOT, 0, SIDE * ratio, SIDE, 0, 0, wide, size);
+    const k = size / (HALF * 2), at = (x: number, z: number): [number, number] => [(x - left) * k, (HALF - z) * k], font = Math.max(16, Math.min(22, size / 30));
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
     const used: { x: number; y: number; w: number }[] = [];
     const say = (s: string, x: number, y: number, colour: string) => {
-      const half = c.measureText(s).width / 2 + 3; x = Math.max(half, Math.min(size - half, x)); for (let n = 0; n < 5 && used.some((u) => Math.abs(u.x - x) < u.w + half && Math.abs(u.y - y) < font * 0.9); n++) y += font * 0.95;
+      const half = c.measureText(s).width / 2 + 3; if (x < -half || x > wide + half) return; x = Math.max(half, Math.min(wide - half, x)); for (let n = 0; n < 5 && used.some((u) => Math.abs(u.x - x) < u.w + half && Math.abs(u.y - y) < font * 0.9); n++) y += font * 0.95;
       used.push({ x, y, w: half }); c.strokeStyle = '#cdb792'; c.lineWidth = 5; c.strokeText(s, x, y); c.fillStyle = colour; c.fillText(s, x, y);
     };
     c.font = `${font * 1.25}px 'Jacquard 24', serif`; say('Cutpurse Creek', ...at(0, 34), '#3a2620'); c.font = `${font}px 'Jersey 15', monospace`;
@@ -65,6 +67,6 @@ export class Chart {
     const me = w.players[0], h = w.horses.find((q) => q.owner === me.id);
     if (h && !me.horse) { const [x, y] = at(h.x, h.z); c.fillStyle = '#4c3329'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); if (Math.hypot(h.x - me.x, h.z - me.z) > 12) say(h.name, x, y - font * 0.8, '#4c3329'); }
     const [x, y] = at(me.x, me.z); c.save(); c.translate(x, y); c.rotate(me.facing); c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fillStyle = '#a64c30'; c.strokeStyle = '#1a1112'; c.lineWidth = 2.5; c.stroke(); c.fill(); c.restore();
-    c.fillStyle = '#4c3329'; c.fillText('N', size - 20, 18); c.fillRect(size - 21, 30, 2, 16);
+    c.fillStyle = '#4c3329'; c.fillText('N', wide - 20, 18); c.fillRect(wide - 21, 30, 2, 16);
   }
 }

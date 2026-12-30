@@ -227,11 +227,11 @@ uniform mat4 VP; uniform vec3 eye; uniform vec3 fwd;
 ${VARY}
 void main(){ vN = normal; vC = color; vW = position; vT = tex; vS = position; vD = dot(position - eye, fwd); gl_Position = VP * vec4(position, 1.0); }`;
 S.landFragmentShader = `${LIGHT}
-uniform sampler2DArray tiles; uniform sampler2D splat; uniform float span;
+uniform sampler2DArray tiles; uniform sampler2D splat; uniform vec4 span; uniform vec4 paved;
 float tile(vec2 p, float l){ return texture(tiles, vec3(p, l)).r; }
 void main(){
   vec2 p = vW.xz, cell = floor(p * 24.0) / 24.0, uv = p / ${(128 / 24).toFixed(5)}; vec3 n = normalize(vN);
-  vec4 s = texture2D(splat, p / span + 0.5); // trodden, stony, hollow, bank
+  vec4 s = texture2D(splat, (p - span.xy) / span.zw); // trodden, stony, hollow, bank
   // Edges between one ground and another are ragged by whole pixels.
   float rag = noise(cell * 1.3) * 0.5 + noise(cell * 4.7) * 0.3 + hash(cell) * 0.2;
   float slope = 1.0 - n.y;
@@ -240,6 +240,7 @@ void main(){
   float worn = s.r + (rag - 0.5) * 0.75;
   if (worn > 0.3) { c = vec3(0.47, 0.38, 0.27); v = tile(uv, 14.0); }
   if (worn > 0.62) { c = vec3(0.385, 0.312, 0.24); v = tile(uv, 13.0); }
+  if (worn > 0.55 && p.x > paved.x && p.y > paved.y && p.x < paved.z && p.y < paved.w) { c = vec3(0.43, 0.405, 0.375); v = tile(uv, 16.0); }
   if (s.a + (rag - 0.5) * 0.5 > 0.5) { c = vec3(0.47, 0.43, 0.36); v = tile(uv, 17.0); }
   if (s.g + slope * 2.4 + (rag - 0.5) * 0.5 > 0.92) { c = vec3(0.47, 0.44, 0.41); v = tile(vec2(uv.x + uv.y * 0.3, vW.y / 5.333 + uv.y * 0.6), 15.0); }
   vec3 alb = paint(c, v);
@@ -263,7 +264,8 @@ S.creekVertexShader = S.landVertexShader;
 S.creekFragmentShader = `${LIGHT}
 void main(){
   vec2 p = vW.xz; float t = floor(time * 10.0) / 10.0; vec2 q = floor(p * 24.0) / 24.0;
-  // Long streaks pulled along by the current, which runs west.
+  // Long streaks pulled along by the current, which runs west in the creek and south in the river.
+  if (vC.g > 0.5) q = q.yx;
   float a = noise(vec2(q.x * 0.55 + t * 0.9, q.y * 2.6)) * 0.6 + noise(vec2(q.x * 1.6 + t * 1.5, q.y * 5.0)) * 0.4, edge = vC.r;
   vec3 c = a > 0.72 ? vec3(0.42, 0.5, 0.48) : a > 0.5 ? vec3(0.17, 0.27, 0.28) : vec3(0.11, 0.2, 0.23);
   if (edge + (a - 0.5) * 0.5 > 0.86) c = vec3(0.6, 0.62, 0.56);

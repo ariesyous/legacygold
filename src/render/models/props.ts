@@ -1,4 +1,5 @@
 import { JETTY } from '../../sim/country';
+import { ARCH } from '../../sim/east';
 import type { Prop } from '../../sim/town';
 import { ground, WATER } from '../../sim/town';
 import { type Geo, Kind, type Paint, rand, tone, type V } from '../geo';
@@ -154,6 +155,32 @@ const MAKE: Record<Prop['kind'], (g: Geo, n: number, p: Prop) => void> = {
   tower(g) {
     for (const a of [-1, 1]) for (const b of [-1, 1]) g.pole([a * 1.35, -0.3, b * 1.35], [a * 1.05, 6.8, b * 1.05], 0.13, BEAM); g.box(0, 4.6, 0, 2.7, 0.14, 2.7, FLAT); for (const [x, z, w, d] of [[0, 1.3, 2.7, 0.1], [0, -1.3, 2.7, 0.1], [1.3, 0, 0.1, 2.7], [-1.3, 0, 0.1, 2.7]]) g.box(x, 5.15, z, w, 0.8, d, FLAT, { turn: true });
     for (const s of [-1, 1]) { g.box(0, 7.2, s * 0.68, 3.1, 0.1, 1.7, { c: 0x6b5444, t: T.shingle }, { rx: s * 0.6 }); g.pole([-1.3, 0.4, s * 1.3], [1.2, 3.8, s * 1.16], 0.06, OLD); g.pole([1.6, 0, s * 0.22], [1.25, 4.6, s * 0.22], 0.045, OLD); } for (let i = 0; i < 9; i++) g.box(1.57 - i * 0.036, 0.4 + i * 0.5, 0, 0.05, 0.05, 0.44, OLD); g.box(0, 6.1, 0, 0.2, 0.3, 0.2, FIRE); g.mark('lamp', 0, 6, 0, 0);
+  },
+  // ---- The far valley
+  cross(g) { // Where Tollmere does its shouting.
+    for (let i = 0; i < 3; i++) g.cyl(0, 0.13 + i * 0.26, 0, 1.65 - i * 0.42, 1.65 - i * 0.42, 0.26, 8, { ...PALE, c: tone(PALE.c, 0.84 + i * 0.08) }); g.box(0, 1.1, 0, 0.62, 0.7, 0.62, STONE); g.cyl(0, 2.7, 0, 0.2, 0.15, 2.8, 8, PALE); g.box(0, 4.15, 0, 0.62, 0.26, 0.62, STONE); g.box(0, 4.75, 0, 0.16, 1.1, 0.16, PALE); g.box(0, 4.85, 0, 0.72, 0.16, 0.16, PALE);
+  },
+  gibbet(g, n) {
+    g.box(0, 2.4, 0, 0.24, 5, 0.24, BEAM); g.box(0.8, 4.7, 0, 2, 0.2, 0.2, BEAM); g.box(0.5, 4.2, 0, 0.12, 1.1, 0.12, BEAM, { rz: -0.8 }); g.box(1.6, 4.3, 0, 0.05, 0.7, 0.05, IRON);
+    for (const y of [1.95, 2.7, 3.4]) g.cyl(1.6, y, 0, 0.36, 0.36, 0.06, 8, IRON); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; g.pole([1.6 + Math.sin(a) * 0.36, 1.92, Math.cos(a) * 0.36], [1.6 + Math.sin(a) * 0.2, 3.95, Math.cos(a) * 0.2], 0.025, IRON); }
+    if (!n) { const B: Paint = { c: 0xc9bfa6 }, R: Paint = { c: 0x5c5148, t: T.cloth }; g.ball(1.62, 3.55, 0.03, 0.14, 0.17, 0.15, B, { n: 7 }); g.box(1.6, 3.02, 0, 0.4, 0.66, 0.24, R, { taper: 0.8 }); for (const s of [-1, 1]) { g.box(1.6 + s * 0.11, 2.35, 0.02, 0.12, 0.75, 0.13, R); g.box(1.6 + s * 0.24, 2.95, 0.05, 0.08, 0.7, 0.08, B, { rz: s * 0.12 }); } }
+  },
+  arch(g) { // A stone bridge on three legs, along x.
+    const y = -ground(ARCH.x, ARCH.z), L = ARCH.reach, W = ARCH.half, up = (x: number) => 0.1 + 1.5 * (1 - (x / L) ** 2), n = 14;
+    for (let i = 0; i < n; i++) { const a = -L + (i * 2 * L) / n, b = a + (2 * L) / n, m = (a + b) / 2, h = up(m), t = Math.atan2(up(b) - up(a), b - a); g.box(m, y + h - 0.17, 0, (2 * L) / n + 0.05, 0.34, W * 2 + 0.7, { c: 0x857f78, t: T.cobble }, { rz: t }); for (const s of [-1, 1]) { g.box(m, y + h + 0.42, s * (W + 0.22), (2 * L) / n + 0.05, 0.86, 0.36, { ...STONE, c: tone(STONE.c, 0.92 + rand(i * 3 + s) * 0.16) }, { rz: t }); g.box(m, y + h + 0.9, s * (W + 0.22), (2 * L) / n + 0.06, 0.12, 0.5, PALE, { rz: t }); } }
+    for (const x of [-4.6, 4.6]) { g.box(x, y - 0.6, 0, 1.7, 3.2, W * 2 + 0.6, STONE); for (const s of [-1, 1]) g.box(x, y - 0.9, s * (W + 0.5), 1.2, 2.6, 1.2, STONE, { ry: 0.785 }); }
+    for (const x of [-9.2, 0, 9.2]) for (const s of [-1, 1]) for (const k of [-1, 1]) g.box(x + k * 2.9, y + up(x) - 0.75, s * (W + 0.1), 1.7, 0.7, 0.34, STONE, { rz: k * -0.62 });
+    for (const x of [-1, 1]) for (const s of [-1, 1]) { g.box(x * (L - 0.1), y + 0.75, s * (W + 0.25), 0.8, 2, 0.8, STONE); g.box(x * (L - 0.1), y + 1.85, s * (W + 0.25), 0.95, 0.22, 0.95, PALE); }
+    for (const s of [-1, 1]) { g.box(-s * (L - 0.1), y + 2.2, s * (W + 0.25), 0.22, 0.36, 0.22, FIRE); g.mark('lamp', -s * (L - 0.1), y + 2.3, s * (W + 0.25), 0); }
+  },
+  stook(g, n) { const P: Paint = { c: tone(0xa8926a, 0.86 + rand(n) * 0.2), t: T.straw }; for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283 + n; g.box(Math.sin(a) * 0.24, 0.55, Math.cos(a) * 0.24, 0.3, 1.15, 0.3, P, { rx: -Math.cos(a) * 0.24, rz: Math.sin(a) * 0.24, ry: a, taper: 0.6 }); } g.cyl(0, 0.82, 0, 0.3, 0.3, 0.1, 7, { c: 0x7a6546, t: T.straw }); g.ball(0, 1.18, 0, 0.36, 0.22, 0.36, P, { n: 7, rough: 0.4 }); },
+  rows(g, n, p) { // A bed of cabbages, or of barley.
+    const y0 = ground(p.x, p.z); for (let j = 0; j < 4; j++) { const z = -1.65 + j * 1.1; for (let i = 0; i < 6; i++) { const x = -2.3 + i * 0.92, y = ground(p.x + x, p.z + z) - y0; if (n) { for (let k = 0; k < 3; k++) g.box(x - 0.25 + k * 0.28, y + 0.38, z + (rand(i * 7 + k + j) - 0.5) * 0.3, 0.14, 0.8, 0.14, { c: tone(0x9c8a5c, 0.85 + rand(i + k * 5 + j * 11) * 0.3), t: T.straw }, { rx: (rand(i + k) - 0.5) * 0.3, rz: 0.12 }); } else { const s = 0.2 + rand(i * 5 + j) * 0.08; g.ball(x, y + 0.12, z, s, s * 0.8, s, { c: tone(0x7f9a68, 0.85 + rand(i + j * 7) * 0.3), t: T.leaves }, { n: 6, rough: 0.3 }); g.box(x, y + 0.08, z, 0.62, 0.04, 0.2, { c: 0x55734e, t: T.leaves }, { ry: i }); g.box(x, y + 0.09, z, 0.2, 0.04, 0.62, { c: 0x5d7c54, t: T.leaves }, { ry: i }); } } }
+  },
+  scarecrow(g, n) { const C: Paint = { c: n ? 0x6a5a72 : 0x7a4a3a, t: T.cloth }; g.pole([0, 0, 0], [0.04, 2.1, 0], 0.05, BEAM); g.pole([-0.85, 1.45, 0], [0.85, 1.52, 0], 0.04, BEAM); g.box(0, 1.25, 0, 0.5, 0.75, 0.24, C, { taper: 0.85 }); for (const s of [-1, 1]) { g.box(s * 0.5, 1.4, 0, 0.5, 0.26, 0.18, C); g.box(s * 0.82, 1.4, 0, 0.16, 0.34, 0.1, { c: 0xa8926a, t: T.straw }, { rz: s * 0.3 }); } g.ball(0.03, 1.95, 0, 0.2, 0.22, 0.2, { c: 0xa8926a, t: T.cloth }, { n: 7 }); g.cyl(0.03, 2.1, 0, 0.36, 0.34, 0.05, 9, BEAM); g.cyl(0.03, 2.22, 0, 0.2, 0.15, 0.24, 9, BEAM); },
+  reed(g, n, p) {
+    const y0 = ground(p.x, p.z); for (let i = 0; i < 5; i++) { const x = (rand(n * 3 + i) - 0.5) * 2.4, z = (rand(n * 5 + i * 2) - 0.5) * 2.4, y = Math.max(WATER, ground(p.x + x, p.z + z)) - y0, h = 1.1 + rand(n + i * 7) * 0.8, l = (rand(n * 7 + i) - 0.5) * 0.24, P: Paint = { c: tone(0x7d8558, 0.8 + rand(n + i) * 0.35), t: T.straw };
+      for (let k = 0; k < 4; k++) g.box(x + (rand(i + k * 9 + n) - 0.5) * 0.5, y + h * 0.42, z + (rand(i * 2 + k * 7 + n) - 0.5) * 0.5, 0.05, h * (0.7 + rand(k + i + n) * 0.4), 0.05, P, { rz: l + (k - 1.5) * 0.09, rx: (rand(k + n) - 0.5) * 0.3 }); if (i % 2) g.box(x, y + h, z, 0.1, 0.26, 0.1, { c: 0x5d4030, t: T.bark }, { rz: l }); }
   },
   chest(g) { g.box(0, 0.26, 0, 1.05, 0.52, 0.62, FLAT); g.place(0, 0.52, -0.31, 0, () => g.box(0, 0.32, -0.12, 1.07, 0.62, 0.16, FLAT, { rx: -0.35, turn: true })); for (const x of [-0.44, 0, 0.44]) g.box(x, 0.26, 0, 0.09, 0.55, 0.66, IRON); for (let i = 0; i < 9; i++) g.box((rand(i) - 0.5) * 0.8, 0.54, (rand(i + 4) - 0.5) * 0.44, 0.13, 0.07, 0.11, GOLD, { ry: i }); },
 };

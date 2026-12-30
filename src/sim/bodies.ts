@@ -1,5 +1,5 @@
 /** How bodies get about: bumping into things, walking, and what can be seen from where. */
-import { BLOCKS, EDGE, footing, POSTS, TALL, wading } from './town';
+import { beyond, BLOCKS, fence, footing, outOf, POSTS, TALL, wading } from './town';
 import { type Body, clamp, type Person, smooth, STEP, type World, wrap } from './types';
 
 export const RADIUS = 0.32;
@@ -35,8 +35,7 @@ export function settle(o: { x: number; z: number; up?: number }, r = RADIUS) {
         if (d < m) { const k = d > 1e-6 ? m / d : 1; o.x = d > 1e-6 ? q.x + dx * k : q.x + m; o.z = d > 1e-6 ? q.z + dz * k : q.z; }
       }
     }
-    const far = Math.hypot(o.x, o.z);
-    if (far > EDGE) { o.x *= EDGE / far; o.z *= EDGE / far; }
+    fence(o);
   }
 }
 /** The top of whatever low thing is underfoot, or 0 for the ground. */
@@ -56,7 +55,7 @@ export const aloft = (b: Body) => b.vy !== 0;
 
 /** Whether a circle could stand here without touching anything. */
 export function clear(x: number, z: number, r: number): boolean {
-  if (Math.hypot(x, z) > EDGE - 1) return false;
+  if (beyond(x, z) > -1) return false;
   const c = near.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); if (!c) return true;
   return !c.b.some((b) => Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < r) && !c.p.some((q) => Math.hypot(x - q.x, z - q.z) < r + q.r);
 }
@@ -112,7 +111,7 @@ export function shot(a: { x: number; z: number }, b: { x: number; z: number }): 
 export const dark = (hour: number) => clamp(1 - smooth(5.4, 7, hour) + smooth(17.6, 19.4, hour), 0, 1);
 /** How far off somebody can be made out just now. Darkness, fog and trees all hide you. */
 export function sight(w: World, at: { x: number; z: number }) {
-  const s = w.sky, deep = smooth(72, 92, Math.hypot(at.x, at.z));
+  const s = w.sky, deep = smooth(72, 92, outOf(at.x, at.z));
   return 30 * (1 - 0.5 * dark(s.hour)) * (1 - 0.55 * s.fog) * (1 - 0.25 * s.rain) * (1 - 0.45 * deep);
 }
 /** On the ground, for now or for good. */

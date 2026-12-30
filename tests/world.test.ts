@@ -28,7 +28,7 @@ describe('walking', () => {
       for (let t = 0; t < 240; t++) { step(w, [{ mx: b.x - me.x, mz: b.z - me.z, run: true }]); expect(me.x > f.x0 && me.x < f.x1 && me.z > f.z0 && me.z < f.z1, `inside ${b.name || b.kind}`).toBe(false); }
     }
   });
-  it('stops at the edge of the map', () => { const w = createWorld(1), me = w.players[0]; w.folk = []; me.x = 255; me.z = 60; run(w, 600, () => ({ mx: 1, mz: 0, run: true })); expect(Math.hypot(me.x, me.z)).toBeLessThanOrEqual(EDGE + 0.01); });
+  it('stops at the edge of the map', () => { const w = createWorld(1), me = w.players[0]; w.folk = []; me.x = -255; me.z = 60; run(w, 600, () => ({ mx: -1, mz: 0, run: true })); expect(Math.hypot(me.x, me.z)).toBeLessThanOrEqual(EDGE + 0.01); });
   it('starts you somewhere clear', () => { const o = { x: START.x, z: START.z }; settle(o); expect(o).toEqual({ x: START.x, z: START.z }); });
   it('comes to rest when you let go', () => { const w = createWorld(1); w.folk = []; run(w, 120, () => ({ mx: 1, mz: 0, run: true })); run(w, 60, () => still); expect(w.players[0].speed).toBe(0); });
 });

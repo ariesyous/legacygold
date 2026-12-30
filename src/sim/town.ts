@@ -1,12 +1,23 @@
 /** Cutpurse Creek as data: the lie of the land, what stands on it, and what you bump into. Units are metres; +x is east, +z is north. */
 import { CLAIM, FORT, furnish, GATE, GLADES, JETTY, LAKE, LANES, LEFT, POND, RING, SHAFT, SITES } from './country';
+import { ARCH, BREADTH, EAST, EAST_BUILDINGS, EAST_GLADES, EAST_LANES, EAST_LEFT, EAST_SITES, EAST_STANDS, FORK, OLD_HOUSES, furnishEast, HOLES, RAMPARTS, riverX, SLOUGH, THIEVES, TOLL, TOWERS, VALES, WALL } from './east';
 import { nextRandom } from './rng';
 import { type Act, clamp, smooth, wrap } from './types';
 
 export type P = [number, number];
 export const EDGE = 268;
+/** How far outside the world a point is. Below zero is inside, so -5 is five metres from the edge. */
+export const beyond = (x: number, z: number) => (x < 180 ? Math.hypot(x, z) - EDGE : Math.min(...VALES.map((v) => Math.hypot(x - v.x, z - v.z) - v.r)));
+export const inside = (x: number, z: number, by = 0) => beyond(x, z) < -by;
+/** Bring something that has wandered out back to the edge. */
+export function fence(o: { x: number; z: number }) { if (beyond(o.x, o.z) <= 0) return; const v = VALES.reduce((a, b) => (Math.hypot(o.x - b.x, o.z - b.z) - b.r < Math.hypot(o.x - a.x, o.z - a.z) - a.r ? b : a)), d = Math.hypot(o.x - v.x, o.z - v.z); o.x = v.x + ((o.x - v.x) * v.r) / d; o.z = v.z + ((o.z - v.z) * v.r) / d; }
+/** The two towns, and which one a point belongs to. */
+export const TOWNS = [{ x: 0, z: 0, name: 'Cutpurse Creek' }, { x: TOLL.x, z: TOLL.z, name: TOLL.name }] as const;
+export const townOf = (x: number, z: number) => (Math.hypot(x, z) < Math.hypot(x - TOLL.x, z - TOLL.z) ? 0 : 1);
+/** Metres from the middle of the nearer town. The far one is smaller, but its walls make up for it. */
+export const outOf = (x: number, z: number) => Math.min(Math.hypot(x, z), Math.hypot(x - TOLL.x, z - TOLL.z));
 
-export type BuildingKind = 'tavern' | 'assay' | 'reeve' | 'chapel' | 'store' | 'lodging' | 'bath' | 'cooper' | 'smithy' | 'stable' | 'cottage';
+export type BuildingKind = 'tavern' | 'assay' | 'reeve' | 'chapel' | 'store' | 'lodging' | 'bath' | 'cooper' | 'smithy' | 'stable' | 'cottage' | 'guild' | 'inn' | 'church' | 'gunsmith' | 'watch' | 'town' | 'farm' | 'mill';
 /** `face` is the way the front door looks, in quarter turns: 0 north, 1 east, 2 south, 3 west. `w` runs along the front, `d` goes back. */
 export interface Building { kind: BuildingKind; name: string; x: number; z: number; w: number; d: number; face: number }
 
@@ -35,12 +46,15 @@ export const BUILDINGS: Building[] = [
   // Out in the country: whoever fishes Stillwater, and whoever would rather be left alone.
   { kind: 'cottage', name: '', x: -190.5, z: -19.5, w: 7, d: 6, face: 2 },
   { kind: 'cottage', name: '', x: -98.5, z: -195, w: 7, d: 6, face: 1 },
+  // The far valley.
+  ...EAST_BUILDINGS.map(([kind, name, x, z, w, d, face]): Building => ({ kind, name, x, z, w, d, face })),
 ];
 
 export type PropKind =
   | 'lamp' | 'brazier' | 'barrel' | 'crate' | 'well' | 'gallows' | 'stocks' | 'stall' | 'cart' | 'trough' | 'hitch' | 'tent' | 'fence' | 'woodpile'
   | 'hay' | 'sluice' | 'wheel' | 'bridge' | 'mine' | 'spoil' | 'barrow' | 'bench' | 'sign' | 'grave' | 'rock' | 'stump' | 'nugget' | 'orecart' | 'washing'
-  | 'ruin' | 'pillar' | 'altar' | 'menhir' | 'jetty' | 'boat' | 'stake' | 'tower' | 'chest';
+  | 'ruin' | 'pillar' | 'altar' | 'menhir' | 'jetty' | 'boat' | 'stake' | 'tower' | 'chest'
+  | 'cross' | 'gibbet' | 'arch' | 'stook' | 'rows' | 'scarecrow' | 'reed';
 /** `turn` is in radians, with 0 facing +z like everything else. `n` picks a variation. */
 export interface Prop { kind: PropKind; x: number; z: number; turn: number; n: number }
 
@@ -106,7 +120,7 @@ const STREETS: Road[] = [
 ];
 
 /** Trodden ground: a line and how wide it is. */
-export const ROADS: Road[] = [...STREETS, ...LANES];
+export const ROADS: Road[] = [...STREETS, ...LANES, ...EAST_LANES];
 
 function offAny(roads: Road[], x: number, z: number): number {
   let best = 1e9;
@@ -138,8 +152,15 @@ export function noise(x: number, z: number): number {
 
 /** Metres from the middle of the creek, or its like for the lake, where the water's edge counts as the width of the creek. */
 function tide(x: number, z: number): number {
+  if (x > EAST) return river(x, z);
   const off = Math.abs(z - creekZ(x)); if (x > -150 || off > 90) return off; const d = (Math.hypot((x - LAKE.x) / LAKE.rx, (z - LAKE.z) / LAKE.rz) - 1) * 26 + (noise(x * 0.09, z * 0.09) - 0.5) * 5;
   return Math.min(off, Math.max(0, d + CREEK));
+}
+/** East of the pass: the far end of the creek, the river it comes from, and the pools of the slough. */
+function river(x: number, z: number): number {
+  const creek = Math.hypot(Math.max(0, x - FORK), z - creekZ(Math.min(x, FORK))); if (x < 268) return creek;
+  let d = Math.min(creek, Math.max(0, Math.abs(x - riverX(z)) - BREADTH + CREEK)); const e = (Math.hypot((x - SLOUGH.x) / SLOUGH.rx, (z - SLOUGH.z) / SLOUGH.rz) - 1) * 32;
+  if (e < 30) d = Math.min(d, Math.max(CREEK + (0.47 - noise(x * 0.12, z * 0.12)) * 18, e + CREEK)); return Math.max(0, d);
 }
 /** The same for any water at all. Under the width of the creek is wet. */
 export function shore(x: number, z: number): number { const d = Math.hypot(x - POND.x, z - POND.z) - POND.r; return d < 30 ? Math.min(tide(x, z), Math.max(0, d + CREEK)) : tide(x, z); }
@@ -148,33 +169,37 @@ function hills(x: number, z: number): number {
   const r = Math.hypot(x, z * 1.05), off = tide(x, z);
   let h = smooth(74, 150, Math.min(r, 122)) * 30 * (0.35 + 0.9 * noise(x * 0.022 + 9, z * 0.022 + 4));
   // Past the ring trail it opens out into long, easy slopes, until the mountains that shut the valley in.
-  if (r > 122) { h += (3 + 17 * noise(x * 0.0105 + 30, z * 0.0105 + 12) + 3.5 * noise(x * 0.034 + 5, z * 0.034) - h) * smooth(122, 160, r); h += smooth(258, 326, r) * 27 * (0.4 + 0.9 * noise(x * 0.024 + 2, z * 0.024 + 7)); }
+  if (r > 122) { h += (3 + 17 * noise(x * 0.0105 + 30, z * 0.0105 + 12) + 3.5 * noise(x * 0.034 + 5, z * 0.034) - h) * smooth(122, 160, r); h += smooth(258, 326, x > 180 ? Math.min(r, ...VALES.slice(1).map((v) => EDGE + Math.hypot(x - v.x, z - v.z) - v.r)) : r) * 27 * (0.4 + 0.9 * noise(x * 0.024 + 2, z * 0.024 + 7)); }
   // The hill the gold came out of. It rises sharply behind the mouth of the mine.
   const mx = x - 66, mz = z - 80;
   h += 17 * Math.exp(-(mx * mx) / 620 - (mz * mz) / 260) * smooth(MINE.z - 2, MINE.z + 9, z);
   h += (noise(x * 0.09, z * 0.09) - 0.5) * 0.7 * smooth(40, 78, r);
   h *= smooth(6, 30, off);
+  if (x > EAST) { const d = Math.hypot(x - TOLL.x, z - TOLL.z); if (d < TOLL.flat + TOLL.edge) h += (TOLL.y - h) * (1 - smooth(TOLL.flat, TOLL.flat + TOLL.edge, d)); }
   return h;
 }
 /** Where bandits live, off the ring trail. */
-export const CAMPS = [{ name: 'Crow Hollow', x: -112, z: 44 }, { name: 'Burnt Oak', x: 110, z: 43 }].map((c) => ({ ...c, y: hills(c.x, c.z), flat: 9, edge: 11 }));
-export const PLACES = SITES.map((s) => ({ ...s, y: hills(s.x, s.z) + s.lift }));
-const LEVELS = [...CAMPS, ...PLACES];
+export const CAMPS = [{ name: 'Crow Hollow', x: -112, z: 44 }, { name: 'Burnt Oak', x: 110, z: 43 }, THIEVES].map((c) => ({ ...c, y: hills(c.x, c.z), flat: 9, edge: 11 }));
+export const PLACES = [...SITES, ...EAST_SITES].map((s) => ({ ...s, y: hills(s.x, s.z) + s.lift }));
+const LEVELS = [...CAMPS, ...PLACES], WEST = LEVELS.filter((c) => c.x < EAST + 40), FARTHER = LEVELS.filter((c) => c.x > EAST - 40);
 /** Height of the ground. Flat in town, hills all round, a bed cut for the creek, and level places to camp. */
 export function ground(x: number, z: number): number {
-  let h = hills(x, z), r2 = x * x + z * z; if (r2 > 8100) for (const c of LEVELS) { const dx = x - c.x, dz = z - c.z, m = c.flat + c.edge; if (dx * dx + dz * dz < m * m) h += (c.y - h) * (1 - smooth(c.flat, m, Math.hypot(dx, dz))); }
+  let h = hills(x, z), r2 = x * x + z * z; if (r2 > 8100) for (const c of x > EAST ? FARTHER : WEST) { const dx = x - c.x, dz = z - c.z, m = c.flat + c.edge; if (dx * dx + dz * dz < m * m) h += (c.y - h) * (1 - smooth(c.flat, m, Math.hypot(dx, dz))); }
   // A bank of earth under the fort's fence, and the hill that the old shaft goes into.
   if (r2 > 30000) {
     const fx = x - FORT.x, fz = z - FORT.z, d = Math.hypot(fx, fz); if (d < 26) h += 1.1 * Math.exp(-((d - RING) ** 2) / 5) * smooth(0.16, 0.34, Math.abs(wrap(Math.atan2(fx, fz) - GATE)));
     const sx = x - SHAFT.x, sz = z - SHAFT.z - 13; if (sz > -13 && sz < 40) h += 11 * Math.exp(-(sx * sx) / 190 - (sz * sz) / 120) * smooth(-13, -5, sz);
+    if (x > 540 && z > 40) { const hx = x - (HOLES[0].x + HOLES[1].x) / 2, hz = z - HOLES[0].z - 13; if (hz > -13 && hz < 40) h += 12 * Math.exp(-(hx ** 4) / 160000 - (hz * hz) / 130) * smooth(-13, -5, hz); }
   }
   return h - 1.35 * (1 - smooth(CREEK - 1.4, CREEK + 1.6, shore(x, z)));
 }
 export const onBridge = (x: number, z: number) => Math.abs(x - BRIDGE.x) < BRIDGE.half && Math.abs(z - creekZ(BRIDGE.x)) < 6.6;
 const onJetty = (x: number, z: number) => Math.abs(x - JETTY.x) < JETTY.half && z > JETTY.z0 && z < JETTY.z1;
-export const wading = (x: number, z: number) => shore(x, z) < CREEK && !onBridge(x, z) && !onJetty(x, z);
+const onArch = (x: number, z: number) => Math.abs(z - ARCH.z) < ARCH.half && Math.abs(x - ARCH.x) < ARCH.reach;
+export const wading = (x: number, z: number) => shore(x, z) < CREEK && !onBridge(x, z) && !onJetty(x, z) && !onArch(x, z);
 /** Height someone's feet are at. The bridge has a slight hump. */
 export function footing(x: number, z: number): number {
+  if (onArch(x, z)) { const t = (x - ARCH.x) / ARCH.reach; return Math.max(ground(x, z), 0.1 + 1.5 * (1 - t * t)); }
   if (!onBridge(x, z)) { for (const f of FLOORS) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1) return f.y; return ground(x, z); }
   const t = (z - creekZ(BRIDGE.x)) / 6.6;
   return Math.max(ground(x, z), 0.05 + 0.5 * (1 - t * t));
@@ -189,12 +214,12 @@ export interface Post { x: number; z: number; r: number; /** Too tall to shoot o
 
 const RADIUS: Partial<Record<PropKind, number>> = {
   lamp: 0.2, brazier: 0.45, barrel: 0.45, crate: 0.55, well: 1.15, trough: 0.8, cart: 1.3, hay: 0.8, woodpile: 0.9, spoil: 1.7, barrow: 0.6, sign: 0.2, grave: 0.35, rock: 0.9, stump: 0.4, orecart: 0.9, tent: 1.5, stocks: 0.8, bench: 0.5,
-  pillar: 0.55, altar: 0.95, menhir: 0.75, boat: 0.9, stake: 0.64, chest: 0.6,
+  pillar: 0.55, altar: 0.95, menhir: 0.75, boat: 0.9, stake: 0.64, chest: 0.6, cross: 1.5, gibbet: 0.35, stook: 0.5, scarecrow: 0.25,
 };
 const SCREENS: PropKind[] = ['pillar', 'menhir', 'stake'];
 
 /** Things low enough to jump over or on to, and how high they are. */
-const LOW: Partial<Record<PropKind, number>> = { barrel: 0.95, crate: 0.9, trough: 0.7, cart: 1.22, hay: 0.9, woodpile: 1.15, spoil: 1.2, barrow: 0.8, grave: 0.9, rock: 0.85, stump: 0.5, orecart: 1.2, bench: 0.55, fence: 1, hitch: 1.1, altar: 1, boat: 0.7, chest: 0.75 };
+const LOW: Partial<Record<PropKind, number>> = { barrel: 0.95, crate: 0.9, trough: 0.7, cart: 1.22, hay: 0.9, woodpile: 1.15, spoil: 1.2, barrow: 0.8, grave: 0.9, rock: 0.85, stump: 0.5, orecart: 1.2, bench: 0.55, fence: 1, hitch: 1.1, altar: 1, boat: 0.7, chest: 0.75, cross: 0.8, stook: 1 };
 
 export const footprint = (b: Building): Block => {
   const w = b.face % 2 ? b.d : b.w, d = b.face % 2 ? b.w : b.d;
@@ -209,7 +234,7 @@ export const doorstep = (b: Building): P => { const [x, z] = facing(b); return [
 const FLOORS: (Block & { y: number })[] = BUILDINGS.flatMap((b) => {
   const f = footprint(b);
   if (['store', 'tavern', 'lodging', 'cooper'].includes(b.kind)) return [{ x0: f.x0, x1: f.x1, z0: f.z0 - 2.1, z1: f.z0, y: 0.24 }];
-  return b.kind === 'smithy' ? [{ ...f, y: 0.18 }] : b.kind === 'stable' ? [{ ...f, y: 0.13 }] : [];
+  return b.kind === 'smithy' ? [{ ...f, y: 0.18 }] : b.kind === 'stable' ? [{ ...f, y: 0.13 + (b.x > EAST ? ground(b.x, b.z) : 0) }] : [];
 });
 FLOORS.push({ x0: JETTY.x - JETTY.half, x1: JETTY.x + JETTY.half, z0: JETTY.z0, z1: JETTY.z1, y: JETTY.y });
 /** The smithy and the stable stand open at the front. */
@@ -219,6 +244,8 @@ const walls = (b: Building): Block[] => {
   const { x0, x1, z0, z1 } = footprint(b), at = (ax: number, bx: number, az: number, bz: number): Block => ({ x0: ax, x1: bx, z0: az, z1: bz });
   if (b.kind === 'smithy') return [at(x0, x1, z0, z0 + 0.6), at(x0, x0 + 0.6, z0, z1 - 1), at(x1 - 0.6, x1, z0, z0 + 4.5), at(b.x - 3.8, b.x - 1.4, z0, z0 + 2.6), at(b.x + 0.7, b.x + 1.35, b.z + 0.1, b.z + 1.2), at(b.x + 2.3, b.x + 4.1, z0, z0 + 3)];
   const w = (x1 - x0 - 0.3) / 4;
+  // One that opens to the south is the same thing the other way round.
+  if (b.face === 2) return [at(x0, x1, z1 - 0.3, z1), at(x0, x0 + 0.3, z0, z1), at(x1 - 0.3, x1, z0, z1), ...[1, 2, 3].map((i) => at(x0 + 0.06 + w * i, x0 + 0.2 + w * i, z0 + 0.3, z1)), ...[0, 1, 3].map((i) => at(x0 + w * i, x0 + w * (i + 1), z0, z0 + 0.25))];
   return [at(x0, x1, z0, z0 + 0.3), at(x0, x0 + 0.3, z0, z1), at(x1 - 0.3, x1, z0, z1), ...[1, 2, 3].map((i) => at(x0 + 0.1 + w * i, x0 + 0.24 + w * i, z0, z1 - 0.3)), ...[0, 2, 3].map((i) => at(x0 + w * i, x0 + w * (i + 1), z1 - 0.25, z1))];
 };
 
@@ -228,11 +255,13 @@ export const TALL: Block[] = [
   // The mine mouth: rock either side, and a dark end you cannot pass yet.
   { x0: MINE.x - 7, x1: MINE.x - 1.5, z0: MINE.z - 0.5, z1: MINE.z + 7 }, { x0: MINE.x + 1.5, x1: MINE.x + 7, z0: MINE.z - 0.5, z1: MINE.z + 7 }, { x0: MINE.x - 2, x1: MINE.x + 2, z0: MINE.z + 1.2, z1: MINE.z + 7 },
   { x0: SHAFT.x - 7, x1: SHAFT.x - 1.5, z0: SHAFT.z - 0.5, z1: SHAFT.z + 7 }, { x0: SHAFT.x + 1.5, x1: SHAFT.x + 7, z0: SHAFT.z - 0.5, z1: SHAFT.z + 7 }, { x0: SHAFT.x - 2, x1: SHAFT.x + 2, z0: SHAFT.z + 1.2, z1: SHAFT.z + 7 },
+  ...HOLES.flatMap((h) => [{ x0: h.x - 7, x1: h.x - 1.5, z0: h.z - 0.5, z1: h.z + 7 }, { x0: h.x + 1.5, x1: h.x + 7, z0: h.z - 0.5, z1: h.z + 7 }, { x0: h.x - 2, x1: h.x + 2, z0: h.z + 1.2, z1: h.z + 7 }]), ...RAMPARTS,
 ];
 export const BLOCKS: Block[] = [
   ...TALL,
   // Bridge rails.
   ...[-1, 1].map((s) => ({ x0: BRIDGE.x + s * (BRIDGE.half + 0.12) - 0.12, x1: BRIDGE.x + s * (BRIDGE.half + 0.12) + 0.12, z0: creekZ(BRIDGE.x) - 6.4, z1: creekZ(BRIDGE.x) + 6.4, h: 1.1 })),
+  ...[-1, 1].map((s) => ({ x0: ARCH.x - ARCH.reach, x1: ARCH.x + ARCH.reach, z0: ARCH.z + s * (ARCH.half + 0.2) - 0.2, z1: ARCH.z + s * (ARCH.half + 0.2) + 0.2, h: 1.1 })),
   { x0: -20.6, x1: -16.4, z0: -18.8, z1: -15.2 }, // gallows
   { x0: -11.6, x1: -6.4, z0: creekZ(-9) + 2.6, z1: creekZ(-9) + 5.2 }, // water wheel
   ...PROPS.filter((q) => q.kind === 'stall').map((q) => ({ x0: q.x - 1.7, x1: q.x + 1.7, z0: q.z - 0.9, z1: q.z + 0.9, h: 1.05 })),
@@ -242,7 +271,7 @@ export const BLOCKS: Block[] = [
 /** Room for those who have not died yet. */
 export const PLOTS: P[] = Array.from({ length: 16 }, (_, i): P => [-73 + (i % 4) * 2.3, 21.8 + Math.floor(i / 4) * 3.1]);
 /** Things put up after the forest had grown, so that they do not move a single tree that they do not stand on. */
-const LATE: Prop[] = [p('stall', 19, -9.5, 0, 3), p('sign', CLAIM.sign[0] - 0.7, CLAIM.sign[1] + 0.6, 2.7, 2), p('spoil', CLAIM.dig[0] + 2.2, CLAIM.dig[1] + 1.6, 0, 9), p('barrow', CLAIM.dig[0] + 0.4, CLAIM.dig[1] + 2.6, 0.9), ...CAMPS.flatMap((c, k) => {
+const LATE: Prop[] = [p('stall', 19, -9.5, 0, 3), p('sign', CLAIM.sign[0] - 0.7, CLAIM.sign[1] + 0.6, 2.7, 2), p('spoil', CLAIM.dig[0] + 2.2, CLAIM.dig[1] + 1.6, 0, 9), p('barrow', CLAIM.dig[0] + 0.4, CLAIM.dig[1] + 2.6, 0.9), ...CAMPS.slice(0, 2).flatMap((c, k) => {
   const at = (kind: PropKind, a: number, d: number, n = 0, turn = a + Math.PI) => p(kind, c.x + Math.sin(a) * d, c.z + Math.cos(a) * d, turn, n);
   return [at('brazier', 0, 0), at('tent', 0.7 + k, 6.4, k), at('tent', 2.3 + k, 6.6, 2), at('tent', 3.8 + k, 6.2, 1), at('crate', 1.5 + k, 5.6), at('crate', 1.3 + k, 6.6, 1), at('barrel', 3.05 + k, 6.1), at('woodpile', 4.7 + k, 6.6), at('hitch', 5.5 + k, 8.4)];
 })];
@@ -274,7 +303,7 @@ export const TREES: Tree[] = [], ROCKS: Prop[] = [];
 
 for (const list of [TREES, ROCKS] as { x: number; z: number }[][]) for (let i = list.length - 1; i >= 0; i--) { const t = list[i]; if (CAMPS.some((c) => Math.hypot(c.x - t.x, c.z - t.z) < 11.5) || PLOTS.some(([x, z]) => Math.hypot(x - t.x, z - t.z) < 2.4) || Math.hypot(t.x - 19, t.z + 9.5) < 3.4) list.splice(i, 1); }
 // The country was added after all that, so the same goes for it: nothing near town has moved.
-const OUT: Prop[] = []; furnish((kind, x, z, turn = 0, n = 0) => OUT.push(p(kind, x, z, turn, n)));
+const OUT: Prop[] = [], FAR_PROPS: Prop[] = []; furnish((kind, x, z, turn = 0, n = 0) => OUT.push(p(kind, x, z, turn, n)));
 const taken = (x: number, z: number, gap: number) => offRoad(x, z) < gap || shore(x, z) < CREEK + 1.5 || PLACES.some((s) => Math.hypot(s.x - x, s.z - z) < s.flat + (s.id === 'fort' ? 9 : 1)) || GLADES.some(([a, b]) => Math.hypot(a - x, b - z) < 13) || (Math.abs(x - SHAFT.x) < 9 && z > SHAFT.z - 3 && z < SHAFT.z + 9);
 for (const list of [TREES, ROCKS] as { x: number; z: number }[][]) for (let i = list.length - 1; i >= 0; i--) { const t = list[i], r = Math.hypot(t.x, t.z); if (r > 112 && taken(t.x, t.z, 1)) list.splice(i, 1); }
 {
@@ -290,13 +319,30 @@ for (const list of [TREES, ROCKS] as { x: number; z: number }[][]) for (let i = 
     const t: Tree = { kind: roll < 0.13 ? 'bush' : roll < 0.155 ? 'dead' : wet ? (roll < 0.8 ? 'birch' : 'oak') : roll < (high > 13 ? 0.88 : 0.55) ? 'pine' : roll < 0.8 ? 'birch' : 'oak', x, z, size, turn, n }, k = at(x, z); TREES.push(t); near.set(k, [...(near.get(k) ?? []), t]);
   }
 }
+{
+  // The far valley was planted last of all.
+  const s = { rng: 4400 }, r = () => nextRandom(s), near = new Map<string, Tree[]>(), at = (x: number, z: number) => `${Math.floor(x / 6)},${Math.floor(z / 6)}`;
+  const crowded = (x: number, z: number, gap: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of near.get(at(x + a * 6, z + b * 6)) ?? []) if (Math.hypot(t.x - x, t.z - z) < gap) return true; return false; };
+  const [V] = VALES.slice(1), kept = (x: number, z: number) => EAST_GLADES.some(([a, b]) => Math.hypot(a - x, b - z) < 13) || Math.hypot(x - THIEVES.x, z - THIEVES.z) < 11.5 || HOLES.some((h) => Math.abs(x - h.x) < 9 && z > h.z - 3 && z < h.z + 9);
+  for (const list of [TREES, ROCKS] as { x: number; z: number }[][]) for (let i = list.length - 1; i >= 0; i--) if (list[i].x > EAST && kept(list[i].x, list[i].z)) list.splice(i, 1);
+  for (const t of TREES) if (t.x > 200) { const k = at(t.x, t.z); near.set(k, [...(near.get(k) ?? []), t]); }
+  for (let i = 0; i < 5200; i++) {
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * (V.r + 40), x = V.x + Math.sin(a) * d, z = V.z + Math.cos(a) * d, roll = r(), size = 0.8 + r() * 0.65, turn = r() * 6.28, n = Math.floor(r() * 4), luck = r(), home = Math.hypot(x - TOLL.x, z - TOLL.z);
+    if (x < 262 || home < 60 || taken(x, z, 0.8) || kept(x, z)) continue;
+    // Farmland near the walls, and woods further off.
+    const wood = noise(x * 0.018 + 50, z * 0.018 + 20), high = ground(x, z), wet = shore(x, z) < 26, out = beyond(x, z) > 0; if (luck > (smooth(0.36, 0.64, wood) * 0.75 + 0.05) * smooth(56, 112, home) + 0.025 + (out ? 0.3 : 0)) continue;
+    if (roll < 0.05) { ROCKS.push(p('rock', x, z, turn, n)); continue; } if (crowded(x, z, 3)) continue;
+    const t: Tree = { kind: roll < 0.15 ? 'bush' : roll < (wet ? 0.26 : 0.17) ? 'dead' : wet ? (roll < 0.8 ? 'birch' : 'oak') : roll < (high > 13 ? 0.88 : 0.4) ? 'pine' : roll < 0.66 ? 'birch' : 'oak', x, z, size, turn, n }, k = at(x, z); TREES.push(t); near.set(k, [...(near.get(k) ?? []), t]);
+  }
+  furnishEast((kind, x, z, turn = 0, n = 0) => FAR_PROPS.push(p(kind, x, z, turn, n)));
+}
 /** Walls that still stand, or nearly. */
 const ruins = OUT.filter((q) => q.kind === 'ruin').flatMap((q): (Block & { tall: boolean })[] => {
   const along = q.turn === 0, at = (a: number, b: number, h?: number) => (along ? { x0: q.x + a, x1: q.x + b, z0: q.z - 0.42, z1: q.z + 0.42, h, tall: !h } : { x0: q.x - 0.42, x1: q.x + 0.42, z0: q.z + a, z1: q.z + b, h, tall: !h });
   return q.n === 5 ? [at(-2.1, -1), at(1, 2.1)] : [at(-2.25, 2.25, q.n === 1 ? 1.05 : undefined)];
 });
 for (const { tall, ...b } of ruins) { if (b.h === undefined) delete b.h; BLOCKS.push(b); if (tall) TALL.push(b); }
-PROPS.push(...LATE, ...OUT); BLOCKS.push({ x0: 17.3, x1: 20.7, z0: -10.4, z1: -8.6, h: 1.05 });
+PROPS.push(...LATE, ...OUT, ...FAR_PROPS); BLOCKS.push(...FAR_PROPS.filter((q) => q.kind === 'stall').map((q) => ({ x0: q.x - 1.7, x1: q.x + 1.7, z0: q.z - 0.9, z1: q.z + 0.9, h: 1.05 }))); BLOCKS.push({ x0: 17.3, x1: 20.7, z0: -10.4, z1: -8.6, h: 1.05 });
 { const c = CLAIM, b = { x0: c.x - c.w / 2, x1: c.x + c.w / 2, z0: c.z - c.d / 2, z1: c.z + c.d / 2 }; BLOCKS.push(b); TALL.push(b); }
 
 export const POSTS: Post[] = [
@@ -304,6 +350,7 @@ export const POSTS: Post[] = [
   ...PROPS.filter((q) => q.kind === 'tower').flatMap((q) => [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].map(([a, b]) => ({ x: q.x + a, z: q.z + b, r: 0.25 }))),
   ...PROPS.filter((q) => q.kind === 'fence').flatMap((q) => [-0.7, 0, 0.7].map((o) => ({ x: q.x + Math.cos(q.turn) * o, z: q.z - Math.sin(q.turn) * o, r: 0.35, h: LOW.fence }))),
   ...PROPS.filter((q) => q.kind === 'hitch' || q.kind === 'washing').flatMap((q) => [-1.4, 1.4].map((o) => ({ x: q.x + Math.cos(q.turn) * o, z: q.z - Math.sin(q.turn) * o, r: 0.15, h: LOW[q.kind] }))),
+  ...TOWERS.map((t) => ({ ...t, tall: true })),
   ...TREES.filter((t) => t.kind !== 'bush').map((t) => ({ x: t.x, z: t.z, r: (t.kind === 'oak' ? 0.55 : 0.32) * t.size, tall: true })),
 ];
 
@@ -311,8 +358,9 @@ export const POSTS: Post[] = [
 export interface Spot { id: string; x: number; z: number; face: number; act: Act; inside?: boolean; dry?: boolean; loose?: boolean; seat?: P }
 const S = Math.PI, tents = PROPS.filter((q) => q.kind === 'tent' && Math.hypot(q.x, q.z) < 74), sluices = PROPS.filter((q) => q.kind === 'sluice');
 const seat = (id: string, x: number, z: number, face: number): Spot => ({ id, x: x + Math.sin(face) * 1.05, z: z + Math.cos(face) * 1.05, face, act: 'sit', seat: [x + Math.sin(face) * 0.05, z + Math.cos(face) * 0.05] });
+const way = (b: Building, i: number): Spot => { const [x, z] = facing(b), o = b.kind === 'smithy' || b.kind === 'stable' ? 1.2 : 0.75; return { id: `in${i}`, x: b.x + x * (b.d / 2 + o), z: b.z + z * (b.d / 2 + o), face: b.face * Q + S, act: 'none', inside: true, dry: true }; };
 export const SPOTS: Spot[] = [
-  ...BUILDINGS.map((b, i): Spot => { const [x, z] = facing(b), o = b.kind === 'smithy' || b.kind === 'stable' ? 1.2 : 0.75; return { id: `in${i}`, x: b.x + x * (b.d / 2 + o), z: b.z + z * (b.d / 2 + o), face: b.face * Q + S, act: 'none', inside: true, dry: true }; }),
+  ...BUILDINGS.slice(0, OLD_HOUSES).map(way),
   ...tents.map((t, i): Spot => ({ id: `tent${i}`, x: t.x + Math.sin(t.turn) * 2.4, z: t.z + Math.cos(t.turn) * 2.4, face: t.turn + S, act: 'none', inside: true, dry: true })),
   ...sluices.map((q, i): Spot => ({ id: `sluice${i}`, x: q.x - 1, z: q.z + 0.6, face: Q, act: 'stoop' })),
   ...sluices.map((q, i): Spot => ({ id: `shovel${i}`, x: q.x + 1.05, z: q.z + 3.2, face: -Q, act: 'swing' })),
@@ -333,6 +381,8 @@ export const SPOTS: Spot[] = [
   { id: 'hay', x: -28.7, z: -11, face: 2.7, act: 'stoop' }, { id: 'stalls', x: -39.6, z: -10.3, face: S, act: 'swing' }, { id: 'yard', x: -34, z: -10.2, face: S, act: 'none', loose: true }, { id: 'line', x: 24.4, z: 24.6, face: 0.4, act: 'swing' },
   seat('hermit0', -93.2, -198.6, 1), { id: 'hermit1', x: -96.7, z: -201.4, face: -Q, act: 'swing' }, { id: 'hermit2', x: -86, z: -194, face: Q, act: 'none' },
   { id: 'jetty', x: JETTY.x, z: JETTY.z0 + 1.4, face: S, act: 'stoop' }, seat('lakeseat', -206.4, -32.4, S), { id: 'lakeline', x: -198.4, z: -31.9, face: 0.3, act: 'swing' },
+  // Newer places go at the end, because people remember where they are by number.
+  ...BUILDINGS.slice(OLD_HOUSES).map((b, i) => way(b, i + OLD_HOUSES)), ...EAST_STANDS.map(({ sit, ...q }): Spot => (sit ? seat(q.id, q.x, q.z, q.face) : q)),
 ];
 const INDEX = new Map(SPOTS.map((q, i) => [q.id, i]));
 export const spotOf = (id: string) => { const i = INDEX.get(id); if (i === undefined) throw new Error(`No spot called ${id}`); return i; };
@@ -340,16 +390,21 @@ export const spotOf = (id: string) => { const i = INDEX.get(id); if (i === undef
 /** Where the stocks hold you, and which way you look out of them. */
 export const STOCKS = { x: -10.55, z: -12.95, facing: 0.15 };
 /** Loose gold, for those who look. Height is above the ground. */
-export const NUGGETS: [number, number, number][] = [[9.2, 8.3, 0.76], [62.8, 48.8, 0.1], [54.4, 52.6, 0.1], [23.4, -36, 0.1], [45.9, -37.6, 0.1], [-69.55, 22.4, 0.1], ...CAMPS.map((c): [number, number, number] => [c.x + 2.6, c.z - 3.4, 0.1]), [2.2, -64.4, 0.1], ...LEFT];
+export const NUGGETS: [number, number, number][] = [[9.2, 8.3, 0.76], [62.8, 48.8, 0.1], [54.4, 52.6, 0.1], [23.4, -36, 0.1], [45.9, -37.6, 0.1], [-69.55, 22.4, 0.1], ...CAMPS.slice(0, 2).map((c): [number, number, number] => [c.x + 2.6, c.z - 3.4, 0.1]), [2.2, -64.4, 0.1], ...LEFT, ...EAST_LEFT];
 /** Stolen from the front of a stall. */
 export const COUNTERS = PROPS.filter((q) => q.kind === 'stall').map((q) => ({ x: q.x, z: q.z + 1.35 }));
 /** The one that sells arrows. */
 export const FLETCHER = COUNTERS.length - 1;
 /** Names of places, for the corner of the screen. */
+function farPlace(x: number, z: number): string {
+  if (x > WALL.x0 && x < WALL.x1 && z > WALL.z0 && z < WALL.z1) return Math.hypot(x - 441, z - 3) < 15 ? 'Tollmere market' : Math.abs(z - 2) < 6 ? 'Bell Street' : 'Tollmere';
+  if (Math.hypot(x - THIEVES.x, z - THIEVES.z) < 17) return THIEVES.name; if (onArch(x, z)) return 'Saint Tolliver\'s Bridge'; if (Math.hypot((x - SLOUGH.x) / SLOUGH.rx, (z - SLOUGH.z) / SLOUGH.rz) < 1.1) return 'Ebbing Slough';
+  if (Math.abs(x - riverX(z)) < 16) return 'The Toll river'; if (Math.hypot(x - TOLL.x, z - TOLL.z) < 68) return 'Under the walls'; return x < 312 ? 'The pass' : z > 70 ? 'The barley fields' : z < -50 ? 'The low pastures' : x > 500 ? 'The far hills' : 'The toll road';
+}
 export function placeAt(x: number, z: number): string {
   for (const s of PLACES) if (Math.hypot(x - s.x, z - s.z) < s.flat + 8 || (s.id === 'lake' && Math.hypot((x - LAKE.x) / (LAKE.rx + 8), (z - LAKE.z) / (LAKE.rz + 8)) < 1)) return s.name;
   if (Math.hypot(x - CLAIM.x, z - CLAIM.z) < 8) return 'The claim'; let best = '', near = 13; for (const b of BUILDINGS) if (b.name) { const d = Math.hypot(b.x - x, b.z - z) - b.w / 2; if (d < near - 7) { near = d + 7; best = b.name; } }
-  if (best) return best; for (const c of CAMPS) if (Math.hypot(x - c.x, z - c.z) < 17) return c.name; if (Math.hypot(x + 12, z + 15) < 12) return 'The square'; if (Math.hypot(x - MINE.x, z - MINE.z) < 18) return 'The Saint Ore mine'; if (onBridge(x, z)) return 'Penny Bridge';
+  if (best) return best; if (x > EAST) return farPlace(x, z); for (const c of CAMPS) if (Math.hypot(x - c.x, z - c.z) < 17) return c.name; if (Math.hypot(x + 12, z + 15) < 12) return 'The square'; if (Math.hypot(x - MINE.x, z - MINE.z) < 18) return 'The Saint Ore mine'; if (onBridge(x, z)) return 'Penny Bridge';
   if (x > 10 && x < 60 && z < -12 && z > -34) return 'Tent row'; if (Math.abs(z - creekZ(x)) < 9) return 'Cutpurse Creek'; const r = Math.hypot(x, z); if (r > 124) return z > 95 ? 'The north woods' : z < -110 ? 'The south woods' : x < 0 ? 'The west meadows' : 'The east hills'; return r > 74 ? 'The ring trail' : Math.abs(z) < 7 ? 'Penny Street' : 'Back of town';
 }
 
