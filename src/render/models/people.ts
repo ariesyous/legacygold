@@ -20,7 +20,7 @@ export interface Look {
   skin: number; hair: number; tunic: number; legs: number; boots: number;
   hat: 'none' | 'brim' | 'hood' | 'coif' | 'helm' | 'veil' | 'cap' | 'tonsure'; hatC: number;
   skirt: 'none' | 'tunic' | 'coat' | 'robe'; skirtC: number;
-  cape?: number; scarf?: number; apron?: number; beard?: boolean; tool?: 'pick' | 'fork' | 'staff' | 'spear' | 'basket' | 'hammer' | 'sword'; arms?: Arm[]; mask?: number; stout: number; tall: number;
+  cape?: number; scarf?: number; apron?: number; beard?: boolean; tool?: 'pick' | 'fork' | 'staff' | 'spear' | 'basket' | 'hammer' | 'sword'; arms?: Arm[]; mask?: number; /** A pistol in the other hand as well. */ twin?: boolean; /** A club that was a tree. */ huge?: boolean; stout: number; tall: number;
 }
 const SKINS = [0xd9a27c, 0xc48a62, 0x9a6848, 0x74492f, 0xe0b08c], HAIRS = [0x3a2a22, 0x6a4428, 0x8a5a38, 0x2a2630, 0x8d8780];
 
@@ -32,9 +32,17 @@ export function hero(n: number): Look {
   return { ...HERO, skin: from(SKINS, 1), hair: from(HAIRS, 2), skirtC: coat, cape: coat, tunic: from([0x7d5a44, 0x54707a, 0x6a6048], 3), hatC: from([0x47352a, 0x5a4a3c, 0x33303a, 0x6a4a34], 4), scarf: from([0xb0402c, 0x4d6a5c, 0xc8bca2, 0x5f4a6a], 5), beard: r(6) > 0.6, stout: 0.95 + r(7) * 0.12, tall: 0.96 + r(8) * 0.07 };
 }
 
+/** Bandits who are somebody: the chief at the fort, two pistols, a huge club, a long gun in the trees, and whoever is waiting in the square. */
+const SORTS: Record<number, Partial<Look>> = {
+  2: { hat: 'helm', hatC: 0x6a6a70, cape: 0x7a2a22, skirt: 'coat', skirtC: 0x4a2620, tunic: 0x5a5a60, stout: 1.26, tall: 1.1, mask: undefined },
+  3: { hat: 'brim', hatC: 0x17161c, hair: 0x1c1a20, cape: 0x1f1e28, skirt: 'coat', skirtC: 0x23222c, tunic: 0x7a2430, legs: 0x23222c, scarf: 0xb03a34, stout: 0.96, tall: 1.03, mask: undefined, beard: false, twin: true },
+  4: { hat: 'none', hair: 0x7a3420, skirt: 'tunic', skirtC: 0x3a2c26, tunic: 0x55382c, apron: 0x2c2422, legs: 0x3a302a, stout: 1.5, tall: 1.24, mask: undefined, scarf: undefined, huge: true },
+  5: { hat: 'hood', hatC: 0x24282c, cape: 0xc9ced2, skirt: 'coat', skirtC: 0x24282c, tunic: 0xb9bfc4, legs: 0x24282c, mask: 0x24282c, scarf: undefined, stout: 0.92, tall: 1.02, beard: false },
+  6: { hat: 'brim', hatC: 0x2b2230, cape: 0x4a2c4e, skirt: 'coat', skirtC: 0x4a2c4e, tunic: 0xd6cbb6, legs: 0x3a3440, boots: 0x1c181c, scarf: 0xd8ccb8, stout: 0.98, tall: 1.04, mask: undefined },
+};
 export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
   const r = (k: number) => rand(n * 13 + k), from = <V,>(l: V[], k: number) => l[Math.floor(r(k) * l.length)];
-  const chief = trade === 'bandit' && n >= 20000, base: Look = { skin: from(SKINS, 1), hair: from(HAIRS, 2), tunic: from([0x7d5a44, 0x6a6048, 0x84705a, 0x5f5e58], 3), legs: from([0x4a4038, 0x5a4a3c, 0x3f434c], 4), boots: 0x3a2b22, hat: 'none', hatC: 0x6a553f, skirt: 'tunic', skirtC: 0, stout: 0.94 + r(5) * 0.16, tall: 0.95 + r(6) * 0.09 };
+  const sort = trade === 'bandit' ? Math.floor(n / 10000) : 0, base: Look = { skin: from(SKINS, 1), hair: from(HAIRS, 2), tunic: from([0x7d5a44, 0x6a6048, 0x84705a, 0x5f5e58], 3), legs: from([0x4a4038, 0x5a4a3c, 0x3f434c], 4), boots: 0x3a2b22, hat: 'none', hatC: 0x6a553f, skirt: 'tunic', skirtC: 0, stout: 0.94 + r(5) * 0.16, tall: 0.95 + r(6) * 0.09 };
   const out = ((): Partial<Look> => {
     switch (trade) {
       case 'digger': return { hat: from(['cap', 'hood', 'brim'] as const, 7) as Look['hat'], hatC: from([0x6a553f, 0x5a5348, 0x7a4436], 8), tool: 'pick', beard: r(9) > 0.35 };
@@ -58,7 +66,7 @@ export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
       case 'drover': return { tunic: 0x7a6a50, hat: 'brim', hatC: 0x7d6648, skirt: 'coat', skirtC: 0x5d4b3a, tool: 'fork', scarf: from([0x8a4a36, 0x4d6a5c], 7), beard: r(8) > 0.6 };
     }
   })();
-  const l: Look = { ...base, ...out, ...(chief ? { hat: 'helm' as const, hatC: 0x6a6a70, cape: 0x7a2a22, skirt: 'coat' as const, skirtC: 0x4a2620, tunic: 0x5a5a60, stout: 1.26, tall: 1.1, beard: r(13) > 0.4, mask: undefined } : {}) }; if (!l.skirtC) l.skirtC = tone(l.tunic, 0.92); return l;
+  const l: Look = { ...base, ...out, ...(SORTS[sort] ?? {}), ...(sort === 2 || sort === 4 ? { beard: r(13) > 0.4 } : {}) }; if (!l.skirtC) l.skirtC = tone(l.tunic, 0.92); return l;
 }
 
 export function person(g: Geo, row: number, l: Look) {
@@ -112,11 +120,13 @@ export function person(g: Geo, row: number, l: Look) {
   const iron: Paint = { c: 0x8a929e, t: T.skin, k: Kind.metal }, stock: Paint = { c: 0x7a5234, t: T.beam };
   if (l.arms?.includes('knife')) { on(KNIFE).box(0, 0, -0.02, 0.035, 0.045, 0.14, W); g.box(0, 0, 0.06, 0.1, 0.04, 0.03, M); g.box(0, 0, 0.21, 0.028, 0.07, 0.28, { c: 0xdfe5ec, t: T.skin, k: Kind.metal }); g.box(0, 0.012, 0.37, 0.022, 0.035, 0.07, { c: 0xdfe5ec, t: T.skin, k: Kind.metal }); }
   if (l.arms?.includes('pistol')) { on(PISTOL).box(0, -0.05, -0.02, 0.05, 0.15, 0.07, stock, { rx: 0.35 }); g.box(0, 0.045, 0.12, 0.055, 0.055, 0.26, stock); for (const x of [-0.024, 0.024]) g.pole([x, 0.085, 0.02], [x, 0.085, 0.46], 0.022, iron); g.box(0.04, 0.09, 0.03, 0.03, 0.07, 0.09, M); }
+  if (l.twin) { on(FORE_L).box(0, -0.27, 0.01, 0.05, 0.08, 0.13, stock); g.box(0, -0.4, 0.05, 0.055, 0.24, 0.055, stock); for (const x of [-0.024, 0.024]) g.pole([x, -0.3, 0.085], [x, -0.72, 0.085], 0.022, iron); }
   if (l.arms?.includes('long')) {
     const gun = () => { g.box(0, -0.03, -0.32, 0.055, 0.15, 0.26, stock); g.box(0, 0.015, -0.1, 0.05, 0.085, 0.26, stock, { rx: 0.12 }); g.box(0, 0.035, 0.3, 0.055, 0.055, 0.62, stock); g.pole([0, 0.075, 0], [0, 0.075, 0.98], 0.026, iron); g.box(0.04, 0.08, 0.02, 0.035, 0.08, 0.12, M); };
     on(LONGGUN); gun(); on(SLUNG); g.place(0.02, 0.24, -0.27, 0, () => { g.pole([-0.26, -0.42, 0], [-0.1, -0.14, 0], 0.055, stock); g.pole([-0.1, -0.14, 0], [0.14, 0.32, 0], 0.036, stock); g.pole([-0.06, -0.08, -0.02], [0.3, 0.62, -0.02], 0.024, iron); });
   }
-  if (l.arms?.includes('club')) { on(BLADE).pole([0, 0, -0.14], [0, 0, 0.42], 0.03, W); g.pole([0, 0, 0.36], [0, 0, 0.78], 0.062, W); for (const a of [0, 2.1, 4.2]) g.box(Math.sin(a) * 0.07, Math.cos(a) * 0.07, 0.66, 0.04, 0.04, 0.05, M); }
+  if (l.huge) { on(BLADE).pole([0, 0, -0.2], [0, 0, 0.6], 0.045, W); g.pole([0, 0, 0.5], [0, 0, 1.35], 0.13, W); for (const [a, z] of [[0, 0.8], [2.1, 0.9], [4.2, 1], [1, 1.12], [3.1, 1.2], [5.2, 1.24]]) g.box(Math.sin(a) * 0.14, Math.cos(a) * 0.14, z, 0.07, 0.07, 0.08, M); }
+  else if (l.arms?.includes('club')) { on(BLADE).pole([0, 0, -0.14], [0, 0, 0.42], 0.03, W); g.pole([0, 0, 0.36], [0, 0, 0.78], 0.062, W); for (const a of [0, 2.1, 4.2]) g.box(Math.sin(a) * 0.07, Math.cos(a) * 0.07, 0.66, 0.04, 0.04, 0.05, M); }
   if (l.arms?.includes('bow')) {
     const Y: Paint = { c: 0x7a5234, t: T.beam }, string: Paint = { c: 0xd8ccb0, t: T.skin }; on(BOW); for (const e of [-1, 1]) { g.pole([0, 0, 0], [0, 0.05, e * 0.36], 0.028, Y); g.pole([0, 0.05, e * 0.36], [0, 0.24, e * 0.66], 0.02, Y); g.pole([0, 0.24, e * 0.66], [0, 0.5, 0], 0.008, string); } g.pole([0, -0.14, 0], [0, 0.5, 0], 0.012, string);
     if (l.tool === 'sword') { on(BACK).pole([0.3, -0.24, -0.17], [0.12, 0.2, -0.22], 0.024, Y); g.pole([0.12, 0.2, -0.22], [-0.24, 0.62, -0.17], 0.024, Y); g.pole([0.3, -0.24, -0.17], [-0.24, 0.62, -0.17], 0.008, string); }

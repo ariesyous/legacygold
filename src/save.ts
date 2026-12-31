@@ -1,11 +1,12 @@
 import { createWorld } from './sim/world';
 import { clearRoad } from './sim/holdup';
 import { peace } from './sim/raid';
-import { settleEast, settleGang, troubles } from './sim/settle';
-import type { Kit, World } from './sim/types';
+import { noDuel } from './sim/duel';
+import { settleBosses, settleEast, settleGang, troubles } from './sim/settle';
+import type { Job, Kit, World } from './sim/types';
 
 /** Raise this whenever anything on `World` changes shape or meaning. Older games are then dropped, never half loaded, unless `brought` knows how to bring them along. */
-export const VERSION = 5;
+export const VERSION = 6;
 const KEY = 'legacy-gold';
 
 export const pack = (w: World) => JSON.stringify({ v: VERSION, w: { ...w, events: [] } });
@@ -19,10 +20,15 @@ function brought(w: World): World {
 function joined(w: World): World {
   delete (w as unknown as { ambush?: number }).ambush; for (const b of w.bandits) b.sack = b.hold = b.level = 0; w.raid = peace(); w.stash = null; w.holdup = clearRoad(); w.hunted = { who: 0, t: 0, lost: 0, x: 0, z: 0 }; settleGang(w); w.trouble = troubles(w); return w;
 }
+/** And from before anybody in particular ran the camps. A bounty on the chief at Wolf Crown is on a poster now, and is paid at the door. */
+function posted(w: World): World {
+  w.posted = false; w.duel = noDuel(); settleBosses(w); const fort = (j: Job) => j.kind === 'bounty' && j.to === 3; w.jobs = w.jobs.filter((j) => !fort(j));
+  for (const p of w.players) p.jobs = p.jobs.map((j) => (fort(j) ? { ...j, kind: 'head' as const, from: 0 } : j)); return w;
+}
 /** The world in a save, or null if it is damaged, from another version, or not the shape a world has now. */
 export function unpack(s: string | null): World | null {
   try {
-    const q = JSON.parse(s ?? '') as { v: number; w: World }; if (![3, 4, VERSION].includes(q.v)) return null; if (q.v < 4) brought(q.w); if (q.v < 5) joined(q.w); const a = q.w, b = createWorld(1);
+    const q = JSON.parse(s ?? '') as { v: number; w: World }; if (![3, 4, 5, VERSION].includes(q.v)) return null; if (q.v < 6) q.w.quiet = [0, 0, 0, 0, 0]; /* Everything below draws up work, and asks. */ if (q.v < 4) brought(q.w); if (q.v < 5) joined(q.w); if (q.v < 6) posted(q.w); const a = q.w, b = createWorld(1);
     if (keys(a) !== keys(b) || keys(a.sky) !== keys(b.sky) || !a.players.length || keys(a.players[0]) !== keys(b.players[0]) || !Number.isFinite(a.players[0].x + a.players[0].z + a.sky.hour)) return null;
     for (const k of ['folk', 'horses', 'bandits', 'deer', 'law', 'dogs'] as const) if (a[k].length !== b[k].length || a[k].some((o, i) => keys(o) !== keys(b[k][i]))) return null;
     return a;

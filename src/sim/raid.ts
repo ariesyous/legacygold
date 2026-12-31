@@ -2,6 +2,7 @@
 import { DENS, RIDERS } from './bandits';
 import { apart, lying, towards, turnTo, walk } from './bodies';
 import { RAID, TROUBLE } from './feel';
+import { facing } from './duel';
 import { assail } from './fight';
 import { act, FIRST, homeOf, live, plan, rouse } from './folk';
 import { disband, riders, sally } from './gang';
@@ -24,11 +25,11 @@ const campOf = (n: number) => ['Crow Hollow', 'Burnt Oak', 'the road', 'Wolf Cro
 const pence = (n: number) => (n === 1 ? '1 penny' : `${n} pence`);
 export const raided = (w: World) => w.raid.stage !== 'none';
 /** Is this the wrong moment for trouble to come looking? */
-export const calm = (w: World) => !w.cry.on && !raided(w) && w.holdup.stage === 'none' && !w.hunted.who && !w.players.some((p) => p.dead || p.stocks || p.held) && !w.bandits.some((b) => b.mode === 'chase' && !b.dead && !b.inside);
+export const calm = (w: World) => !w.cry.on && !raided(w) && !facing(w) && w.holdup.stage === 'none' && !w.hunted.who && !w.players.some((p) => p.dead || p.stocks || p.held) && !w.bandits.some((b) => b.mode === 'chase' && !b.dead && !b.inside);
 
 /** Ring the bell. False if there is nobody to come. */
 export function sound(w: World, town: number): boolean {
-  const dens = AGAINST[town].filter((c) => w.bandits.some((b) => b.camp === c && !b.dead)); if (!dens.length) return false;
+  const dens = AGAINST[town].filter((c) => w.quiet[c] <= 0 && w.bandits.some((b) => b.camp === c && !b.dead)); if (!dens.length) return false;
   w.raid = { ...peace(), stage: 'warn', town, den: pick(w, dens), t: RAID.warn, marks: RICH[town].map((q) => ({ x: q.x, z: q.z, left: Math.floor(range(w, RAID.gold[0], RAID.gold[1])), work: 0 })) };
   const c = TOWNS[town]; note(w, 'raid', c, 0, `Riders are coming for ${c.name}`); note(w, 'tocsin', c); return true;
 }

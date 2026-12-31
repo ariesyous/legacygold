@@ -1,9 +1,11 @@
 import './ui/style.css';
 import { Audio } from './audio/audio';
 import { Input } from './input/input';
+import { level } from './render/looks/behind';
 import { View } from './render/view';
 import { Keeper } from './save';
 import { ARMS, GUNS, SLOW, ZOOM } from './sim/feel';
+import { facing } from './sim/duel';
 import { type InputFrame, STEP } from './sim/types';
 import { createWorld, step } from './sim/world';
 import { Hud } from './ui/hud';
@@ -43,18 +45,19 @@ function start() {
       else if ((e.kind === 'counter' || e.kind === 'last') && e.s === String(me.id)) { slow = SLOW.kill; if (e.kind === 'counter') { stop = 0.09; view.shake = 0.12; } }
       else if (e.kind === 'bang' && e.who === me.id) { const g = GUNS[me.arm as 'pistol']; view.kick = Math.max(view.kick, 0.055 * (g?.kick ?? 0.5)); view.shake = Math.max(view.shake, 0.05 * (g?.kick ?? 0.5)); }
       else if (e.kind === 'splat' && e.who === me.id) view.shake = 0.07;
+      else if (e.kind === 'duel' && !e.n && e.who === me.id) { view.look.yaw = me.facing; level(); } else if (e.kind === 'duel' && e.n === 2 && e.who === me.id) view.shake = 0.25;
     }
   }
   function frame(dt: number) {
     const me = world.players[0], was = input.free; input.free = view.look.id === 'behind'; if (was && !input.free) input.release();
     const kind = me.out ? me.arm : 'none', zoom = ZOOM[kind] ?? ZOOM.blade; input.steady = me.aim ? zoom.mouse : 1; view.zoom = zoom; view.hand = input.hand;
     if (input.asked()) chart.toggle(); const rest = input.lost && !panel.open && !chart.open; $('rest').hidden = !rest; $('take').hidden = !input.free || input.hand || input.lost || time > 60;
-    const f = input.frame(view.look.yaw), can = !chart.open && !rest && !me.dead && !me.stocks, up = can && (input.wheel || byHand);
+    const f = input.frame(view.look.yaw), can = !chart.open && !rest && !me.dead && !me.stocks && !facing(world, me), up = can && (input.wheel || byHand);
     // Letting go chooses. Tapping outside the wheel, or losing the game, does not.
     if (!can) byHand = false; if (wheel.open && !up && can && !fingers) input.choose(wheel.chosen); if (up && !wheel.open) fingers = byHand; wheel.show(up, me, fingers);
     if (up) wheel.push(input.spin.x, input.spin.y, me); const n = input.scrolled(); if (n) { const at = up ? wheel.chosen : ARMS.indexOf(kind), to = (((at + Math.sign(n)) % 6) + 6) % 6; if (up) { const a = (to * Math.PI) / 3; input.spin = { x: Math.sin(a) * 60, y: -Math.cos(a) * 60 }; } else input.choose(to); }
     // The world waits while you look at the map or have let go of the cursor, and crawls while you choose.
-    slow = Math.max(0, slow - dt); const rate = up ? SLOW.wheel : slow > 0 ? SLOW.rate : 1;
+    slow = Math.max(0, slow - dt); const rate = up ? SLOW.wheel : world.duel.stage === 'draw' && world.duel.who === me.id ? SLOW.duel : slow > 0 ? SLOW.rate : 1;
     if (chart.open || rest) { input.taps(); owed = 0; } else if (stop > 0) stop -= dt; else owed = Math.min(owed + dt * rate, 0.1); time += dt; if (time > 60) $('keys').classList.add('off');
     if (input.free) Object.assign(f, view.aim(world)); let tapped = false;
     while (owed >= STEP) {

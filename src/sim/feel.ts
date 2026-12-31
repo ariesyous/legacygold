@@ -50,7 +50,7 @@ export const WANTED = {
 /** What the law can do. `wait` is between shots, and `off` is how far they stray in radians. */
 export const LAWMEN = { posse: { hp: 7, harm: 2.2 }, hunter: { hp: 7, harm: 2 }, rider: { hp: 10, harm: 2.4 }, gun: { pistol: { harm: 1.5, show: 0.8, wait: [3, 4.8], off: 0.07, far: 24 }, long: { harm: 2.4, show: 1.15, wait: [4.4, 6.6], off: 0.05, far: 34 } }, dog: { hp: 3, harm: 0.8, pace: 7.4, wait: 1.5 } };
 /** How slow the world goes with the wheel open, and for how long and how slow on a counter or the last of a gang. */
-export const SLOW = { wheel: 0.18, kill: 0.5, rate: 0.26 };
+export const SLOW = { wheel: 0.18, kill: 0.5, rate: 0.26, duel: 0.3 };
 /** How often trouble comes without being looked for, in seconds. A day is 480. `first` is for the first raid and the first fight on the road. */
 export const TROUBLE = { raid: [2900, 3850], firstRaid: [560, 900], road: [760, 1240], firstRoad: 260 };
 /** Bandits with guns. Three or four hits are enough, but there is always time to move, and moving is what makes them miss. */
@@ -59,5 +59,12 @@ export const OUTLAWS = { harm: 2.2, gun: { pistol: { harm: 2.6, show: 0.95, wait
 export const RAID = { warn: 60, riders: [5, 6], gold: [14, 24], fill: 11, stay: 75, dead: 3, bold: 2, spear: 0.36, fist: 0.2, soft: 0.34, thanks: 10, share: 0.6, stash: 960 };
 /** On the road: how long they wait for an answer, what they ask for and at least how much, and how long riders keep after you. */
 export const HOLDUP = { ask: 10, share: 0.34, least: 5, riders: 3, lost: 12, chase: 75, reward: [14, 24] };
+/** Those who run the camps. `empty` is how long one is deserted afterwards. Nell fires twice, `second` apart, and `keep` is how near she likes to be. */
+export const BOSS = {
+  empty: 2400, nell: { harm: 2.1, show: 0.85, wait: [2.3, 3.6], off: 0.07, far: 24, run: 0.02, second: 0.38, keep: 9, pace: 3.5 },
+  tam: { harm: 4.2, push: 3, stun: 0.7, reach: 2.6, pace: 3.4 }, magpie: { harm: 3.3, show: 1.25, wait: [0.5, 1.3], off: 0.028, far: 46, run: 0.022 },
+};
+/** Duels. `bell` is how long you wait for it, `grace` is how long before drawing counts as too soon, `quick` is how soon they fire for the smallest stake and the biggest, and `draw` is how long your own hand takes. All in the world's time, which runs at `SLOW.duel` once the bell goes. */
+export const DUELS = { from: 10, until: 15.5, stake: [15, 40], bell: [3.4, 7.2], grace: 1.4, quick: [1.3, 0.92], draw: 0.2, hp: 4, gun: { harm: 1, show: 0.3, wait: [0, 0], off: 0.042, far: 30, run: 0 } };
 /** How many riders there are altogether. Never change this without bringing old games along: see `save.ts`. */
 export const WHOLE_CREW = 8;

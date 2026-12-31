@@ -3,6 +3,7 @@ import { bandits, makeBandits } from './bandits';
 import { apart, fall, lying, RADIUS, sees, settle, walk } from './bodies';
 import { gather, quiet, stepCry, stepThrown, uproar } from './crime';
 import { makePlayer, mend, stepArrows } from './fight';
+import { duel, noDuel } from './duel';
 import { act, BODY, day, ghost, greet, live, makeFolk, rouse } from './folk';
 import { gang } from './gang';
 import { hero } from './hero';
@@ -15,7 +16,7 @@ import { fresh } from './paths';
 import { guard, peace, raid } from './raid';
 import { nextRandom, range } from './rng';
 import { line, say } from './say';
-import { settleEast, settleGang, troubles } from './settle';
+import { settleBosses, settleEast, settleGang, troubles } from './settle';
 import { NUGGETS, OLD_GOLD } from './town';
 import { travels } from './travel';
 import { type Body, clamp, type Folk, type InputFrame, type Person, type Sky, STEP, type World } from './types';
@@ -31,9 +32,9 @@ export function createWorld(seed: number): World {
     seed, rng: seed | 0, tick: 0,
     sky: { hour: 16.6, rate: 24 / DAY, kind: 'clear', turn: 100, rain: 0, fog: 0, wet: 0.35 },
     players: [makePlayer(1, 0)],
-    folk: [], horses: [], bandits: [], deer: [], law: [], dogs: [], hunt: 0, seen: new Array<number>(64).fill(0), found: [], day: 0, risen: true, jobs: [], packs: [], claim: { stage: 0, dug: 0 }, trouble: { road: 0, raid: 0 }, raid: peace(), stash: null, holdup: clearRoad(), hunted: { who: 0, t: 0, lost: 0, x: 0, z: 0 }, arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.slice(0, OLD_GOLD).map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
+    folk: [], horses: [], bandits: [], deer: [], law: [], dogs: [], hunt: 0, seen: new Array<number>(64).fill(0), found: [], day: 0, risen: true, jobs: [], packs: [], claim: { stage: 0, dug: 0 }, trouble: { road: 0, raid: 0 }, raid: peace(), stash: null, holdup: clearRoad(), hunted: { who: 0, t: 0, lost: 0, x: 0, z: 0 }, quiet: [0, 0, 0, 0, 0], posted: false, duel: noDuel(), arrows: [], graves: [], tale: { kind: 'none', victim: '' }, cry: quiet(), thrown: [], nuggets: NUGGETS.slice(0, OLD_GOLD).map(([x, z, y]) => ({ x, z, y, back: 0 })), events: [],
   };
-  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); makeDeer(w); makeLaw(w); newDay(w); settleEast(w); settleGang(w); w.trouble = troubles(w); return w;
+  makeFolk(w); w.horses = makeHorses(1, w.folk.filter((f) => f.trade === 'reeve').slice(0, 2).map((f) => f.id)); makeBandits(w); makeDeer(w); makeLaw(w); newDay(w); settleEast(w); settleGang(w); settleBosses(w); w.trouble = troubles(w); return w;
 }
 
 function weather(w: World) {
@@ -84,7 +85,7 @@ export function step(w: World, inputs: InputFrame[]) {
   for (const p of people) if (p.vx || p.vz) { if (!p.horse && !(p as Folk).inside) { p.x += p.vx * STEP; p.z += p.vz * STEP; settle(p); } p.vx *= 0.86; p.vz *= 0.86; if (Math.hypot(p.vx, p.vz) < 0.15) p.vx = p.vz = 0; }
   weather(w);
   w.players.forEach((q, i) => hero(w, q, inputs[i] ?? { mx: 0, mz: 0, run: false }));
-  for (const f of w.folk) folk(w, f); bandits(w); gang(w); holdup(w); raid(w); law(w); wild(w); find(w); stepJobs(w);
+  for (const f of w.folk) folk(w, f); bandits(w); gang(w); holdup(w); duel(w); raid(w); law(w); wild(w); find(w); stepJobs(w);
   if (w.packs.length) { for (const q of w.packs) q.left -= STEP; w.packs = w.packs.filter((q) => q.left > 0); }
   for (const h of w.horses) { idle(w, h); if (!w.players.some((p) => p.id === h.rider)) fall(h, false); }
   for (const p of people) { const h = horseOf(w, p.horse); if (h) carry(p, h); }

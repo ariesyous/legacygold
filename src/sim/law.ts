@@ -3,6 +3,7 @@ import { apart, clear, sees, shot, towards, turnTo, walk } from './bodies';
 import { hush, takeUp } from './crime';
 import { LAWMEN, NOTED, PRICE_OF, TIDINGS, WANTED } from './feel';
 import { assail, mend, morning, snipe, WHOLE, wound } from './fight';
+import { facing } from './duel';
 import { act, homeOf, somebody } from './folk';
 import { dismount, driveTo, horseOf, mount } from './horse';
 import { eyes, FAR, from, gunplay, ride, stable, type Style } from './gunmen';
@@ -28,7 +29,7 @@ const NAMES: Record<Sent, string[]> = {
 };
 
 /** The reeve's own door and the watch house, where a price is paid or served. */
-const HOUSES = [BUILDINGS[1], BUILDINGS[24]];
+export const HOUSES = [BUILDINGS[1], BUILDINGS[24]];
 export const DOORS = HOUSES.map(doorstep);
 export const isLaw = (t: Trade) => t === 'reeve' || t === 'posse' || t === 'hunter' || t === 'rider';
 const away = (o: { inside: boolean; dead: number }) => o.inside || o.dead > 0;
@@ -190,4 +191,4 @@ export function jail(w: World, p: Player, what: string, town = w.cry.town) {
   note(w, 'jailed', p, lost, `${what}. ${n === 1 ? 'A night' : `${n} nights`} in the cell`);
 }
 
-export function law(w: World) { for (const p of w.players) tidings(w, p, STEP); muster(w); for (const o of w.law) one(w, o); for (const d of w.dogs) dog(w, d); roads(w); if (w.raid.stage === 'none') faces(w); } // Nobody reads posters during a raid.
+export function law(w: World) { for (const p of w.players) tidings(w, p, STEP); muster(w); for (const o of w.law) one(w, o); for (const d of w.dogs) dog(w, d); roads(w); if (w.raid.stage === 'none' && !facing(w)) faces(w); } // Nobody reads posters during a raid, or a duel.

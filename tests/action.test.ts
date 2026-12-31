@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import old from './save4.json';
-import { arm, OUTLAW, RIDERS } from '../src/sim/bandits';
+import { arm, BOSSES, DUEL, OUTLAW, RIDERS } from '../src/sim/bandits';
 import { settle } from '../src/sim/bodies';
 import { HOLDUP, OUTLAWS, RAID, TROUBLE, WHOLE_CREW } from '../src/sim/feel';
 import { WHOLE, wound } from '../src/sim/fight';
@@ -24,7 +24,7 @@ const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.h
 const gone = (w: World, town: number) => w.folk.filter((f) => f.dead && homeOf(f) === town).length;
 
 describe('bandits with guns', () => {
-  it('are about one in four', () => { const w = createWorld(1), n = w.bandits.filter((b) => b.arm === 'pistol' || b.arm === 'long').length; expect(n / w.bandits.length).toBeGreaterThan(0.2); expect(n / w.bandits.length).toBeLessThan(0.32); });
+  it('are about one in four', () => { const w = createWorld(1), n = w.bandits.filter((b) => b.camp !== DUEL && !BOSSES[b.id]), g = n.filter((b) => b.arm === 'pistol' || b.arm === 'long').length; expect(g / n.length).toBeGreaterThan(0.2); expect(g / n.length).toBeLessThan(0.32); });
   it('need three or four hits', () => { for (const g of [OUTLAWS.gun.pistol, OUTLAWS.gun.long]) { expect(Math.ceil(WHOLE / g.harm)).toBeGreaterThanOrEqual(3); expect(Math.ceil(WHOLE / g.harm)).toBeLessThanOrEqual(4); } });
   it('always show it first, and mostly miss somebody who keeps moving', () => {
     const count = (move: boolean) => { let shots = 0, hits = 0; for (let s = 1; s <= 6; s++) { const w = noon(s), p = w.players[0], c = CAMPS[0]; w.folk = []; w.bandits = w.bandits.filter((b) => [5, 9].includes(b.id - OUTLAW)); w.bandits.forEach((b, i) => { b.camp = 0; b.inside = false; put(b, c.x + i * 3, c.z); settle(b); }); put(p, c.x, c.z + 12); settle(p); const seen: Record<number, number> = {};

@@ -5,6 +5,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import { footing, ground } from '../sim/town';
 import { lostAt } from '../sim/jobs';
 import { stashAt } from '../sim/raid';
+import { DOORS, HOUSES } from '../sim/law';
+import { BOSSES } from '../sim/bandits';
 import type { World } from '../sim/types';
 import type { Player } from '../sim/types';
 import { CARTER } from '../sim/horse';
@@ -13,6 +15,8 @@ import { wagon } from './models/props';
 import { T } from './textures';
 
 const MOST = 48;
+/** Beside each law door, against the wall. Nothing solid, because nothing in either town may get in anybody's way that did not before. */
+const BOARDS = DOORS.map(([x, z], i) => { const yaw = (HOUSES[i].face * Math.PI) / 2; return { x: x + Math.cos(yaw) * 1.95 - Math.sin(yaw) * 0.72, z: z - Math.sin(yaw) * 1.95 - Math.cos(yaw) * 0.72, y: footing(x, z), yaw, pitch: 0, roll: 0 }; });
 /** From the middle of the horse to the middle of the cart. */
 const SHAFT = 3.1;
 /** A lantern hangs at the left hip, or from the saddle, and is lit when it is needed. */
@@ -35,7 +39,10 @@ export class Things {
     // A ball is far too fast to see, so what is drawn is the streak it leaves.
     const streak = new Geo(); streak.box(0, 0, -1.4, 0.035, 0.035, 2.8, { c: 0xe6e0d2, k: Kind.flame });
     const cart = new Geo(); wagon(cart);
-    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak, cart].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
+    // The board by each law door, and one sheet for everybody still at large.
+    const board = new Geo(), sheet = new Geo(), oak = { c: 0x6a4e38, t: T.planks }; for (const x of [-0.78, 0.78]) board.pole([x, 0, 0], [x, 1.95, 0], 0.045, { c: 0x5a4030, t: T.beam }); board.box(0, 1.35, 0, 1.6, 1.05, 0.05, oak); board.box(0, 1.93, 0.03, 1.8, 0.07, 0.26, { c: 0x5a4030, t: T.beam });
+    sheet.box(0, 0, 0, 0.31, 0.42, 0.012, { c: 0xe4d8ba, t: T.skin }); sheet.box(0, 0.145, 0.01, 0.23, 0.05, 0.008, { c: 0x7a2a26, t: T.skin }); sheet.ball(0, 0.02, 0.008, 0.06, 0.075, 0.012, { c: 0x4a3a30, t: T.skin }, { n: 7 }); sheet.box(0, 0.075, 0.012, 0.15, 0.025, 0.01, { c: 0x2a2226, t: T.skin }); sheet.box(0, -0.13, 0.01, 0.2, 0.03, 0.008, { c: 0x5a4a3c, t: T.skin });
+    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak, cart, board, sheet].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
     this.at = this.meshes.map((m) => { const a = new Float32Array(MOST * 16); m.thinInstanceSetBuffer('matrix', a, 16, false); return a; });
   }
   /** `k` is how far we are between the last step and this one. */
@@ -62,6 +69,7 @@ export class Things {
     const hump = w.bandits.filter((b) => b.sack && !b.inside).map((b) => { const bx = b.px + (b.x - b.px) * k, bz = b.pz + (b.z - b.pz) * k, back = b.horse ? 0.55 : b.dead ? 0.7 : 0.3; return { x: bx - Math.sin(b.facing) * back, y: footing(bx, bz) + (b.horse ? 1.35 : b.dead ? 0 : 0.95), z: bz - Math.cos(b.facing) * back, yaw: b.facing, pitch: 0, roll: 0, k: 0.8 }; });
     lay(7, [...w.packs, ...(w.stash ? [stashAt(w.stash)] : []), ...w.players.flatMap((p) => p.jobs.filter((j) => j.kind === 'lost' && !j.got).map(lostAt))].map((q) => ({ x: q.x, y: ground(q.x, q.z), z: q.z, yaw: q.x * 3, pitch: 0, roll: 0, k: 1 })).concat(hump));
     lay(8, w.players.filter(lampLit(w)).map((p) => ({ ...lampAt(p), yaw: p.facing, pitch: 0, roll: 0 })));
+    lay(11, BOARDS); lay(12, BOARDS.flatMap((q) => w.bandits.filter((b) => BOSSES[b.id]).map((b, i) => ({ b, i })).filter(({ b }) => !b.dead && !b.inside).map(({ i }) => ({ x: q.x + Math.cos(q.yaw) * (i - 1.5) * 0.37 + Math.sin(q.yaw) * 0.035, z: q.z - Math.sin(q.yaw) * (i - 1.5) * 0.37 + Math.cos(q.yaw) * 0.035, y: q.y + 1.36 + (i % 2) * 0.09, yaw: q.yaw, pitch: 0, roll: (i % 3 - 1) * 0.05 }))));
     // The cart goes where it is pulled, and cuts the corners.
     const h = w.horses.find((q) => q.id === CARTER); if (h) {
       const x = h.px + (h.x - h.px) * k, z = h.pz + (h.z - h.pz) * k, t = this.tow, far = Math.hypot(x - t.x, z - t.z); if (far > SHAFT + 3) { t.x = x - Math.sin(h.facing) * SHAFT; t.z = z - Math.cos(h.facing) * SHAFT; }

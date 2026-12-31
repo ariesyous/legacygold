@@ -9,6 +9,7 @@ import { carry, dismount, horseOf, mount, steer, whistle } from './horse';
 import { amends, jail, settled } from './law';
 import { nextRandom } from './rng';
 import { GANG } from './gang';
+import { accept, challenge, facing, paces } from './duel';
 import { asked, yieldUp } from './holdup';
 import { handing, hiring, quit, work } from './jobs';
 import { deal, housing, shopping } from './trade';
@@ -26,6 +27,7 @@ function offer(w: World, p: Player): Player['offer'] {
   if (p.held > 0) return { use: 'struggle', to: 0, text: 'Break free' };
   if (w.holdup.stage === 'ask' && w.holdup.who === p.id) { const n = asked(p); return { use: 'yield', to: 0, text: n ? `Hand over ${n} pence` : 'Turn out your pockets' }; }
   if (p.horse) return p.speed < 3.4 ? { use: 'dismount', to: p.horse, text: 'Get down' } : null;
+  const seconds = challenge(w, p); if (seconds) return seconds;
   const near = w.folk.filter((f) => up(f) && apart(p, f) < 2).sort((a, b) => apart(p, a) - apart(p, b));
   if (w.cry.on && w.cry.who === p.id) { const r = w.folk.find((f) => f.trade === 'reeve' && f.knows && up(f) && apart(p, f) < 4); if (r && w.cry.blood < 2 && p.purse >= fine(w)) return { use: 'fine', to: r.id, text: `Pay ${fine(w)} pence and be done` }; }
   const gone = [...w.folk, ...w.bandits, ...w.law].find((f) => f.dead && !f.inside && f.pocket > 0 && apart(p, f) < 1.6); if (gone) return { use: 'loot', to: gone.id, text: `Take what ${gone.name} carried`, bad: gone.trade !== 'bandit' };
@@ -61,6 +63,7 @@ function use(w: World, p: Player) {
       p.held -= 0.17; if (p.held <= 0) { p.held = 0; for (const q of w.folk) if (q.mode === 'chase' && !q.horse && apart(q, p) < 1.7) hurt(w, q, p, 0.5, 0, 0.9); } return;
     case 'dismount': dismount(w, p); return;
     case 'yield': yieldUp(w, p); return;
+    case 'duel': accept(w, p); return;
     case 'mount': if (h) mount(w, p, h); return;
     case 'steal': if (h) { mount(w, p, h); wrong(w, p, 'thief', 2, 0); } return;
     case 'skin': { const d = w.deer[o.to]; d.back = 0; p.venison++; act(p, 'stoop'); p.stun = 0.9; note(w, 'note', p, 1, 'Venison. Somebody in town will want that'); return; }
@@ -107,9 +110,9 @@ function deed(w: World, p: Player, f: InputFrame) {
   p.held = Math.max(0, p.held - STEP * 0.55);
   p.heal = p.grit < GRIT ? p.heal + STEP : 0; if (p.heal > 7) { p.heal = 0; p.grit++; }
   if (p.act === 'down') { walk(p, 0, 0, 0); p.offer = null; if (p.stun <= 0) { p.grit = 3; act(p, 'none'); } else if (w.folk.some((q) => q.mode === 'chase' && !q.dead && apart(p, q) < 2.5)) p.held = 1; return; }
-  if (f.whistle && !p.horse) whistle(w, p);
+  if (facing(w, p)) { const g = paces(w, p, f); if (!g) return; f = g; } else if (f.whistle && !p.horse) whistle(w, p);
   p.want = Math.max(0, p.want - STEP); p.wind = Math.max(0, p.wind - STEP); p.guard = Math.max(0, p.guard - STEP);
-  press(w, p, f); if (p.act !== 'slash' && p.act !== 'stab' && p.roll <= 0) { if (f.draw) sheathe(w, p); if (f.pick !== undefined) pick(w, p, f.pick); }
+  if (!facing(w, p)) press(w, p, f); if (p.act !== 'slash' && p.act !== 'stab' && p.roll <= 0) { if (f.draw) sheathe(w, p); if (f.pick !== undefined) pick(w, p, f.pick); }
   const h = horseOf(w, p.horse); if (h) { if (f.jump && !aloft(h)) { h.vy = 5 + h.speed * 0.2; note(w, 'neigh', h, 0.25); } steer(w, h, f); if (fall(h, false)) note(w, 'hoof', h, 1); if (p.held > 0) h.speed *= 0.985; carry(p, h); sabre(w, p, f); if (p.cut <= 0) ranged(w, p, f); trample(w, p); return; }
   p.cut = 0; const l = Math.min(1, Math.hypot(f.mx, f.mz)), was = p.gone;
   const tread = () => { const stride = p.speed > 3.2 ? 1.35 : 0.72; if (!aloft(p) && Math.floor(p.gone / stride) !== Math.floor(was / stride)) note(w, wading(p.x, p.z) ? 'splash' : 'step', p, p.speed / RUN); };

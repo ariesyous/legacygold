@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pack, unpack, VERSION } from '../src/save';
-import { CHIEF } from '../src/sim/bandits';
+import { BOSSES } from '../src/sim/bandits';
 import { clear } from '../src/sim/bodies';
 import { CLAIM } from '../src/sim/country';
 import { wound } from '../src/sim/fight';
@@ -34,10 +34,10 @@ describe('work', () => {
   it('a lost thing is where it was lost, and wanted back', () => { const w = busy(), p = w.players[0], j = job(w, 'lost'), f = take(w, j); w.bandits = []; const at = lostAt(j); put(p, at.x + 0.5, at.z); step(w, [still]); expect(p.offer?.use).toBe('find'); step(w, [tap]); expect(j.got).toBe(true); run(w, 60); const n = p.purse; meet(w, f); step(w, [tap]); done(w, j, n); });
   it('everything lost can be reached', () => { PLACES.forEach((_, i) => { const q = lostAt({ to: i } as Job); expect(clear(q.x, q.z, 0.3), `${PLACES[i].name}`).toBe(true); expect(route(START.x, START.z, q.x, q.z, false), PLACES[i].name).not.toBeNull(); }); expect(LAIN.length).toBe(PLACES.length); });
   it('a camp is cleared when the last of them is dead, and any reeve\'s man will pay', () => {
-    const w = busy((q) => job(q, 'bounty').to < 3), p = w.players[0], j = job(w, 'bounty'); take(w, j); const gang = w.bandits.filter((b) => b.camp === j.to); for (const b of gang.slice(1)) wound(w, b, p, 99, 0, 0); run(w, 30); expect(j.got).toBe(false); expect(brief(w, p, j)).toContain('1 left'); wound(w, gang[0], p, 99, 0, 0); run(w, 30); expect(j.got).toBe(true);
+    const w = busy((q) => job(q, 'bounty').to < 3), p = w.players[0], j = job(w, 'bounty'); take(w, j); const gang = w.bandits.filter((b) => b.camp === j.to).sort((a, b) => +!!BOSSES[b.id] - +!!BOSSES[a.id]); for (const b of gang.slice(1)) wound(w, b, p, 99, 0, 0); run(w, 30); expect(j.got).toBe(false); expect(brief(w, p, j)).toContain('1 left'); wound(w, gang[0], p, 99, 0, 0); run(w, 30); expect(j.got).toBe(true);
     const n = p.purse; meet(w, w.folk.find((f) => f.trade === 'reeve' && f.id !== j.from)!, 3); step(w, [tap]); done(w, j, n);
   });
-  it('a chief is worth more, and only the chief counts', () => { const w = busy((q) => job(q, 'bounty').to === 3), p = w.players[0], j = job(w, 'bounty'); take(w, j); expect(j.pay).toBeGreaterThan(40); wound(w, w.bandits.find((b) => b.id === CHIEF)!, p, 99, 0, 0); run(w, 30); expect(j.got).toBe(true); });
+  it('a camp is cleared at once if whoever runs it dies, and that is worth something of its own', () => { const w = busy((q) => job(q, 'bounty').to < 3), p = w.players[0], j = job(w, 'bounty'); take(w, j); const b = w.bandits.find((q) => q.camp === j.to && BOSSES[q.id])!; wound(w, b, p, 99, 0, 0); run(w, 30); expect(j.got).toBe(true); expect(p.jobs.find((q) => q.kind === 'head')!.pay).toBeGreaterThan(40); });
   it('venison goes to the tavern, for more if somebody asked', () => {
     const w = busy(), p = w.players[0], j = job(w, 'venison'), s = SPOTS[spotOf('in3')]; take(w, j); p.venison = 2; put(p, s.x, s.z); step(w, [still]); expect(p.offer?.use).toBe('sell'); let n = p.purse; step(w, [tap]); done(w, j, n); n = p.purse; step(w, [still]); step(w, [tap]); expect(p.purse).toBe(n + PRICE.venison); expect(p.venison).toBe(0);
   });

@@ -4,6 +4,8 @@ import type { V } from '../geo';
 import type { Look } from './look';
 
 let pitch = 0.16, idle = 0, fx = 0, fy = 0, fz = 0, first = true, up = 0, fast = 0, front = 0, close = 0, near = 0, view = 0, was = false;
+/** Look straight ahead, and stay that way for a moment. */
+export const level = () => { pitch = 0.08; idle = 4; };
 /** Over the shoulder with the horizon in view, and everyone a flat picture that turns in eight steps. */
 export const behind: Look = {
   id: 'behind', name: 'Behind', says: 'Over the shoulder, flat pixel people, big sky and long views', grain: 420, flat: true, ways: 8, tilt: 0.16, density: 34, reach: 62, yaw: 0.9,

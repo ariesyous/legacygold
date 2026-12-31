@@ -44,7 +44,7 @@ describe('guns', () => {
     const aimed = miss({ aim: true }), hip = miss({}), running = miss({ mz: 1, run: true }); expect(aimed).toBeLessThan(0.002); expect(hip).toBeGreaterThan(aimed * 3); expect(running).toBeGreaterThan(hip); expect(miss({}, true)).toBeGreaterThan(hip);
   });
   it('wake a camp, and empty the street', () => {
-    const w = noon(), p = w.players[0], c = CAMPS[0]; put(p, c.x + 45, c.z); p.arm = 'pistol'; p.out = true; w.bandits.forEach((b) => { b.facing = Math.PI / 2; }); step(w, [{ ...look(Math.PI / 2), fire: true }]); expect(w.bandits.filter((b) => b.camp === 0 && b.mode === 'chase').length).toBe(4);
+    const w = noon(), p = w.players[0], c = CAMPS[0]; put(p, c.x + 45, c.z); p.arm = 'pistol'; p.out = true; w.bandits.forEach((b) => { b.facing = Math.PI / 2; }); step(w, [{ ...look(Math.PI / 2), fire: true }]); expect(w.bandits.filter((b) => b.camp === 0 && b.mode === 'chase').length).toBe(5);
     const v = noon(3), q = v.players[0]; run(v, 60 * 40); q.arm = 'pistol'; q.out = true; step(v, [{ ...look(0, 1.2), fire: true }]); expect(v.folk.filter((f) => f.mode === 'flee').length).toBeGreaterThan(1); run(v, 60 * 8); expect(v.cry.on).toBe(false);
   });
   it('a wounded townsperson still raises the cry', () => { const w = noon(), p = w.players[0]; w.bandits = []; const f = w.folk.find((q) => q.trade === 'smith')!; rouse(f); put(f, 0, 6); put(p, 0, 0); p.arm = 'pistol'; p.out = true; run(w, 60 * 3, (t) => ({ ...look(0, chest(6)), fire: t === 0 })); expect(w.cry.on).toBe(true); expect(w.cry.blood).toBeGreaterThan(0); });

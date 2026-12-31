@@ -1,5 +1,5 @@
 /** Everything that lives in the far valley, put into a world that does not have it yet. New games and old saves both come through here, so they end up the same. */
-import { arm, eastBandits, makeRiders } from './bandits';
+import { arm, eastBandits, makeBosses, makeRiders } from './bandits';
 import { TROUBLE } from './feel';
 import { eastFolk } from './folk';
 import { gangHorses } from './gang';
@@ -13,6 +13,8 @@ import { eastDeer } from './wild';
 export function settleGang(w: World) {
   const was = w.rng; w.rng = (w.seed ^ 0x2f6b81c3) | 0; makeRiders(w); w.horses.push(...gangHorses()); arm(w); w.rng = was;
 }
+/** Whoever runs the camps, and the duellist. */
+export function settleBosses(w: World) { const was = w.rng; w.rng = (w.seed ^ 0x19d3a6e5) | 0; makeBosses(w); w.rng = was; }
 export const troubles = (w: World) => ({ road: TROUBLE.firstRoad, raid: TROUBLE.firstRaid[0] + ((w.seed >>> 0) % 97) / 97 * (TROUBLE.firstRaid[1] - TROUBLE.firstRaid[0]) });
 
 export function settleEast(w: World) {

@@ -1,6 +1,7 @@
 /** Doing wrong, being seen doing it, and what the whole street does next. */
 import { aloft, apart, clear, lying, sees, settle, towards, turnTo, walk } from './bodies';
 import { act, homeOf, live, rouse } from './folk';
+import { facing } from './duel';
 import { another, assail, wound } from './fight';
 import { dismount, driveTo, horseOf, mount } from './horse';
 import { NOTED, PRICE_OF } from './feel';
@@ -118,7 +119,7 @@ function chase(w: World, f: Folk, p: Player, saw: boolean) {
 const KEEPS = BEHIND;
 /** A blade in the hand is nobody's business out on the trail. In the street it is everybody's. */
 export function bare(w: World, p: Player) {
-  p.warned = Math.max(0, p.warned - STEP); if (!p.out || p.dead || p.stocks || w.cry.on || w.raid.stage !== 'none' || w.bandits.some((b) => b.mode === 'chase' && !b.dead && apart(b, p) < 25)) return;
+  p.warned = Math.max(0, p.warned - STEP); if (!p.out || p.dead || p.stocks || w.cry.on || w.raid.stage !== 'none' || facing(w, p) || w.bandits.some((b) => b.mode === 'chase' && !b.dead && apart(b, p) < 25)) return;
   for (const f of w.folk) {
     if (f.mode !== 'live' || !awake(f) || f.horse || f.stun > 0) continue; const d = apart(f, p);
     // It is not a crime. The reeve's men only follow and go on about it.
