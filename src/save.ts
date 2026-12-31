@@ -1,9 +1,11 @@
 import { createWorld } from './sim/world';
-import { settleEast } from './sim/settle';
+import { clearRoad } from './sim/holdup';
+import { peace } from './sim/raid';
+import { settleEast, settleGang, troubles } from './sim/settle';
 import type { Kit, World } from './sim/types';
 
 /** Raise this whenever anything on `World` changes shape or meaning. Older games are then dropped, never half loaded, unless `brought` knows how to bring them along. */
-export const VERSION = 4;
+export const VERSION = 5;
 const KEY = 'legacy-gold';
 
 export const pack = (w: World) => JSON.stringify({ v: VERSION, w: { ...w, events: [] } });
@@ -13,10 +15,14 @@ function brought(w: World): World {
   const more = (k: Kit) => { k.pouch ??= false; k.lock ??= false; };
   for (const p of w.players) { more(p.kit); p.news = []; } for (const q of w.packs) more(q.kit); w.cry.town = 0; w.seen.push(...new Array<number>(64 - w.seen.length).fill(0)); settleEast(w); return w;
 }
+/** And from before anybody rode for the gang. */
+function joined(w: World): World {
+  delete (w as unknown as { ambush?: number }).ambush; for (const b of w.bandits) b.sack = b.hold = b.level = 0; w.raid = peace(); w.stash = null; w.holdup = clearRoad(); w.hunted = { who: 0, t: 0, lost: 0, x: 0, z: 0 }; settleGang(w); w.trouble = troubles(w); return w;
+}
 /** The world in a save, or null if it is damaged, from another version, or not the shape a world has now. */
 export function unpack(s: string | null): World | null {
   try {
-    const q = JSON.parse(s ?? '') as { v: number; w: World }; if (q.v !== VERSION && q.v !== 3) return null; const a = q.v === 3 ? brought(q.w) : q.w, b = createWorld(1);
+    const q = JSON.parse(s ?? '') as { v: number; w: World }; if (![3, 4, VERSION].includes(q.v)) return null; if (q.v < 4) brought(q.w); if (q.v < 5) joined(q.w); const a = q.w, b = createWorld(1);
     if (keys(a) !== keys(b) || keys(a.sky) !== keys(b.sky) || !a.players.length || keys(a.players[0]) !== keys(b.players[0]) || !Number.isFinite(a.players[0].x + a.players[0].z + a.sky.hour)) return null;
     for (const k of ['folk', 'horses', 'bandits', 'deer', 'law', 'dogs'] as const) if (a[k].length !== b[k].length || a[k].some((o, i) => keys(o) !== keys(b[k][i]))) return null;
     return a;

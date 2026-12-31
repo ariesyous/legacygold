@@ -8,6 +8,8 @@ import { rally } from './bandits';
 import { carry, dismount, horseOf, mount, steer, whistle } from './horse';
 import { amends, jail, settled } from './law';
 import { nextRandom } from './rng';
+import { GANG } from './gang';
+import { asked, yieldUp } from './holdup';
 import { handing, hiring, quit, work } from './jobs';
 import { deal, housing, shopping } from './trade';
 import { hello, line, note, say } from './say';
@@ -22,6 +24,7 @@ function offer(w: World, p: Player): Player['offer'] {
   if (p.stocks > 0) return { use: 'struggle', to: 0, text: 'Wriggle' };
   if (p.act === 'down' || p.stun > 0) return null;
   if (p.held > 0) return { use: 'struggle', to: 0, text: 'Break free' };
+  if (w.holdup.stage === 'ask' && w.holdup.who === p.id) { const n = asked(p); return { use: 'yield', to: 0, text: n ? `Hand over ${n} pence` : 'Turn out your pockets' }; }
   if (p.horse) return p.speed < 3.4 ? { use: 'dismount', to: p.horse, text: 'Get down' } : null;
   const near = w.folk.filter((f) => up(f) && apart(p, f) < 2).sort((a, b) => apart(p, a) - apart(p, b));
   if (w.cry.on && w.cry.who === p.id) { const r = w.folk.find((f) => f.trade === 'reeve' && f.knows && up(f) && apart(p, f) < 4); if (r && w.cry.blood < 2 && p.purse >= fine(w)) return { use: 'fine', to: r.id, text: `Pay ${fine(w)} pence and be done` }; }
@@ -30,7 +33,7 @@ function offer(w: World, p: Player): Player['offer'] {
   const n = w.nuggets.findIndex((q) => q.back <= 0 && Math.hypot(q.x - p.x, q.z - p.z) < 1.3); if (n >= 0) return { use: 'nugget', to: n, text: 'Take the gold' };
   const task = handing(w, p) ?? amends(w, p); if (task) return task;
   const h = w.horses.filter((q) => !q.rider && apart(p, q) < 1.9).sort((a, b) => apart(p, a) - apart(p, b))[0];
-  if (h) return h.owner === p.id ? { use: 'mount', to: h.id, text: `Ride ${h.name}` } : { use: 'steal', to: h.id, text: `Steal ${h.name}`, bad: true };
+  if (h) return h.owner === p.id || h.owner === GANG ? { use: 'mount', to: h.id, text: `Ride ${h.name}` } : { use: 'steal', to: h.id, text: `Steal ${h.name}`, bad: true };
   // A purse can be reached from behind, by somebody who is not running.
   const mark = near.find((f) => apart(p, f) < 1.35 && f.pocket > 0 && !f.knows && !ahead(f, p, 1.75) && ahead(p, f, 1.1) && p.speed < 3); if (mark) return { use: 'pocket', to: mark.id, text: `Pick ${mark.name}'s pocket`, bad: true };
   const trade = hiring(w, p) ?? shopping(w, p) ?? housing(w, p); if (trade) return trade;
@@ -57,6 +60,7 @@ function use(w: World, p: Player) {
       if (p.stocks > 0) { p.stocks = Math.max(0.01, p.stocks - 0.35); p.t = 0; note(w, 'thud', p, 0.2); return; }
       p.held -= 0.17; if (p.held <= 0) { p.held = 0; for (const q of w.folk) if (q.mode === 'chase' && !q.horse && apart(q, p) < 1.7) hurt(w, q, p, 0.5, 0, 0.9); } return;
     case 'dismount': dismount(w, p); return;
+    case 'yield': yieldUp(w, p); return;
     case 'mount': if (h) mount(w, p, h); return;
     case 'steal': if (h) { mount(w, p, h); wrong(w, p, 'thief', 2, 0); } return;
     case 'skin': { const d = w.deer[o.to]; d.back = 0; p.venison++; act(p, 'stoop'); p.stun = 0.9; note(w, 'note', p, 1, 'Venison. Somebody in town will want that'); return; }

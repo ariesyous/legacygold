@@ -4,6 +4,7 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { footing, ground } from '../sim/town';
 import { lostAt } from '../sim/jobs';
+import { stashAt } from '../sim/raid';
 import type { World } from '../sim/types';
 import type { Player } from '../sim/types';
 import { CARTER } from '../sim/horse';
@@ -58,7 +59,8 @@ export class Things {
       const s = p.horse ? 0 : p.swing, u = p.horse ? (0.26 - p.cut) / 0.16 : (p.t - 0.05) / 0.15; return { x: p.x, z: p.z, y: footing(p.x, p.z) + (p.horse ? 2 : 1.12), yaw: p.facing + (s === 2 ? 0 : (s === 1 ? 1 : -1) * (u - 0.5) * 0.8) + (p.horse ? 0.5 : 0), pitch: s === 2 ? 0 : -0.22, roll: s === 2 ? 1.3 : s === 1 ? -0.42 : 0.42, k: 0.9 + u * 0.2 };
     }));
     lay(6, w.graves.map((g, i) => ({ x: g.x, y: ground(g.x, g.z), z: g.z, yaw: Math.PI + ((i * 13) % 5 - 2) * 0.05, pitch: 0, roll: 0 })));
-    lay(7, [...w.packs, ...w.players.flatMap((p) => p.jobs.filter((j) => j.kind === 'lost' && !j.got).map(lostAt))].map((q) => ({ x: q.x, y: ground(q.x, q.z), z: q.z, yaw: q.x * 3, pitch: 0, roll: 0 })));
+    const hump = w.bandits.filter((b) => b.sack && !b.inside).map((b) => { const bx = b.px + (b.x - b.px) * k, bz = b.pz + (b.z - b.pz) * k, back = b.horse ? 0.55 : b.dead ? 0.7 : 0.3; return { x: bx - Math.sin(b.facing) * back, y: footing(bx, bz) + (b.horse ? 1.35 : b.dead ? 0 : 0.95), z: bz - Math.cos(b.facing) * back, yaw: b.facing, pitch: 0, roll: 0, k: 0.8 }; });
+    lay(7, [...w.packs, ...(w.stash ? [stashAt(w.stash)] : []), ...w.players.flatMap((p) => p.jobs.filter((j) => j.kind === 'lost' && !j.got).map(lostAt))].map((q) => ({ x: q.x, y: ground(q.x, q.z), z: q.z, yaw: q.x * 3, pitch: 0, roll: 0, k: 1 })).concat(hump));
     lay(8, w.players.filter(lampLit(w)).map((p) => ({ ...lampAt(p), yaw: p.facing, pitch: 0, roll: 0 })));
     // The cart goes where it is pulled, and cuts the corners.
     const h = w.horses.find((q) => q.id === CARTER); if (h) {

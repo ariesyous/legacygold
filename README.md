@@ -15,7 +15,9 @@ It is a playable demo: two towns in two valleys, nearly a kilometre from end to 
 - **Hunt.** Deer graze in the clearings. Walk up slowly, because they hear running from a long way off and hooves from further.
 - **Fight.** You carry a knife, a sword, a bow, a two-barrelled pistol and a long gun. The knife is quickest, and kills silently from behind. The sword reaches further and hits everybody in front of you. Arrows are quiet and drop as they fly. Guns are loud, smoky and slow to load, and wake every camp in earshot. The head is worth aiming for. The fletcher sells arrows and shot, and everything works from the saddle.
 - **Answer back.** A light winks on a blade just before it falls. Press melee in that moment to knock it aside and hit back, or roll out of the way.
-- **Find trouble.** Bandits camp at Crow Hollow and Burnt Oak, off the ring trail, and wait by the road after dark.
+- **Find trouble.** Bandits camp at Crow Hollow and Burnt Oak, off the ring trail, at Wolf Crown, and in Magpie Wood across the river. About one in four has a gun. There is a glint before each shot, and somebody who keeps moving is hard to hit.
+- **Be found by it.** Every couple of days somebody is stopped on the road. If it is you, hand over a third of your purse, fight, or gallop through and be chased by riders who shoot from the saddle. If it is the carter or one of the riders, step in and they will pay you. After dark, nobody asks first.
+- **Defend a town, or don't.** About once a week a cracked bell rings, and a minute later five or six riders come for the gold. People run indoors and the law stands up to them. Drive the riders off and the town pays you, and forgets what it held against you. If they get away, what they took lies at one of the camps for two days, to bring back or to keep.
 - **Do wrong.** Pick a pocket from behind, lift something from a stall, steal a horse, shove or punch. Anything against the law has to be held down for half a second, so a tap is always honest. There is also some gold lying about, which is nobody's.
 - **Jump.** Over fences, crates and troughs, on to barrels, and on horseback too.
 - **Face the hue and cry.** The first small wrong in a day only gets you told off. After that, or for anything serious, the street rises. A crime only matters if somebody sees or hears it. They shout, whoever hears them shouts too, and the alarm spreads from mouth to mouth.
@@ -63,7 +65,7 @@ The game is made for the first look, **Behind**. **Angled** and **Diorama** are 
 ```
 npm install
 npm run dev            # play locally
-npm test               # the simulation, about a minute and a half
+npm test               # the simulation, about two minutes
 npm run build          # type check and build to dist/
 npm run build:single   # everything in one HTML file, in dist-single/
 ```

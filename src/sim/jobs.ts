@@ -5,6 +5,8 @@ import { GLADES } from './country';
 import { nextRandom, pick, range } from './rng';
 import { note, say } from './say';
 import { FIRST, homeOf } from './folk';
+import { settled } from './law';
+import { sacks, stashAt } from './raid';
 import { BEHIND, CAMPS, COUNTERS, PLACES, SPOTS, spotOf, TOWNS } from './town';
 import { travels } from './travel';
 import { EAST_GLADES } from './east';
@@ -54,6 +56,7 @@ export function asks(w: World, j: Job): string {
     case 'bounty': return j.to === 3 ? `${j.name}, at Wolf Crown. ${pence(j.pay)} dead, and nobody asks how.` : `${j.name} is full of thieves. Empty it, and there is ${pence(j.pay)} for you.`;
     case 'lost': return `I left ${j.what} at ${j.name}. ${pence(j.pay)} if it comes back.`;
     case 'venison': return `${j.name} is out of venison. ${pence(j.pay)} for a deer, at the door.`;
+    case 'sacks': return '';
     case 'debt': return `${j.name} owes me ${pence(j.owed)}. Get it, however you like, and ${pence(j.pay)} is yours.`;
   }
 }
@@ -66,6 +69,7 @@ export function brief(w: World, p: Player, j: Job): string {
     case 'bounty': return j.got ? `Tell ${lawman(j)} it is done` : j.to === 3 ? `Bounty on ${j.name}, at Wolf Crown` : `Clear ${j.name}, ${left(w, j)} left`;
     case 'lost': return j.got ? `Take ${the(j.what)} back to ${j.giver}` : `Find ${j.what} at ${j.name}`;
     case 'venison': return `${p.venison ? 'Take the venison to' : 'Venison for'} ${j.name}`;
+    case 'sacks': return `Take the stolen gold back to ${j.name}`;
     case 'debt': return j.got ? `Take ${pence(j.owed)} back to ${j.giver}` : j.asked ? `Get ${pence(j.owed)} out of ${j.name}` : `Ask ${j.name} for ${pence(j.owed)}`;
   }
 }
@@ -74,7 +78,7 @@ export function goal(w: World, p: Player, j: Job): { x: number; z: number; text:
   const at = (o: { x: number; z: number } | undefined, text: string) => (o ? { x: o.x, z: o.z, text } : null), home = homeOf({ id: j.from });
   switch (j.kind) {
     case 'parcel': return at(person(w, j.to), j.name);
-    case 'bounty': return j.got ? at(w.folk.filter((f) => f.trade === 'reeve' && homeOf(f) === home && !f.dead).sort((a, b) => +a.inside - +b.inside || apart(p, a) - apart(p, b))[0], home ? 'The watch' : "A reeve's man") : at(j.to === 3 ? PLACES[5] : CAMPS[j.to === 4 ? 2 : j.to], 'Bounty');
+    case 'sacks': case 'bounty': return j.got ? at(w.folk.filter((f) => f.trade === 'reeve' && homeOf(f) === home && !f.dead).sort((a, b) => +a.inside - +b.inside || apart(p, a) - apart(p, b))[0], home ? 'The watch' : "A reeve's man") : at(j.to === 3 ? PLACES[5] : CAMPS[j.to === 4 ? 2 : j.to], 'Bounty');
     case 'lost': return j.got ? at(person(w, j.from), j.giver) : at(PLACES[j.to], `Lost: ${j.what.replace(/^an? /, '')}`);
     case 'venison': { if (p.venison) return at(SPOTS[spotOf(TABLES[j.to].door)], 'Venison'); const [x, z] = [...GLADES, ...EAST_GLADES].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0]; return { x, z, text: 'Deer' }; }
     case 'debt': return j.got ? at(person(w, j.from), j.giver) : at(person(w, j.to), j.name);
@@ -89,11 +93,13 @@ const faced = (w: World, p: Player): Folk[] => { const k = keeper(w, p), l = w.f
 export function handing(w: World, p: Player): Player['offer'] {
   if (w.cry.on) return null;
   for (const j of p.jobs) if (j.kind === 'lost' && !j.got) { const q = lostAt(j); if (Math.hypot(q.x - p.x, q.z - p.z) < 1.5) return { use: 'find', to: j.id, text: `Pick up ${the(j.what)}` }; }
+  if (w.stash) { const q = stashAt(w.stash); if (Math.hypot(q.x - p.x, q.z - p.z) < 1.8) return { use: 'sacks', to: 0, text: `Pick up the gold stolen from ${TOWNS[w.stash.town].name}` }; }
   if (!p.jobs.length) return null;
   for (const j of p.jobs) if (j.kind === 'debt' && !j.got && j.asked) { const f = person(w, j.to); if (f && f.act === 'down' && !f.dead && apart(p, f) < 1.7) return { use: 'squeeze', to: j.id, text: `Take the ${pence(j.owed)} ${j.name} owes`, bad: true }; }
   for (const f of faced(w, p)) for (const j of p.jobs) {
     if (j.kind === 'parcel' && f.id === j.to) return { use: 'give', to: j.id, text: `Give ${f.name} the parcel` };
     if (j.kind === 'bounty' && j.got && f.trade === 'reeve' && homeOf(f) === homeOf({ id: j.from })) return { use: 'give', to: j.id, text: `Claim ${pence(j.pay)} from ${f.name}` };
+    if (j.kind === 'sacks' && f.trade === 'reeve' && homeOf(f) === homeOf({ id: j.from })) return { use: 'give', to: j.id, text: `Hand over the gold, for ${pence(j.pay)}` };
     if (j.kind === 'lost' && j.got && f.id === j.from) return { use: 'give', to: j.id, text: `Give ${f.name} ${the(j.what)}` };
     if (j.kind === 'debt' && f.id === j.from && j.got) return { use: 'give', to: j.id, text: `Give ${f.name} the ${pence(j.owed)}` };
     if (j.kind === 'debt' && f.id === j.from && j.asked && p.purse >= j.owed) return { use: 'settle', to: j.id, text: `Pay ${j.name}'s ${pence(j.owed)} yourself` };
@@ -112,7 +118,7 @@ const drop = (p: Player, j: Job) => { p.jobs = p.jobs.filter((q) => q !== j); };
 export function paid(w: World, p: Player, j: Job, f: Folk | null, thanks: string) { p.purse += j.pay; drop(p, j); if (f) { f.shy = 30; f.wary = 0; say(w, f, thanks); } note(w, 'coin', p, 3, `Paid ${pence(j.pay)}`); }
 /** The Use button, for anything to do with a job. True if it was. */
 export function work(w: World, p: Player): boolean {
-  const o = p.offer!, j = [...p.jobs, ...w.jobs].find((q) => q.id === o.to); if (!j) return false; const by = person(w, j.from) ?? null, to = person(w, j.to) ?? null;
+  const o = p.offer!; if (o.use === 'sacks') { sacks(w, p); return true; } const j = [...p.jobs, ...w.jobs].find((q) => q.id === o.to); if (!j) return false; const by = person(w, j.from) ?? null, to = person(w, j.to) ?? null;
   const stop = (f: Folk, secs: number) => { f.chat = p.id; f.chatT = secs; f.shy = 25; };
   switch (o.use) {
     case 'work': if (by) { say(w, by, asks(w, j)); stop(by, by.sayT); p.heard = j.id; } return true;
@@ -125,7 +131,7 @@ export function work(w: World, p: Player): boolean {
     } return true;
     case 'squeeze': j.got = true; note(w, 'coin', p, 1, brief(w, p, j)); wrong(w, p, 'thief', 1, 0, j.to); return true;
     case 'settle': p.purse -= j.owed; paid(w, p, j, by, 'I do not mind whose pocket it came from.'); return true;
-    case 'give': paid(w, p, j, j.kind === 'parcel' ? to : j.kind === 'bounty' ? (faced(w, p).find((f) => f.trade === 'reeve') ?? null) : by, j.kind === 'bounty' ? 'I did not see a thing. Good work.' : j.kind === 'parcel' ? pick(w, ['For me? Nobody sends me things.', 'About time. Here.', 'It is dented. Never mind.']) : j.kind === 'debt' ? 'Every penny. I am impressed.' : 'I thought I would never see it again.'); return true;
+    case 'give': if (j.kind === 'sacks') settled(p, homeOf({ id: j.from })); paid(w, p, j, j.kind === 'parcel' ? to : j.kind === 'bounty' || j.kind === 'sacks' ? (faced(w, p).find((f) => f.trade === 'reeve') ?? null) : by, j.kind === 'sacks' ? 'All of it? Well. You surprise me.' : j.kind === 'bounty' ? 'I did not see a thing. Good work.' : j.kind === 'parcel' ? pick(w, ['For me? Nobody sends me things.', 'About time. Here.', 'It is dented. Never mind.']) : j.kind === 'debt' ? 'Every penny. I am impressed.' : 'I thought I would never see it again.'); return true;
     default: return false;
   }
 }
@@ -142,4 +148,4 @@ export function stepJobs(w: World) {
     }
   }
 }
-export function quit(w: World, p: Player, id: number) { const j = p.jobs.find((q) => q.id === id); if (j) { drop(p, j); note(w, 'note', p, 0, 'Dropped. Nobody minds'); } }
+export function quit(w: World, p: Player, id: number) { const j = p.jobs.find((q) => q.id === id); if (j?.kind === 'sacks') { drop(p, j); p.purse += j.owed; note(w, 'coin', p, 3, `${pence(j.owed)}, and nobody saw`); } else if (j) { drop(p, j); note(w, 'note', p, 0, 'Dropped. Nobody minds'); } }

@@ -98,7 +98,7 @@ describe('bandits', () => {
   });
   it('leave the town alone', () => { const w = noon(2); run(w, 60 * 60); for (const b of w.bandits) if (!b.inside) expect(Math.hypot(b.x, b.z)).toBeGreaterThan(68); expect(w.folk.every((f) => !f.dead)).toBe(true); });
   it('wait on the trail after dark, and only then', () => {
-    const tryAt = (hour: number) => { let n = 0; for (let s = 1; s <= 6; s++) { const w = noon(s), p = w.players[0]; w.sky.hour = hour; for (let t = 0; t < 60 * 60 && !p.dead; t++) { const a = 1.57 + t * 0.0003, r = 101; if (t % 60 === 0) put(p, Math.sin(a) * r, Math.cos(a) * r); step(w, [still]); if (w.events.some((e) => e.s === 'Ambush!')) { n++; break; } } } return n; };
+    const tryAt = (hour: number) => { let n = 0; for (let s = 1; s <= 6; s++) { const w = noon(s), p = w.players[0]; w.sky.hour = hour; w.trouble = { road: 0, raid: 9999 }; for (let t = 0; t < 60 * 60 && !p.dead; t++) { const a = 1.57 + t * 0.0003, r = 101; if (t % 60 === 0) put(p, Math.sin(a) * r, Math.cos(a) * r); step(w, [still]); if (w.events.some((e) => e.s === 'Ambush!')) { n++; break; } } } return n; };
     expect(tryAt(23)).toBeGreaterThan(3); expect(tryAt(12)).toBe(0);
   });
   it('are replaced once the camp has been left alone for some days', () => { const w = noon(4), p = w.players[0]; for (const b of w.bandits) if (b.camp === 0) wound(w, b, p, 99, 0, 0); put(p, 0, 0); w.folk = []; expect(w.bandits.filter((b) => b.camp === 0 && !b.dead).length).toBe(0); run(w, 60 * 1520); expect(w.bandits.filter((b) => b.camp === 0 && !b.dead && !b.inside).length).toBe(4); });

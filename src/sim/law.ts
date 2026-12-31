@@ -1,16 +1,17 @@
 /** What the law sends after you. The more you kill, the more of them come, and the price on your head stays when they have gone. */
-import { ahead, apart, clear, lying, open, sees, shot, sight, towards, turnTo, walk } from './bodies';
+import { apart, clear, sees, shot, towards, turnTo, walk } from './bodies';
 import { hush, takeUp } from './crime';
 import { LAWMEN, NOTED, PRICE_OF, TIDINGS, WANTED } from './feel';
-import { assail, loose, mend, morning, snipe, WHOLE, wound } from './fight';
-import { act, homeOf, rouse, somebody } from './folk';
-import { dismount, drive, driveTo, horseOf, mount } from './horse';
+import { assail, mend, morning, snipe, WHOLE, wound } from './fight';
+import { act, homeOf, somebody } from './folk';
+import { dismount, driveTo, horseOf, mount } from './horse';
+import { eyes, FAR, from, gunplay, ride, stable, type Style } from './gunmen';
 import { go } from './paths';
 import { nextRandom, pick, range } from './rng';
 import { line, note, say } from './say';
-import { BUILDINGS, doorstep, fence, footing, inside, offRoad, outOf, TOWNS, wading } from './town';
+import { BUILDINGS, doorstep, fence, inside, offRoad, outOf, TOWNS } from './town';
 import { run as hound } from './wild';
-import { type Arm, clamp, type Deer, type Folk, type Horse, type Officer, type Player, STEP, type Trade, type World, wrap } from './types';
+import { type Arm, clamp, type Deer, type Folk, type Officer, type Player, STEP, type Trade, type World, wrap } from './types';
 
 export const LAW = 900, KENNEL = 950, STUD = 520;
 type Sent = 'posse' | 'hunter' | 'rider';
@@ -25,8 +26,7 @@ const NAMES: Record<Sent, string[]> = {
   hunter: ['Silas Rope', 'Mercy Vane', 'Old Tallow', 'The Widow Crake', 'Jonas Bell', 'Cold Harriet', 'Patience Grubb', 'Dutch Willem'],
   rider: ["King's rider"],
 };
-/** Out of the world, where nothing is drawn. */
-const FAR = 9999;
+
 /** The reeve's own door and the watch house, where a price is paid or served. */
 const HOUSES = [BUILDINGS[1], BUILDINGS[24]];
 export const DOORS = HOUSES.map(doorstep);
@@ -40,7 +40,6 @@ export function makeLaw(w: World) {
 }
 const kennel = (d: Deer) => { d.x = d.px = d.z = d.pz = FAR; d.hp = d.dead = d.speed = 0; d.mode = 'graze'; };
 export const loosed = (d: Deer) => d.x < FAR / 2;
-function stable(h: Horse) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.speed = h.up = h.vy = 0; h.rider = 0; h.way = []; h.wayT = 0; }
 /** Everybody goes home at once. Only for when nobody could be looking. */
 export function recall(w: World) {
   for (const o of w.law) { if (o.horse) dismount(w, o); o.inside = true; o.mode = 'live'; o.hold = o.level = 0; }
@@ -54,19 +53,8 @@ export function seals(w: World): number {
 export const cold = (w: World) => WANTED.cold[seals(w)];
 /** Officers know what to look for, and see half as far again. Dogs do not need to see. */
 export const spots = (w: World, o: Folk, p: Player) => !o.inside && !o.horse ? sees(w, o, p, 2) || eyes(w, o, p) : eyes(w, o, p);
-const eyes = (w: World, o: Folk, p: Player) => !o.inside && !lying(o) && apart(o, p) < sight(w, p) * 1.5 && (apart(o, p) < 6 || ahead(o, p, 2)) && open(o.x, o.z, p.x, p.z);
 export const sniffs = (w: World, p: Player) => w.dogs.some((d) => loosed(d) && !d.dead && apart(d, p) < 14);
 
-/** Somewhere to come from: out of sight if there is anywhere, on a road if there is one. */
-function from(w: World, x: number, z: number, near: number, far: number, way?: number): [number, number] | null {
-  let best: [number, number] | null = null, top = -1e9;
-  for (let i = 0; i < 18; i++) {
-    const a = way === undefined ? range(w, 0, 6.283) : way + range(w, -0.7, 0.7), r = range(w, near, far), q = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; if (!inside(q.x, q.z, 6) || !clear(q.x, q.z, 1.3) || wading(q.x, q.z)) continue;
-    const close = Math.min(...w.players.map((p) => apart(p, q))); if (close < 38) continue;
-    const score = (w.players.some((p) => shot(q, p)) ? 0 : 60) + Math.min(close, 90) * 0.4 - Math.max(0, offRoad(q.x, q.z)) * 2 + nextRandom(w) * 8; if (score > top) { top = score; best = [q.x, q.z]; }
-  }
-  return best;
-}
 /** One more of them, on a horse if there is one to be had. */
 function send(w: World, kind: Sent, at: [number, number], p: { x: number; z: number }, hold = 0): Officer | null {
   const o = w.law.filter((q) => q.trade === kind && (q.inside || (q.dead > 15 && w.players.every((m) => apart(m, q) > 30)))).sort((a, b) => +b.inside - +a.inside || a.back - b.back)[0]; if (!o) return null; const i = o.id - LAW, h = w.horses.find((q) => q.owner === LAW && !q.rider && q.x > FAR / 2);
@@ -112,14 +100,6 @@ function muster(w: World) {
   if (sent) note(w, 'horn', out(w)[out(w).length - 1] ?? p, n);
 }
 
-/** A shot from anybody the law has armed. It is shown first, like a blow. */
-function fire(w: World, o: Officer, p: Player) {
-  const g = LAWMEN.gun[o.arm === 'long' ? 'long' : 'pistol'], d = apart(o, p), v = 80, t = d / v, x = p.x + Math.sin(p.facing) * p.speed * t, z = p.z + Math.cos(p.facing) * p.speed * t, off = g.off + p.speed * 0.006 + (o.horse ? 0.03 : 0);
-  const tall = (p.horse ? 2 : 1.1) + p.up - (o.horse ? 2.35 : 1.45); loose(w, o, Math.atan2(x - o.x, z - o.z) + range(w, -off, off), Math.atan2(tall + lift(o, p), d) + range(w, -off, off) * 0.7, v, g.harm, { push: 0.4, stun: 0.14 });
-  note(w, 'bang', o, o.arm === 'long' ? 2 : 1); o.cool = range(w, g.wait[0], g.wait[1]);
-}
-const lift = (o: Officer, p: Player) => height(p) - height(o);
-const height = (b: { x: number; z: number }) => footing(b.x, b.z);
 /** Walk off, or ride off, and be gone once nobody is looking. */
 function leave(w: World, o: Officer) {
   const p = w.players.reduce((m, q) => (apart(q, o) < apart(m, o) ? q : m)), d = apart(p, o), h = horseOf(w, o.horse); o.modeT += STEP; o.out = false;
@@ -129,38 +109,14 @@ function leave(w: World, o: Officer) {
 /** Look about near where you were last seen, a little wider each time. */
 function cast(w: World, o: Officer) { const c = w.cry, far = 8 + c.lost * 0.7; for (let i = 0; i < 6; i++) { const a = range(w, 0, 6.283), r = range(w, 4, far), x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (clear(x, z, 0.9) && inside(x, z, 3)) { o.jx = x; o.jz = z; o.modeT = 7; o.way = []; return; } } }
 
-function ride(w: World, o: Officer, h: Horse, p: Player, saw: boolean) {
-  const d = apart(o, p), c = w.cry, gun = o.arm !== 'sword' && o.arm !== 'bow', stays = o.trade === 'rider' && o.id % 2 === 0;
-  if (o.level > 0) { o.level -= STEP; if (o.level <= 0) { o.level = 0; if (saw && d < 40) fire(w, o, p); } }
-  else if (gun && saw && o.cool <= 0 && d > 5 && d < LAWMEN.gun.pistol.far && (p.horse || stays || o.hold > 0) && shot(o, p)) { o.level = LAWMEN.gun.pistol.show; note(w, 'glint', o); }
-  if (saw && d < 2.7 && o.cool <= 0 && o.level <= 0) { o.cool = range(w, 1.7, 2.6); note(w, 'slash', o); if (!(p.up > 0.9)) wound(w, p, o, LAWMEN[o.trade as Sent].harm, 0.3, 0.12); }
-  if (o.hold > 0) { o.hold -= STEP; drive(w, h, 0, 0, 0); if (d < 15 || (d < 60 && !ahead(p, o, 1.9))) o.hold = 0; else { h.facing = wrap(h.facing + clamp(wrap(towards(h, p) + Math.PI / 2 - h.facing), -STEP, STEP)); return; } }
-  if (!p.horse && saw && !stays && d < (o.trade === 'hunter' ? 22 : 8)) { drive(w, h, 0, 0, 0); if (h.speed < 3) { dismount(w, o); rouse(o); o.out = true; o.modeT = 0; } return; }
-  if (h.wayT > 4) { dismount(w, o); rouse(o); return; }
-  if (saw) {
-    // On foot you cannot be ridden alongside, so they go by, turn, and come again.
-    if (!p.horse && o.modeT > 0) { o.modeT -= STEP; if (driveTo(w, h, o.jx, o.jz, 9, 2)) o.modeT = 0; return; }
-    if (!p.horse && d < 2.6) { const a = h.facing + range(w, -0.5, 0.5); o.modeT = 2; o.jx = o.x + Math.sin(a) * 15; o.jz = o.z + Math.cos(a) * 15; if (!clear(o.jx, o.jz, 1)) o.modeT = 0; h.way = []; return; }
-    // Each keeps to a side of his own, so that they do not all ride in one line.
-    const side = p.horse ? ((o.id % 4) - 1.5) * 1.5 : 0, lead = Math.min(1, d * 0.05) * p.speed, x = p.x + Math.sin(p.facing) * lead + Math.cos(p.facing) * side, z = p.z + Math.cos(p.facing) * lead - Math.sin(p.facing) * side;
-    driveTo(w, h, d > 4 ? x : p.x, d > 4 ? z : p.z, p.horse ? 10 : 8.4, 1.4); return;
-  }
-  if (o.modeT > 0) { o.modeT -= STEP; if (driveTo(w, h, o.jx, o.jz, 6, 2.5)) o.modeT = 0; } else if (driveTo(w, h, c.x, c.z, 9.4, 5)) cast(w, o);
-}
+/** How one of them rides. The king's riders take it in turns to stay up. */
+const style = (w: World, o: Officer): Style => { const g = LAWMEN.gun, c = w.cry; return { barrel: o.arm === 'sword' || o.arm === 'bow' ? null : o.arm === 'long' ? g.long : g.pistol, far: g.pistol.far, show: g.pistol.show, harm: LAWMEN[o.trade as Sent].harm, stays: o.trade === 'rider' && o.id % 2 === 0, down: o.trade === 'hunter' ? 22 : 8, x: c.x, z: c.z }; };
 function onFoot(w: World, o: Officer, p: Player, saw: boolean) {
   const d = apart(o, p), c = w.cry, own = w.horses.filter((h) => h.owner === LAW && !h.rider && apart(h, o) < 30).sort((a, b) => apart(a, o) - apart(b, o))[0], gun = o.arm === 'long' || o.arm === 'pistol';
   // Nobody chases a horse on foot.
   if (own && o.act !== 'aim' && o.act !== 'strike' && ((p.horse && d > 5) || d > 42 || c.lost > 6)) { act(o, 'none'); if (go(w, o, own.x, own.z, 4.6, 1.7, 2)) { mount(w, o, own); o.modeT = 0; o.way = []; } return; }
-  if (gun && o.act === 'aim') {
-    const g = LAWMEN.gun[o.arm as 'long']; walk(o, 0, 0, 0); turnTo(o, towards(o, p), 6); if (o.t >= g.show - 0.34 && o.t - STEP < g.show - 0.34) note(w, 'glint', o); if (o.t < g.show) return;
-    if (saw && shot(o, p)) fire(w, o, p); else o.cool = 0.5; act(o, 'none'); return;
-  }
-  if (gun && saw && d < 3 && assail(w, o, p, 1.9, 1.6, 0.6)) return;
-  if (o.act === 'strike' && assail(w, o, p, 1.95, LAWMEN[o.trade as Sent].harm, 0.4)) return;
-  if (gun && saw && d < LAWMEN.gun[o.arm as 'long'].far && shot(o, p)) {
-    if (o.cool <= 0) { act(o, 'aim'); o.t = 0; return; } act(o, 'none'); turnTo(o, towards(o, p), 6);
-    if (d < 8) { const a = towards(p, o); walk(o, Math.sin(a), Math.cos(a), 2.6); } else if (d > 18) go(w, o, p.x, p.z, 3.4, 2, 2); else { const a = towards(p, o) + (o.id % 2 ? 1.57 : -1.57); walk(o, Math.sin(a), Math.cos(a), 1.1); } return;
-  }
+  if (gun && gunplay(w, o, p, saw, LAWMEN.gun[o.arm as 'long'], LAWMEN[o.trade as Sent].harm)) return;
+  if (!gun && o.act === 'strike' && assail(w, o, p, 1.95, LAWMEN[o.trade as Sent].harm, 0.4)) return;
   if (o.arm === 'bow' && d > 3.2) { if (o.act === 'aim' || (saw && d < 22 && shot(o, p))) { if (snipe(w, o, p)) return; act(o, 'none'); walk(o, 0, 0, 0); turnTo(o, towards(o, p), 6); return; } } else if (saw && !gun && assail(w, o, p, p.horse ? 2 : 1.95, LAWMEN[o.trade as Sent].harm, 0.4)) return;
   act(o, 'none'); let x = c.x, z = c.z;
   if (saw) { const pack = out(w).filter((q) => !q.horse && q.arm === 'sword'), n = pack.length, k = pack.indexOf(o); x = p.x; z = p.z; if (n > 1 && k >= 0 && d < 12) { const a = towards(p, pack[0]) + (k / n) * 6.283, r = Math.min(1.5, d * 0.5); if (clear(x + Math.sin(a) * r, z + Math.cos(a) * r, 0.4)) { x += Math.sin(a) * r; z += Math.cos(a) * r; } } o.modeT = 0; go(w, o, x, z, 4.4, n > 1 ? 0.5 : 1.1, 1); return; }
@@ -173,7 +129,7 @@ function one(w: World, o: Officer) {
   const c = w.cry, p = w.players.find((q) => q.id === c.who); if (!c.on || !p || p.dead) { if (o.mode === 'chase') { o.mode = 'flee'; o.modeT = 0; o.hold = 0; if (nextRandom(w) < 0.4) say(w, o, line(w, 'quit')); if (o.act !== 'ride') act(o, 'none'); } leave(w, o); return; }
   if (o.mode !== 'chase') { leave(w, o); return; } // Sent home, and glad of it.
   const saw = c.lost < 1.2 && spots(w, o, p); if (saw && o.sayT <= 0 && nextRandom(w) < STEP / 11) say(w, o, line(w, o.trade as Sent), true);
-  const h = horseOf(w, o.horse); if (h) ride(w, o, h, p, saw); else onFoot(w, o, p, saw);
+  const h = horseOf(w, o.horse); if (h) ride(w, o, h, p, saw, style(w, o), () => cast(w, o)); else onFoot(w, o, p, saw);
 }
 /** Dogs follow their noses. They cannot reach a rider, and say so. */
 function dog(w: World, d: Deer) {
@@ -234,4 +190,4 @@ export function jail(w: World, p: Player, what: string, town = w.cry.town) {
   note(w, 'jailed', p, lost, `${what}. ${n === 1 ? 'A night' : `${n} nights`} in the cell`);
 }
 
-export function law(w: World) { for (const p of w.players) tidings(w, p, STEP); muster(w); for (const o of w.law) one(w, o); for (const d of w.dogs) dog(w, d); roads(w); faces(w); }
+export function law(w: World) { for (const p of w.players) tidings(w, p, STEP); muster(w); for (const o of w.law) one(w, o); for (const d of w.dogs) dog(w, d); roads(w); if (w.raid.stage === 'none') faces(w); } // Nobody reads posters during a raid.

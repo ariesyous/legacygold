@@ -1,11 +1,19 @@
 /** Everything that lives in the far valley, put into a world that does not have it yet. New games and old saves both come through here, so they end up the same. */
-import { eastBandits } from './bandits';
+import { arm, eastBandits, makeRiders } from './bandits';
+import { TROUBLE } from './feel';
 import { eastFolk } from './folk';
+import { gangHorses } from './gang';
 import { eastHorses } from './horse';
 import { drawUp } from './jobs';
 import { NUGGETS } from './town';
 import type { World } from './types';
 import { eastDeer } from './wild';
+
+/** The riders and their horses, and guns for those who carry them. Done the same way. */
+export function settleGang(w: World) {
+  const was = w.rng; w.rng = (w.seed ^ 0x2f6b81c3) | 0; makeRiders(w); w.horses.push(...gangHorses()); arm(w); w.rng = was;
+}
+export const troubles = (w: World) => ({ road: TROUBLE.firstRoad, raid: TROUBLE.firstRaid[0] + ((w.seed >>> 0) % 97) / 97 * (TROUBLE.firstRaid[1] - TROUBLE.firstRaid[0]) });
 
 export function settleEast(w: World) {
   // Chance is borrowed and put back, so that the first town carries on exactly as it would have.

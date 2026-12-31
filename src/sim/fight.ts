@@ -1,15 +1,17 @@
 /** Steel and arrows: who they reach, what they do, and what happens to the dead. */
 import { ahead, aloft, apart, lying, open, settle, shot, stops, towards, turnTo, walk } from './bodies';
-import { AIRBORNE, ARMS, BANG, BLADES, COUNTER, GUNS, HEAD, LOCK, POUCH, RECALL, SHOT, SHOTS, STRIKE, WAKE } from './feel';
-import { rally, stout } from './bandits';
+import { AIRBORNE, ARMS, BANG, BLADES, COUNTER, GUNS, HEAD, LOCK, POUCH, RAID, RECALL, SHOT, SHOTS, STRIKE, WAKE } from './feel';
+import { OUTLAW, rally, RIDERS, ROAD, stout } from './bandits';
 import { caught, quiet, shove, wrong } from './crime';
 import { act, BODY, bury, dig, live, place, rouse } from './folk';
+import { clearRoad } from './holdup';
 import { newDay } from './jobs';
 import { dismount, horseOf } from './horse';
 import { charge, LAW, recall, seals, tidings, victim } from './law';
+import { overnight } from './raid';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
-import { beyond, footing, placeAt, START, townOf } from './town';
+import { beyond, footing, placeAt, START, townOf, TOWNS } from './town';
 import { scare, strike } from './wild';
 import { type Bandit, type Body, clamp, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
@@ -42,13 +44,17 @@ export const slippery = (o: Person) => isPlayer(o) && (o.roll > 0 || o.guard > 0
 export function wound(w: World, o: Person, by: { id: number; x: number; z: number; name: string }, harm: number, push: number, stun: number, noise = 10, head = false, hush = false) {
   if (o.dead || (isPlayer(o) && o.stocks > 0) || slippery(o)) return;
   const p = w.players.find((q) => q.id === by.id), a = towards(by, o), f = isPlayer(o) ? null : (o as Folk), law = !!f && f.trade !== 'bandit', wasDown = lying(o);
+  // Raiders have a limit, even if they do not know it. And whoever hurts one of them has helped.
+  const R = w.raid; if (law && by.id >= OUTLAW && by.id < LAW && R.stage !== 'none') { harm *= RAID.soft; if (R.slain >= RAID.dead) harm = Math.min(harm, Math.max(0, o.hp - 1)); else if (harm >= o.hp) R.slain++; } if (p && f?.trade === 'bandit' && R.stage !== 'none' && (f as Bandit).camp === RIDERS && !R.helped.includes(p.id)) R.helped.push(p.id);
+  // One stray shot in a crowd is never a murder, while there are raiders in it.
+  if (p && law && f!.id < LAW && !w.cry.on && amid(w, p) && o.hp > 2) harm = Math.min(harm, o.hp - 1);
   o.hp -= harm; o.calm = 0; note(w, 'cut', o, harm, String(by.id));
   if (p && f) note(w, 'hit', o, (head ? 2 : 1) + (o.hp <= 0 ? 2 : 0), String(p.id));
   // Up to two seals the reeve's men want you alive, and stop when you do.
   if (isPlayer(o) && o.hp <= 0 && w.cry.on && w.cry.who === o.id && seals(w) < 3 && w.folk.some((q) => q.id === by.id && q.trade === 'reeve')) { o.hp = 1; caught(w, o); return; }
   if (o.hp <= 0) shove(o, a, push * 1.5);
   if (f && f.trade === 'bandit' && !hush) rally(w, f as Bandit, p);
-  if (o.hp <= 0) { slay(w, o, by.name); if (p && f && !law && !hush && !w.bandits.some((b) => !b.dead && !b.inside && b.mode === 'chase')) note(w, 'last', o, 1, String(p.id)); if (p && f) { if (law) { p.deeds.folk++; p.deeds.victim = f.name; if (wrong(w, p, 'murder', 4, noise, f.id)) { const c = w.cry; c.blood = 2; c.kills += f.trade === 'reeve' ? 2 : 1; charge(w, p, victim(f.trade)); } } else p.deeds.bandits++; } return; }
+  if (o.hp <= 0) { slay(w, o, by.name); if (p && f && !law && !hush && !w.bandits.some((b) => !b.dead && !b.inside && (b.mode === 'chase' || b.mode === 'rob'))) note(w, 'last', o, 1, String(p.id)); if (p && f) { if (law) { p.deeds.folk++; p.deeds.victim = f.name; if (wrong(w, p, 'murder', 4, noise, f.id)) { const c = w.cry; c.blood = 2; c.kills += f.trade === 'reeve' ? 2 : 1; charge(w, p, victim(f.trade)); } } else p.deeds.bandits++; } return; }
   // A blow that has already started comes through a light cut. A heavy one stops it.
   if (f && f.act === 'strike' && f.t > 0.06 && stun < 0.6) { /* they grit their teeth */ } else if (!o.horse) {
     if (f) { const was = f.mode; rouse(f); if (f.trade === 'bandit' || f.id >= LAW) f.mode = was; }
@@ -56,11 +62,15 @@ export function wound(w: World, o: Person, by: { id: number; x: number; z: numbe
     // Somebody in the middle of a swing finishes it, if it is you. That is what makes it feel quick.
     if (!busy(o)) { o.stun = Math.max(o.stun, stun); o.speed = 0; if (!wasDown) { o.act = 'hurt'; o.t = 0; } else act(o, 'down'); }
   }
+  // Nobody counts bruises while the town is being robbed.
+  if (p && f && law && f.id < LAW && !w.cry.on && amid(w, p)) { say(w, f, line(w, 'mine'), true); return; }
   // In the thick of a fight with bandits, one slip is an accident.
   if (p && f && law && f.id < LAW && p.spared <= 0 && !w.cry.on && w.bandits.some((b) => !b.dead && b.mode === 'chase' && apart(b, p) < 15)) { p.spared = 480; f.wary = 120; say(w, f, 'Mind that thing! I am on your side!', true); note(w, 'note', p, 0, 'An accident, they decide. This once'); return; }
   if (p && f && law) { say(w, f, line(w, 'hurt'), true); if (wrong(w, p, 'blood', 2, noise)) w.cry.blood = Math.max(1, w.cry.blood); }
 }
 
+/** In a town with raiders in it. */
+const amid = (w: World, p: Player) => { const R = w.raid, c = TOWNS[R.town]; return R.stage !== 'none' && R.stage !== 'warn' && Math.hypot(p.x - c.x, p.z - c.z) < 85; };
 const busy = (o: Person) => isPlayer(o) && (o.act === 'slash' || o.act === 'stab' || o.act === 'butt' || o.aim || o.hip > 0);
 function slay(w: World, o: Person, by: string) {
   if (o.horse) dismount(w, o); act(o, 'dead'); o.t = 0; o.dead = STEP; o.hp = 0; o.stun = o.speed = o.sayT = 0; note(w, 'slain', o);
@@ -172,7 +182,7 @@ export function ranged(w: World, p: Player, f: InputFrame): boolean {
 }
 
 /** Anybody else with a weapon: they show it coming, and then it comes. True while they are at it. */
-export function assail(w: World, f: Folk, p: Player, reach: number, harm: number, push: number): boolean {
+export function assail(w: World, f: Folk, p: Person, reach: number, harm: number, push: number): boolean {
   if (f.act === 'strike') {
     walk(f, 0, 0, 0); if (f.t < STRIKE.land - 0.06) turnTo(f, towards(f, p), 7); else if (f.t < STRIKE.land + 0.02 && apart(f, p) > 1.1) { f.x += Math.sin(f.facing) * STEP * 5; f.z += Math.cos(f.facing) * STEP * 5; settle(f); }
     if (f.t >= STRIKE.flash && f.t - STEP < STRIKE.flash) note(w, 'glint', f);
@@ -183,7 +193,7 @@ export function assail(w: World, f: Folk, p: Player, reach: number, harm: number
   if (f.cool <= 0) { f.out = true; act(f, 'strike'); f.t = 0; } else { act(f, 'none'); turnTo(f, towards(f, p), 9); walk(f, 0, 0, 0); } return true;
 }
 /** An archer. True while they are at it. */
-export function snipe(w: World, f: Folk, p: Player): boolean {
+export function snipe(w: World, f: Folk, p: Person): boolean {
   if (f.act !== 'aim') { if (f.cool > 0) return false; act(f, 'aim'); f.t = 0; note(w, 'pull', f); }
   walk(f, 0, 0, 0); turnTo(f, towards(f, p), 6); if (f.t < 0.95) return true;
   const v = 30, [yaw, pitch] = lead(f, p, v), off = 0.035 + p.speed * 0.006; loose(w, f, yaw + range(w, -off, off), pitch + range(w, -off, off) * 0.6, v, 2); act(f, 'none'); f.cool = range(w, 1.3, 2.4); return true;
@@ -221,8 +231,8 @@ export function morning(w: World, all: boolean) {
   for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back = Math.max(f.back - night * 20, 200); } // Nobody walks in to take over from the dead before breakfast is over.
   for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = 0; f.spot = -1; }
   for (const f of w.folk) if (!f.dead) place(w, f);
-  for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === 2) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }
-  for (const p of w.players) tidings(w, p, night * 20); for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
+  for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === ROAD || b.camp === RIDERS) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }
+  overnight(w, night * 20); w.holdup = clearRoad(); for (const p of w.players) tidings(w, p, night * 20); for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
 }
 
 /** The end of one stranger and the arrival of the next, some time the following morning. */

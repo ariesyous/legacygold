@@ -14,7 +14,7 @@ import { BONE_W } from './shaders';
 import type { Shot } from './shot';
 
 /** One sheet of photographs: how many bodies it can hold, how many squares across, and pixels to a square. */
-export const SHEET = { rows: 144, across: 12, cell: 128 };
+export const SHEET = { rows: 168, across: 13, cell: 128 };
 /** Below the ground, where nothing is drawn. */
 const AWAY = -60;
 

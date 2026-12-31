@@ -2,6 +2,7 @@
 import { ahead, apart, clear, towards, turnTo, walk } from './bodies';
 import { dismount, driveTo, horseOf, TROT } from './horse';
 import { go } from './paths';
+import { hiding } from './raid';
 import { nextRandom, pick, range } from './rng';
 import { chatter, hello, line, note, say } from './say';
 import { FAR_PLOTS, PLOTS, SPOTS, spotOf, townOf } from './town';
@@ -137,11 +138,12 @@ export function day(w: World, f: Folk) {
     const h = horseOf(w, f.horse); if (!h) { f.horse = 0; return; }
     if (driveTo(w, h, h.hx, h.hz, TROT, 1.6) || h.wayT > 6) { h.x = h.hx; h.z = h.hz; h.facing = h.hf; h.speed = 0; dismount(w, f); rouse(f); } return;
   }
+  const hide = hiding(w, f); if (hide) f.chatT = 0;
   if (f.chatT > 0) { // Somebody has stopped them.
     f.chatT -= STEP; const o: Body | undefined = [...w.folk, ...w.players].find((q) => q.id === f.chat); if (o) turnTo(f, towards(f, o)); walk(f, 0, 0, 0);
     if (f.act !== 'sit') act(f, f.sayT > 0 ? 'talk' : 'none'); if (f.chatT <= 0) f.shy = range(w, 14, 40); return;
   }
-  const ways = plan(f, w.sky.hour), wet = w.sky.rain > 0.45 && f.trade !== 'reeve', here = SPOTS[f.spot];
+  const ways = plan(f, hide ? 3 : w.sky.hour), wet = !hide && w.sky.rain > 0.45 && f.trade !== 'reeve', here = SPOTS[f.spot];
   // Nobody changes their mind halfway there, or they would spend the evening walking from one fire to the next.
   if (f.there) f.modeT -= STEP;
   const settled = wet ? here.dry : ways.includes(f.spot);
@@ -156,9 +158,9 @@ export function day(w: World, f: Folk) {
   }
   const s = SPOTS[f.spot];
   if (!f.there) {
-    const hurry = wet || w.sky.rain > 0.45 ? 3.4 : f.pace;
+    const hurry = hide ? 4.3 : wet || w.sky.rain > 0.45 ? 3.4 : f.pace;
     if (go(w, f, s.x, s.z, hurry, s.loose ? 1.2 : 0.35)) { f.there = true; f.inside = !!s.inside; if (s.seat) { f.x = s.seat[0]; f.z = s.seat[1]; f.facing = s.face; } act(f, 'none'); return; }
-    act(f, 'none'); meet(w, f); return;
+    act(f, 'none'); if (!hide) meet(w, f); return;
   }
   if (f.inside) return;
   f.speed = 0;

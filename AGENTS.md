@@ -8,7 +8,7 @@ A lo-fi open world demo for the browser, in TypeScript with Babylon.js and Vite.
 npm install
 npm run dev          # play locally
 npm run typecheck    # a second or two
-npm test             # everything, about a minute and a half
+npm test             # everything, about two minutes
 npm run build        # type check, then build to dist/
 ```
 
@@ -35,7 +35,11 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/feel.ts` | Every number that decides how weapons, counters, rolls, zoom and slow motion feel |
 | `src/sim/hero.ts` | What a player can do |
 | `src/sim/fight.ts` | Blades, bows, guns, counters, wounds, dying, and the next stranger |
-| `src/sim/bandits.ts` | The camps, the ambush on the road, and how bandits fight |
+| `src/sim/gunmen.ts` | How the law and the gangs shoot and ride. They differ only in their `Style` and numbers |
+| `src/sim/bandits.ts` | The camps, and how bandits fight |
+| `src/sim/gang.ts` | The eight riders: robbing a town, chasing, and going home |
+| `src/sim/raid.ts` | A raid from the bell to the reward, who hides, who fights, and the stolen gold |
+| `src/sim/holdup.ts` | Being stopped on the road, by day and after dark |
 | `src/sim/wild.ts` | Deer |
 | `src/sim/find.ts` | What has been seen of the map, and the places found |
 | `src/sim/jobs.ts` | Work on offer each morning, and every step of doing it |
@@ -58,7 +62,7 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 - `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
 - `players` is a list. Never assume there is only one inside `src/sim`.
 
-**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4. `tests/save3.json` is a real game from version 3: keep it as it is, and try to bring the next version along as well.
+**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, and `joined` carries 4 over to 5. `tests/save3.json` and `tests/save4.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
 
 **There are two towns.** `TOWNS` lists them, and town 0 is Cutpurse Creek. `STOCKS`, `DOORS`, `price` and `faces` have one entry for each, `homeOf(f)` says where somebody belongs, and `w.cry.town` says whose chase it is. Never measure "in town" from the middle of the map: ask `outOf`. The cast is in one list, so new people go at the end, and `FIRST` + index is their id.
 
@@ -71,6 +75,8 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 **Anyone can die.** A dead townsperson keeps their place in `w.folk` and is lying there, then buried, then replaced by a newcomer with the same id and job. Anything that looks for a person must skip the `dead` ones, and anything that remembers one keeps the name as well as the id. Fists never kill: only `wound` does. After changing damage or timing, look at the balance tests in `tests/fight.test.ts`, where bots fight one, two and four bandits.
 
 **The law's own people** are in `w.law`, `w.dogs` and the horses owned by `LAW`. They exist from the start, parked out of the world with `inside` set, and are handed out and called back, so nothing is ever added or removed. Seals come from `cry.kills`, climb one at a time, and only witnessed killings count. After changing `WANTED` or `LAWMEN`, check that three seals can be fought, five cannot, and a horse gets you away from all of them.
+
+**The riders** are camp 5, `RIDERS`, at the end of `w.bandits`, with their horses at the end of `w.horses`, owned by `GANG`. They wait out of the world just as the law does: `sally` brings them out, and they put themselves away once nobody can see. `rally` leaves them alone. `calm` in `raid.ts` says whether trouble may start, and how often it comes is `TROUBLE` in `feel.ts`. After changing a raid, check that it still ends with nobody helping, that no more than `RAID.dead` of the town die, and that nobody is left in mode `guard`.
 
 **A knockout is not a kill.** `hit` has `n` 0 for a knockout, 1 or 2 for a wound and 3 or 4 for a kill, and the marks and sounds differ so that nobody seems to come back to life.
 

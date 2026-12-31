@@ -34,6 +34,7 @@ export function travel(w: World, f: Folk) {
     const q = own(w, f); if (q && !q.rider && apart(q, f) < 60) { if (go(w, f, q.x, q.z, 3, 1.7, 2)) { mount(w, f, q); f.way = []; } return; }
     const s = SPOTS[f.spot]; f.there = go(w, f, s.x + berth(f), s.z, 1.8, 1.2); act(f, 'none'); return;
   }
+  if (w.holdup.who === f.id && w.holdup.stage !== 'none') { drive(w, h, 0, 0, 0); return; }
   if (f.there) {
     drive(w, h, 0, 0, 0); if (f.sayT <= 0 && nextRandom(w) < STEP / 16) say(w, f, chatter(w, f));
     if (night) { if (w.players.every((p) => apart(p, f) > 45)) { h.rider = 0; f.horse = 0; f.inside = true; act(f, 'none'); } return; }

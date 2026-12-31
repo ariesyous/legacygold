@@ -42,6 +42,10 @@ const LINES = {
   posse: ['There! Ride!', 'Cut them off!', 'For the reward!', 'Do not lose that coat!', 'Round the side!'], hunter: ['Dead pays the same.', 'Hold still. It is cheaper.', 'I can smell the money.', 'Mine! That one is mine!', 'Let the dogs work.'],
   rider: ["In the king's name!", 'Close up! Close up!', 'No prisoners!', 'Form on me!', 'Ride them down!'], known: ['That is the face on the poster!', 'You! I know you!', 'There is a price on that head!'],
   hero: ['The last stranger thinned out the bandits. You have a hat to live up to.', 'Trail has been quieter since that other one.'],
+  raid: ['Heads down and purses out!', 'Stay indoors and keep your ears!', 'This street is ours!', 'Who wants to be brave?', 'Burn nothing! Take everything!'], sack: ['Got it! Ride!', 'Heavy! Lovely and heavy!', 'That is the lot!'], away: ['Out! Out! Ride!', 'Enough! Home!', 'Leave the slow ones!'],
+  guard: ['Stand together!', 'Not our gold!', 'Get indoors, all of you!', 'Hold the street!', 'Here they come!'], mine: ['Other side! Aim for the other side!', 'I am with you, you fool!'],
+  purse: ['Your purse or your neck.', 'Road tax, friend. Off with the purse.', 'Stop there. Hands. Purse.'], paid: ['Pleasure. Mind how you go.', 'Same time next week?', 'Honest folk. I nearly weep.'], broke: ['Nothing? Not a penny? Go home.', 'I should give you something.'], after: ['After them!', 'Oi! That was rude!', 'Get the horses!'],
+  help: ['Help! Thieves!', 'Take the turnips! Not the purse!', 'Somebody! Anybody!'], saved: ['Bless that hat!', 'I thought I was finished!'], thanks: ['For your trouble. And your aim.', 'Take this. I insist.'], robbed: ['Every penny! Gone!', 'That was my rent!'],
   grab: ['Got you!', 'Hold still!', 'Here! I have them!'], rain: ['Here it comes.', 'Under cover, quick.', 'Lovely. More mud.'], night: ['Late to be about.', 'Lamps do not see everything.', 'Get indoors.'],
 };
 /** A line nobody else is in the middle of saying. */

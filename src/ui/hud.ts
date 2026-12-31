@@ -1,4 +1,5 @@
 import type { View } from '../render/view';
+import { RIDERS } from '../sim/bandits';
 import { fine } from '../sim/crime';
 import { after, cold, days, DOORS, seals } from '../sim/law';
 import { open } from '../sim/bodies';
@@ -34,12 +35,16 @@ export class Hud {
   }
   private marks: HTMLElement[] = []; private poster = false;
   private lit = -1; private up = 0; private off = 0; private gone = 0; private sign = '';
+  /** Big words across the top, for something the whole town hears about. */
+  private alarm(n: number, s: string) { const a = $('alarm'); text($('alarmName'), ['Raid', 'Raid', 'They are beaten', 'They got away'][n]); text($('alarmText'), s); a.classList.toggle('good', n === 2); a.hidden = false; this.alarmT = n > 1 ? 6 : 1e9; }
+  private alarmT = 0;
   note(s: string) { text($('note'), s); $('note').classList.add('on'); this.noteT = 2.4; }
   happen(e: Ev) {
     const c = $('curtain'), fall = (title: string, words: string, secs: number) => { text($('fate'), title); text($('verdict'), words); c.classList.remove('lift'); c.hidden = false; void c.offsetWidth; clearTimeout(this.up); clearTimeout(this.off); this.up = window.setTimeout(() => c.classList.add('lift'), secs * 1000); this.off = window.setTimeout(() => { c.hidden = true; }, secs * 1000 + 1200); };
     if (e.kind === 'died') fall(e.n ? 'Taken' : 'Dead', `${e.s} Next morning, another stranger steps down in Penny Street.`, 4);
     if (e.kind === 'cut' && e.who === this.world.players[0].id) { const h = $('sting'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); }
     if (e.kind === 'found') { const [name, word] = e.s.split('|'), f = $('found'); text($('foundName'), name); text($('foundWord'), word); f.hidden = true; void f.offsetWidth; f.hidden = false; clearTimeout(this.gone); this.gone = window.setTimeout(() => { f.hidden = true; }, 5000); }
+    if (e.kind === 'raid') this.alarm(e.n, e.s);
     if (e.kind === 'slept') fall('Morning', e.s, 1.6);
     if (e.kind === 'note' || e.kind === 'job') { this.note(e.s); this.placeT = 0; }
     if (e.kind === 'coin' && e.s) this.note(e.s);
@@ -56,6 +61,7 @@ export class Hud {
   frame(k: number, dt: number, key: string, strike = 'F') {
     const w = this.world, me = w.players[0], s = this.view.shot;
     if ((this.noteT -= dt) < 0) $('note').classList.remove('on');
+    const R = w.raid, al = $('alarm'); if (R.stage !== 'none') { if (al.hidden) this.alarm(1, ''); const c = TOWNS[R.town], near = Math.hypot(me.x - c.x, me.z - c.z) < 120, n = R.marks.filter((q) => q.left > 0).length, up = w.bandits.filter((b) => b.camp === RIDERS && !b.dead && !b.inside).length; text($('alarmText'), R.stage === 'warn' ? `Riders reach ${c.name} in ${Math.ceil(R.t)}` : R.stage === 'out' ? `${up} riding for ${near ? 'camp' : 'home'}` : near ? `${up} riders, ${n} of ${R.marks.length} safe` : `Riders in ${c.name}`); } else if (!al.hidden && (this.alarmT > 1e6 || (this.alarmT -= dt) < 0)) al.hidden = true; al.classList.toggle('low', w.cry.on || me.stocks > 0);
     const o = $('offer'); o.hidden = !me.offer; if (me.offer) { text($('offerK'), key); text($('offerT'), me.offer.bad ? `Hold to ${me.offer.text[0].toLowerCase()}${me.offer.text.slice(1)}` : me.offer.text); o.classList.toggle('bad', !!me.offer.bad); o.style.setProperty('--held', `${me.offer.bad ? Math.min(100, (me.hold / HOLD) * 100) : 0}%`); }
     const hurt = me.hp < WHOLE && !me.dead; $('health').hidden = !hurt; if (hurt) { $('healthBar').style.transform = `scaleX(${Math.max(0, me.hp / WHOLE)})`; $('health').classList.toggle('low', me.hp < 3.5); }
     // A dot for where a shot from the hip goes, and a cross that closes in while you aim.
