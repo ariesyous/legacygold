@@ -6,6 +6,7 @@ export function note(w: World, kind: World['events'][number]['kind'], at: { x: n
 export function say(w: World, p: Person, s: string, loud = false) { p.said = s; p.sayT = 1.5 + s.length * 0.055; note(w, loud ? 'shout' : 'say', p, 1, s); }
 
 const HELLO: Record<Trade, string[]> = {
+guard: ['Move along.', 'Nothing to see here.'], driver: ['Mind the wheels.', 'It is only turnips. Heavy ones.'],
   fence: ['You did not see me, and I did not see you.', 'Full price for anything from across the river.', 'I buy. I do not ask.', 'Heavy sack? I can help with that.'],
   digger: ['Mind my pans.', 'Any luck? No, me neither.', 'Found a speck. Only a speck.', 'Dig, sleep, dig.', 'You have clean boots. New, are you?'],
   merchant: ['Fresh in, barely stolen.', 'Finest onions this side of the creek.', 'You look like a buyer.', 'Look with your eyes, friend.'],
@@ -48,6 +49,10 @@ const LINES = {
   broken: ['They are dead! Run!', 'I never liked this job!', 'Every man for himself!'], duel: ['Anybody? One shot each, for money.', 'You look quick. Are you?', 'I have been in this square an hour.', 'Stand over there and draw. That is all it is.'], early: ['Before the bell? For shame.', 'I heard no bell. Did you hear a bell?'], coward: ['Very wise.', 'Mind the step.'], won: ['Quick, but not today.', 'Fetch them a doctor. And a drink.'], tied: ['We are both terrible at this.', 'Let us say no more about it.'],
   purse: ['Your purse or your neck.', 'Road tax, friend. Off with the purse.', 'Stop there. Hands. Purse.'], paid: ['Pleasure. Mind how you go.', 'Same time next week?', 'Honest folk. I nearly weep.'], broke: ['Nothing? Not a penny? Go home.', 'I should give you something.'], after: ['After them!', 'Oi! That was rude!', 'Get the horses!'],
   help: ['Help! Thieves!', 'Take the turnips! Not the purse!', 'Somebody! Anybody!'], saved: ['Bless that hat!', 'I thought I was finished!'], thanks: ['For your trouble. And your aim.', 'Take this. I insist.'], robbed: ['Every penny! Gone!', 'That was my rent!'],
+  blast: ['What in heaven was that?', 'The strongroom! They have blown the strongroom!', 'Powder! Somebody fetch everybody!'],
+  wagon: ['Away from the gold!', 'Shoot for the hat!', 'Close up! Keep them off the box!', 'You picked the wrong wagon!'],
+  driver: ['Take it! I only drive it!', 'They do not pay me enough for this.', 'It is not my gold!'],
+  keg: ['Keep it dry, and keep it away from me.', 'Count to seven. Count quickly.', 'You did not get that here.'],
   freeze: ['Easy! Easy!', 'Mind where you point that.', 'What? What did I do?', 'Is that loaded?'], robbed0: ['You cannot be serious.', 'Here? In daylight?', 'All right. All right!', 'Do not do anything sudden.'],
   meek: ['Take it! Just take it!', 'It is only money. Here.', 'My hands are up! Look!', 'Anything you like!'], all: ['That is all I have!', 'There is no more!'], bare_: ['That is the whole till!', 'You have cleaned me out!'],
   refuse: ['No.', 'I have been robbed by better.', 'You will not shoot me. Not for this.', 'Work for it, like the rest of us.'], reach: ['Well, if that is how it is...', 'One moment. It is in my coat.'], stand: ['Out of my shop!', 'Not today! Not again!', 'I was in the war, you know!'],

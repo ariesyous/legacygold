@@ -4,7 +4,7 @@ import { wanted, worth } from '../sim/boss';
 import { fine } from '../sim/crime';
 import { after, cold, days, DOORS, seals } from '../sim/law';
 import { open } from '../sim/bodies';
-import { CALLED, ROB } from '../sim/feel';
+import { BREAK, CALLED, HEIST, ROB, WAGON } from '../sim/feel';
 import { coming, gunOf, ramming, WHOLE } from '../sim/fight';
 import { left } from './wheel';
 import { SIGNS } from '../sim/country';
@@ -26,7 +26,7 @@ const AFTER = ['', 'Hue and cry', "The reeve's men", 'A posse', 'Bounty hunters'
 const CAMP = ['Crow Hollow', 'Burnt Oak', '', 'Wolf Crown', 'Magpie Wood'];
 const keeps = (p: { x: number; z: number }) => (townOf(p.x, p.z) ? 'The watch keeps' : 'The reeve keeps');
 const watch = (w: World) => w.cry.town === 1;
-const hunting = (w: World) => { const n = seals(w) > 2 ? after(w) : w.cry.voices; return n === 1 ? 'one' : String(n); };
+const hunting = (w: World) => { const n = seals(w) > 2 ? after(w) : w.cry.voices + w.law.filter((o) => o.trade === 'guard' && o.mode === 'chase' && !o.inside && !o.dead).length; return n === 1 ? 'one' : String(n); };
 
 /** Words on top of the picture: where you are, what you could do, what people are saying, and how much trouble you are in. */
 export class Hud {
@@ -48,8 +48,11 @@ export class Hud {
   private duel() { const D = this.world.duel, on = (D.stage === 'stand' || D.stage === 'draw') && D.who === this.world.players[0].id, e = $('duel'); e.hidden = !on; if (!on) return; const go = D.stage === 'draw'; e.classList.toggle('go', go); text($('duelName'), go ? 'Draw!' : 'Wait for the bell'); text($('duelText'), go ? 'Aim, and fire' : `${pence(D.stake)} each. Hands off your gun`); }
   /** How close somebody is to giving in. */
   private fear(me: World['players'][number]) {
-    const f = me.mark ? this.world.folk.find((q) => q.id === me.mark) : undefined, e = $('fear'); e.hidden = !f || f.mode !== 'yield' || !f.stage; if (!f || e.hidden) return; const wild = f.nerve === 3 && f.fear < 1;
-    text($('fearT'), wild ? 'Going for a weapon!' : f.stage === 3 ? 'Nothing left' : f.fear >= 1 ? 'Handing it over' : f.nerve === 2 ? 'Not convinced' : 'Losing their nerve'); e.classList.toggle('bad', wild); $('fearBar').style.transform = `scaleX(${Math.min(1, f.fear)})`;
+    const f = me.mark ? this.world.folk.find((q) => q.id === me.mark) : undefined, e = $('fear'), box = me.act === 'load', lock = me.door > 0 && me.act === 'pick'; e.hidden = !(f?.mode === 'yield' && f.stage) && !lock && !box; if (e.hidden) return; let bad = false, full = 0, says = '';
+    if (lock) { full = me.noise; bad = full > 0.5; says = `Lock ${Math.floor((me.work / BREAK.secs) * 100)}% done. ${full < BREAK.deaf ? 'Quiet so far' : bad ? 'Far too loud!' : 'Getting loud'}`; }
+    else if (box) { full = me.work / (me.offer?.use === 'crate' ? WAGON.secs : HEIST.each); says = 'Heaving it out'; }
+    else if (f) { bad = f.nerve === 3 && f.fear < 1; full = f.fear; says = bad ? 'Going for a weapon!' : f.stage === 3 ? 'Nothing left' : f.fear >= 1 ? 'Handing it over' : f.nerve === 2 ? 'Not convinced' : 'Losing their nerve'; }
+    text($('fearT'), says); e.classList.toggle('bad', bad); $('fearBar').style.transform = `scaleX(${Math.min(1, full)})`;
   }
   note(s: string) { text($('note'), s); $('note').classList.add('on'); this.noteT = 2.4; }
   happen(e: Ev) {
@@ -114,6 +117,6 @@ export class Hud {
       $('cryBar').style.transform = `scaleX(${me.held > 0 ? me.held : away ? 1 - c.lost / cold(w) : 1})`;
     }
     cry.classList.toggle('held', me.held > 0); cry.classList.toggle('away', c.lost > 1 && me.stocks <= 0);
-    if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); const here = townOf(me.x, me.z), there = me.price[1 - here]; const owing = me.price[here] ? `${pence(me.price[here])} on your head${there ? ', and more across the river' : ''}` : there ? `${pence(there)} on your head in ${TOWNS[1 - here].name}` : '', says = [me.masked ? 'Masked' : '', owing].filter(Boolean).join('. '); $('maskB').setAttribute('aria-pressed', String(me.masked)); $('sackT').hidden = !me.sack.length; text($('sackT'), `Sack: ${me.sack.length} of ${ROB.sack}`); $('price').hidden = !says; text($('price'), says); const j = me.jobs[me.jobs.length - 1]; $('task').hidden = !j; if (j) text($('task'), `${brief(w, me, j)}${me.jobs.length > 1 ? `, and ${me.jobs.length - 1} more` : ''}`); }
+    if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); const here = townOf(me.x, me.z), there = me.price[1 - here]; const owing = me.price[here] ? `${pence(me.price[here])} on your head${there ? ', and more across the river' : ''}` : there ? `${pence(there)} on your head in ${TOWNS[1 - here].name}` : '', says = [me.masked ? 'Masked' : '', owing].filter(Boolean).join('. '); $('maskB').setAttribute('aria-pressed', String(me.masked)); $('sackT').hidden = !me.sack.length && !me.keg; text($('sackT'), [me.sack.length ? `Sack: ${me.sack.length} of ${ROB.sack}` : '', me.keg ? 'Powder keg' : ''].filter(Boolean).join(', ')); $('price').hidden = !says; text($('price'), says); const j = me.jobs[me.jobs.length - 1]; $('task').hidden = !j; if (j) text($('task'), `${brief(w, me, j)}${me.jobs.length > 1 ? `, and ${me.jobs.length - 1} more` : ''}`); }
   }
 }

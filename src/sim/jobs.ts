@@ -1,6 +1,7 @@
 /** Work. Each morning a few people want something done, and whoever listens can have it. Nobody has to. */
 import { ahead, apart, lying } from './bodies';
 import { GLADES } from './country';
+import { posting } from './wagon';
 import { nextRandom, pick, range } from './rng';
 import { note, say } from './say';
 import { FIRST, homeOf } from './folk';
@@ -33,7 +34,7 @@ const left = (w: World, j: Job) => (w.quiet[j.to] > 0 ? 0 : w.bandits.filter((b)
 const pence = (n: number) => `${n} ${n === 1 ? 'penny' : 'pence'}`;
 
 /** A new day: yesterday's offers are gone, and five people in each town want something. */
-export function newDay(w: World) { w.day++; w.risen = true; w.jobs = []; purses(w); drawUp(w, 0); drawUp(w, 1); }
+export function newDay(w: World) { w.day++; w.risen = true; w.jobs = []; purses(w); drawUp(w, 0); drawUp(w, 1); posting(w); }
 export function drawUp(w: World, town: number) {
   const busy = new Set(w.players.flatMap((p) => p.jobs.map((j) => j.from)));
   const list = w.folk.filter((f) => !f.dead && homeOf(f) === town && !yonder(f) && !travels(f) && f.trade !== 'fence'), kinds: JobKind[] = ['parcel', 'bounty', 'lost', 'venison', 'debt'];

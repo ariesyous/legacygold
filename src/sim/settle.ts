@@ -7,6 +7,7 @@ import { eastHorses } from './horse';
 import { drawUp } from './jobs';
 import { NUGGETS } from './town';
 import type { World } from './types';
+import { makeCrew } from './wagon';
 import { eastDeer } from './wild';
 
 /** The riders and their horses, and guns for those who carry them. Done the same way. */
@@ -17,6 +18,8 @@ export function settleGang(w: World) {
 export function settleBosses(w: World) { const was = w.rng; w.rng = (w.seed ^ 0x19d3a6e5) | 0; makeBosses(w); w.rng = was; }
 /** And the two who buy what nobody else will. */
 export function settleFences(w: World) { const was = w.rng; w.rng = (w.seed ^ 0x3c6ef35f) | 0; fenceFolk(w); w.rng = was; }
+/** The wagon, its driver, and the people paid to ride beside it. */
+export function settleWagon(w: World) { const was = w.rng; w.rng = (w.seed ^ 0x6a09e667) | 0; makeCrew(w); w.rng = was; }
 export const troubles = (w: World) => ({ road: TROUBLE.firstRoad, raid: TROUBLE.firstRaid[0] + ((w.seed >>> 0) % 97) / 97 * (TROUBLE.firstRaid[1] - TROUBLE.firstRaid[0]) });
 
 export function settleEast(w: World) {

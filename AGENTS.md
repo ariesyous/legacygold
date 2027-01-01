@@ -34,6 +34,8 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/law.ts` | The five seals, who is sent for each, searching, and the price on your head |
 | `src/sim/rob.ts` | Holding people up: who is frightened, how much, and what they do about it. Also the mask going on and off |
 | `src/sim/loot.ts` | Goods, tills, what shops remember, and the two fences |
+| `src/sim/heist.ts` | Locks after dark, powder, and the two strongrooms |
+| `src/sim/wagon.ts` | The gold wagon, its driver and its guards |
 | `src/sim/feel.ts` | Every number that decides how weapons, counters, rolls, zoom and slow motion feel |
 | `src/sim/hero.ts` | What a player can do |
 | `src/sim/fight.ts` | Blades, bows, guns, counters, wounds, dying, and the next stranger |
@@ -66,7 +68,7 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 - `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
 - `players` is a list. Never assume there is only one inside `src/sim`.
 
-**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, `joined` carries 4 over to 5, `posted` carries 5 over to 6, and `crooked` carries 6 over to 7. `tests/save3.json` to `tests/save6.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
+**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, `joined` carries 4 over to 5, `posted` carries 5 over to 6, `crooked` carries 6 over to 7, and `barred` carries 7 over to 8. `tests/save3.json` to `tests/save7.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
 
 **There are two towns.** `TOWNS` lists them, and town 0 is Cutpurse Creek. `STOCKS`, `DOORS`, `price` and `faces` have one entry for each, `homeOf(f)` says where somebody belongs, and `w.cry.town` says whose chase it is. Never measure "in town" from the middle of the map: ask `outOf`. The cast is in one list, so new people go at the end, and `FIRST` + index is their id.
 
@@ -87,6 +89,10 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 **A duel** belongs to one player, `w.duel.who`. While `facing`, `paces` filters what they may do, only the two of them can be hit, `wound` hands losing to `beaten` so that nobody dies of it, and nobody else complains about the guns. The stranger is camp 6, `DUEL`, and most things that go through `w.bandits` should skip them.
 
 **Holding somebody up** puts them in mode `yield`, with `chat` as the robber and `p.mark` pointing back. `stage` is 0 until `demand`, so aiming alone is no crime. Every way out goes through `loosen`, `brawl` or `lower`, and nobody may be left in `yield` or `stand`. `TILLS` has one entry for everybody with something worth taking, and `w.shops` runs beside it: add to the end. Fences are `trade` `fence`. They see nothing, tell nobody and are never given work.
+
+**Nobody goes inside.** A lock or a strongroom is a place to stand and a picture of a door. `LOCKS` is worked out from `BUILDINGS`, and `w.locks` runs beside it, so changing which kinds of door have something `BEHIND` them changes the save. `mended` passes time for both, and `morning` calls it for the night. The blast never takes anybody below 1, except whoever lit it and stayed.
+
+**The gold wagon** is four officers of trade `guard` and a `driver`, at the end of `w.law`, with their horses, owned by `ESCORT`, at the end of `w.horses`. They are not the law's: `muster`, `recall` and `hush` leave them alone, and with nobody to chase they are in mode `escort`. `calm` is false while it is rolling, so no raid starts. Every trip must end in `clearWagon`, whoever is dead. After changing it, check that trips left alone arrive from both ends, and that an attack can go either way.
 
 **A mask only hides a name.** Seals and chases are the same with it on. `charge` puts the price in `cry.hid` while `cry.known` is false. `named` moves it to the real price, and `hush('away')` drops it. Anything new that costs the player must go through `charge`.
 

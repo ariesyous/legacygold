@@ -38,6 +38,12 @@ export class Sparks {
         // The pan flashes as well, right by the eye.
         for (let i = 0; i < 3; i++) this.add(SMOKE, [1, 1, 1], x - dx * reach * 0.8, q + 0.1, z - dz * reach * 0.8, [r(0.4), 0.9, r(0.4)], 0.9, 0.07, { grow: 0.35 }); break;
       }
+      case 'fuse': for (let i = 0; i < 9; i++) this.add(GLOW, i % 3 ? FIRE : PALE, e.x, y + 0.85, e.z, [r(1.6), 1.2 + Math.random() * 1.8, r(1.6)], 0.16 + Math.random() * 0.24, 0.022, { fall: 7 }); this.light(e.x, y + 0.9, e.z, 0.5, 0.3); this.add(SMOKE, [1, 1, 1], e.x, y + 0.9, e.z, [r(0.3), 0.8, r(0.3)], 1, 0.06, { grow: 0.25 }); break;
+      case 'blast': {
+        this.light(e.x, y + 1.4, e.z, 3.2, 0.5); for (let i = 0; i < 4; i++) this.add(GLOW, i ? FIRE : PALE, e.x + r(0.6), y + 1 + r(0.5), e.z + r(0.6), [0, 0, 0], 0.12 + i * 0.03, 0.9 + Math.random() * 0.6);
+        for (let i = 0; i < 46; i++) { const a = Math.random() * 6.28, s = 2 + Math.random() * 8; this.add(SMOKE, [1, 1, 1], e.x, y + 0.9, e.z, [Math.sin(a) * s, 0.8 + Math.random() * 4, Math.cos(a) * s], 1.4 + Math.random() * 2, 0.16, { grow: 0.5 + Math.random() * 0.4 }); }
+        for (let i = 0; i < 34; i++) this.add(BIT, DUST, e.x, y + 1, e.z, [r(8), 3 + Math.random() * 7, r(8)], 3 + Math.random() * 3, 0.04 + Math.random() * 0.06); for (let i = 0; i < 26; i++) this.add(GLOW, FIRE, e.x, y + 1, e.z, [r(9), 2 + Math.random() * 7, r(9)], 0.3 + Math.random() * 0.5, 0.035, { fall: 9 }); break;
+      }
       case 'cut': case 'slain': for (let i = 0; i < (e.kind === 'slain' ? 16 : 9); i++) { const s = Math.random() * 3.4; this.add(BIT, BLOOD, e.x + r(0.12), y + 1.15 + r(0.2), e.z + r(0.12), [sx * s + r(1.1), 1 + Math.random() * 2, sz * s + r(1.1)], 1 + Math.random() * 1.4, 0.025 + Math.random() * 0.035); }
         // The dead leave a mark on the ground that stays a while.
         if (e.kind === 'slain') for (let i = 0; i < 14; i++) { const a = Math.random() * 6.28, d = Math.random() * 0.75; this.add(BIT, BLOOD, e.x + Math.sin(a) * d, y + 0.5, e.z + Math.cos(a) * d, [0, 0, 0], 26 + Math.random() * 14, 0.06 + Math.random() * 0.07); } break;

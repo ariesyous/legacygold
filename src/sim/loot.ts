@@ -1,6 +1,6 @@
 /** Things worth stealing: what each shop has, what it remembers, and who buys without asking. */
 import { apart } from './bodies';
-import { ROB } from './feel';
+import { HEIST, ROB } from './feel';
 import { FIRST } from './folk';
 import { nextRandom, pick, range } from './rng';
 import { note, say } from './say';
@@ -61,7 +61,7 @@ export const worthOf = (p: Player, town: number) => p.sack.reduce((n, g) => n + 
 const things = (n: number) => (n === 1 ? '1 thing' : `${n} things`);
 export function fencing(w: World, p: Player): Player['offer'] {
   const f = w.folk.find((q) => isFence(q) && !q.dead && !q.inside && q.mode === 'live' && apart(p, q) < 2.2); if (!f || w.cry.on) return null;
-  return p.sack.length ? { use: 'fence', to: f.id, text: `Sell ${things(p.sack.length)}, ${worthOf(p, side(f))} pence` } : null;
+  return p.sack.length ? { use: 'fence', to: f.id, text: `Sell ${things(p.sack.length)}, ${worthOf(p, side(f))} pence` } : p.keg ? null : p.purse >= HEIST.keg ? { use: 'powder', to: f.id, text: `Buy a keg of powder, ${HEIST.keg} pence` } : { use: 'info', to: 0, text: `A keg of powder is ${HEIST.keg} pence` };
 }
 export function sellUp(w: World, p: Player, id: number) {
   const f = w.folk.find((q) => q.id === id); if (!f || !p.sack.length) return; const n = worthOf(p, side(f)), near = p.sack.filter((g) => g.town === side(f)).length;

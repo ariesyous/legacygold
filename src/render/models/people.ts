@@ -66,6 +66,8 @@ export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
       case 'carter': return { tunic: 0x6b5a4a, hat: 'brim', hatC: 0x5f5244, skirt: 'coat', skirtC: 0x57606a, scarf: 0x9a5a40, stout: 1.14 };
       case 'courier': return { tunic: 0x7a3f38, legs: 0x4a4038, hat: 'cap', hatC: 0x2f4a56, skirt: 'coat', skirtC: 0x2f4a56, cape: 0x2f4a56, scarf: 0xc4b89e };
       case 'fence': return { tunic: from([0x4a3f52, 0x3f4a46], 7), hat: 'hood', hatC: from([0x2f2c38, 0x38322c], 8), cape: 0x2f2c38, skirt: 'robe', skirtC: from([0x3a3644, 0x463c34], 9), scarf: 0x7a4a5c, stout: 1.12, arms: ['pistol'] };
+      case 'guard': return { tunic: 0x5b4468, legs: 0x3a3a44, hat: 'helm', hatC: 0x8a929e, cape: 0x3a2f4a, skirt: 'coat', skirtC: 0x4a3a58, scarf: 0xc8bca2, stout: 1.08, beard: r(8) > 0.5 };
+      case 'driver': return { tunic: 0x6f5a44, hat: 'brim', hatC: 0x5a4636, skirt: 'coat', skirtC: 0x54443a, scarf: 0x5b4468, stout: 1.16, beard: true };
       case 'drover': return { tunic: 0x7a6a50, hat: 'brim', hatC: 0x7d6648, skirt: 'coat', skirtC: 0x5d4b3a, tool: 'fork', scarf: from([0x8a4a36, 0x4d6a5c], 7), beard: r(8) > 0.6 };
     }
   })();
@@ -237,6 +239,8 @@ export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift 
     case 'talk': { const g = Math.floor(beat / 3) % 5; if (!long) { set(ARM_R, [-0.5, -0.7, -0.15, -0.55, -0.1][g], 0, [0.15, 0.3, 0.1, 0.2, 0.1][g]); set(FORE_R, [-1.3, -0.9, -0.3, -1.5, -0.2][g]); } set(ARM_L, [-0.1, -0.5, -0.4, -0.1, -0.6][g], 0, -0.15); set(FORE_L, [-0.3, -1, -1.2, -0.3, -1.3][g]); set(HEAD, 0.02 + odd * 0.05, [0, 0.12, 0, -0.12, 0.05][g]); break; }
     case 'hands': { const s = odd * 0.06; set(ARM_L, -2.75 + s, 0, -0.42); set(ARM_R, -2.75 - s, 0, 0.42); set(FORE_L, -0.35); set(FORE_R, -0.35); set(TORSO, -0.05); set(HEAD, 0.12, odd * 0.05); set(LEG_L, 0.04, 0, -0.07); set(LEG_R, 0.04, 0, 0.07); break; }
     case 'reach': { const k = Math.min(1, t / 0.5); set(ARM_L, -1.5, 0, -0.3); set(FORE_L, -0.5); set(ARM_R, -0.35 * k, -0.5 * k, -0.25 * k); set(FORE_R, -1.9 * k, 0, -0.5 * k); set(TORSO, 0.16 * k, -0.35 * k); set(HEAD, 0, 0.3 * k); break; }
+    case 'pick': { const j = Math.floor(t * 9) % 5; set(HIPS, 0.2); set(TORSO, 0.45); set(HEAD, 0.1, j > 3 ? 0.5 : 0); legs(-1.3, 1.9, 0.1); set(LEG_R, 0.1); set(SHIN_R, 1.5); set(ARM_L, -1.15, 0.25, 0.1); set(FORE_L, -0.5); set(ARM_R, -1.15 + (j % 2) * 0.06, -0.25, -0.1); set(FORE_R, -0.5, (j % 3) * 0.12); y -= 0.36; break; }
+    case 'load': { const u = (t % 1.5) / 1.5, k = u < 0.5 ? u * 2 : 2 - u * 2, q = Math.round(k * 4) / 4; set(TORSO, 0.2 + q * 0.6); set(HIPS, q * 0.25); set(HEAD, -0.1); set(ARM_L, -1.1 + q * 0.2, 0, 0.12); set(ARM_R, -1.1 + q * 0.2, 0, -0.12); set(FORE_L, -1 + q * 0.7); set(FORE_R, -1 + q * 0.7); legs(-0.5 * q, 0.7 * q, 0.1); y -= q * 0.1; break; }
     case 'cry': { set(ARM_L, -2.1, 0.5, -0.2); set(FORE_L, -1.6); if (!long) { set(ARM_R, -2.5 + odd * 0.35, 0, 0.25); set(FORE_R, -0.25); } set(TORSO, -0.08 + odd * 0.05); set(HEAD, -0.15); break; }
     case 'swing': {
       const u = (t / 1.2) % 1, k = u < 0.34 ? u / 0.34 : u < 0.45 ? 1 - (u - 0.34) / 0.11 : 0, light = l.tool === 'hammer' || !l.tool || l.tool === 'basket' ? 0.72 : 1; // Up slowly, down at once.

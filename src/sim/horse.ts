@@ -65,7 +65,7 @@ export function whistle(w: World, p: Player) {
 export function idle(w: World, h: Horse) {
   if (h.rider) return; const you = w.players.find((p) => p.id === h.owner);
   if (h.mode === 'come' && you) { const d = apart(h, you); if (driveTo(w, h, you.x, you.z, d > 18 ? 9 : d > 8 ? 4.6 : 2.2, 2.3) || h.wayT > 5) { h.mode = 'wait'; h.way = []; } return; }
-  drive(w, h, 0, 0, 0); if (h.id >= 530) return; // The gang see to their own.
+  drive(w, h, 0, 0, 0); if (h.id >= 530) return; // The gang and the wagon see to their own.
   // Somebody else's horse finds its own way home once nobody is looking.
   if (!you && Math.hypot(h.x - h.hx, h.z - h.hz) > 4 && w.players.every((p) => apart(p, h) > 70 && Math.hypot(p.x - h.hx, p.z - h.hz) > 45)) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; }
 }

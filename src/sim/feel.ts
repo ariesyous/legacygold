@@ -45,10 +45,10 @@ export const WANTED = {
   /** How many of each are sent, and how many of anybody can be after you at once. */ posse: [0, 0, 0, 4, 0, 0], hunter: [0, 0, 0, 0, 4, 0], rider: [0, 0, 0, 0, 0, 6], dogs: [0, 0, 0, 0, 2, 0], most: 10,
   /** Seconds before the first of them set out, and between those who take the place of the dead. */ first: 3, again: 20, /** And how many come each time. */ few: 2,
 };
-/** Pence on your head for each thing. */ export const PRICE_OF: Record<string, number> = { thief: 3, brute: 2, blood: 5, folk: 15, law: 25, rider: 40, rob: 6 };
+/** Pence on your head for each thing. */ export const PRICE_OF: Record<string, number> = { thief: 3, brute: 2, blood: 5, folk: 15, law: 25, rider: 40, rob: 6, break: 5, wagon: 15 };
 /** Below the first, nobody troubles to know your face. Above the second, hunters do. The third is a face that brings a posse at once. */ export const NOTED = { face: 15, hunted: 40, feared: 60 };
 /** What the law can do. `wait` is between shots, and `off` is how far they stray in radians. */
-export const LAWMEN = { posse: { hp: 7, harm: 2.2 }, hunter: { hp: 7, harm: 2 }, rider: { hp: 10, harm: 2.4 }, gun: { pistol: { harm: 1.5, show: 0.8, wait: [3, 4.8], off: 0.07, far: 24 }, long: { harm: 2.4, show: 1.15, wait: [4.4, 6.6], off: 0.05, far: 34 } }, dog: { hp: 3, harm: 0.8, pace: 7.4, wait: 1.5 } };
+export const LAWMEN = { guard: { hp: 9, harm: 3 }, driver: { hp: 5, harm: 1 }, posse: { hp: 7, harm: 2.2 }, hunter: { hp: 7, harm: 2 }, rider: { hp: 10, harm: 2.4 }, gun: { pistol: { harm: 1.5, show: 0.8, wait: [3, 4.8], off: 0.07, far: 24 }, long: { harm: 2.4, show: 1.15, wait: [4.4, 6.6], off: 0.05, far: 34 } }, dog: { hp: 3, harm: 0.8, pace: 7.4, wait: 1.5 } };
 /** How slow the world goes with the wheel open, and for how long and how slow on a counter or the last of a gang. */
 export const SLOW = { wheel: 0.18, kill: 0.5, rate: 0.26, duel: 0.3 };
 /** How often trouble comes without being looked for, in seconds. A day is 480. `first` is for the first raid and the first fight on the road. */
@@ -70,3 +70,10 @@ export const DUELS = { from: 10, until: 15.5, stake: [15, 40], bell: [3.4, 7.2],
 export const WHOLE_CREW = 8;
 /** Holding people up. `far` is how near you have to be, and `ride` how near to somebody on a horse. `fear` is how much of their courage goes each second, by what you are holding, and `bang` is what a shot takes at once. `reach` is how long they are seen going for a weapon, `each` is between one thing handed over and the next, `breath` is before they dare to shout, and `grace` is how long you can look away. `brave` is how likely each sort is to be trouble. A shop is `shut` and then `wary` for so many seconds, and has `less` to take. A mask put on within `near` metres of somebody fools them for none of the next `knew` seconds. */
 export const ROB = { far: 8, ride: 15, fear: { gun: 0.62, bow: 0.48, blade: 0.38 }, bang: 0.45, reach: 1.25, each: 0.95, breath: 2.6, grace: 0.55, brave: { bold: 0.5, wary: 0.6, rest: 0.05 }, stand: 16, knife: 1.5, shut: 480, wary: 2400, less: 0.5, local: 0.6, sack: 6, near: 14, knew: 90, veil: { ask: 1.2, act: 9 } };
+
+/** Working a lock after dark. Noise runs from 0 to 1: `rate` is what the work makes each second, `hooves` and `boots` are what you bring with you, `hush` and `fade` are how fast each dies away, and above `deaf` somebody may wake, with odds of `wake` a second. */
+export const BREAK = { secs: 5, rate: 0.085, deaf: 0.26, wake: 0.55, fade: 0.11, hush: 0.2, hooves: 0.8, boots: 0.55, two: 0.4, again: 1440, room: 6 };
+/** A strongroom: how many bars, what each is worth, seconds to lift one, and before it is full again. `open` is how long before it is boarded up, and `reach` and `harm` are for the blast. `kills` is what it counts as, which is three seals. */
+export const HEIST = { bars: 10, pay: 12, each: 1.5, again: 1920, open: 110, fuse: 7, reach: 9, harm: 5, kills: 2, price: 20, keg: 15 };
+/** The gold wagon: which days, when it sets out, what is in it and how well it is looked after. `see` is how far off they notice a weapon, `warn` is how long they put up with one, `leash` is how far they will be drawn, and `close` is how near one has to be for the driver to feel brave. */
+export const WAGON = { every: 3, first: 2, hour: 10, late: 15, hp: 9, grabs: 5, bag: 20, secs: 1.4, pace: 3.3, bolt: 6, see: 34, warn: 0.7, leash: 95, close: 20, nerve: 1.6, hot: 25, price: 15, trip: 420 };

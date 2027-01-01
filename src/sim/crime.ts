@@ -150,7 +150,7 @@ export function hurt(w: World, o: Person, from: { x: number; z: number }, push: 
 }
 
 /** The mask and the sack are the first things to go. True if there was anything in it. */
-export function stripped(p: Player) { const had = p.sack.length > 0; p.sack = []; p.loot = []; p.masked = p.told = false; p.veiled = p.mark = 0; return had; }
+export function stripped(p: Player) { const had = p.sack.length > 0; p.sack = []; p.loot = []; p.masked = p.told = false; p.keg = p.door = p.work = 0; p.veiled = p.mark = 0; return had; }
 /** Seconds in the stocks: the first time, and after that. */
 export const SENTENCE = [12, 26];
 /** Taken. They empty your purse, and time passes. */

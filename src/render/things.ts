@@ -10,6 +10,8 @@ import { BOSSES } from '../sim/bandits';
 import type { World } from '../sim/types';
 import type { Player } from '../sim/types';
 import { CARTER } from '../sim/horse';
+import { gaping, ROOMS } from '../sim/heist';
+import { rolling, SHAFT, TEAM } from '../sim/wagon';
 import { Geo, Kind } from './geo';
 import { wagon } from './models/props';
 import { T } from './textures';
@@ -17,8 +19,7 @@ import { T } from './textures';
 const MOST = 48;
 /** Beside each law door, against the wall. Nothing solid, because nothing in either town may get in anybody's way that did not before. */
 const BOARDS = DOORS.map(([x, z], i) => { const yaw = (HOUSES[i].face * Math.PI) / 2; return { x: x + Math.cos(yaw) * 1.95 - Math.sin(yaw) * 0.72, z: z - Math.sin(yaw) * 1.95 - Math.cos(yaw) * 0.72, y: footing(x, z), yaw, pitch: 0, roll: 0 }; });
-/** From the middle of the horse to the middle of the cart. */
-const SHAFT = 3.1;
+
 /** A lantern hangs at the left hip, or from the saddle, and is lit when it is needed. */
 export const lampLit = (w: World) => (p: Player) => p.kit.lantern && !p.dead && (w.sky.hour > 17.8 || w.sky.hour < 6.4);
 export const lampAt = (p: Player) => ({ x: p.x - Math.cos(p.facing) * 0.42 + Math.sin(p.facing) * 0.12, z: p.z + Math.sin(p.facing) * 0.42 + Math.cos(p.facing) * 0.12, y: footing(p.x, p.z) + p.up + (p.horse ? 1.55 : 0.82) });
@@ -42,7 +43,13 @@ export class Things {
     // The board by each law door, and one sheet for everybody still at large.
     const board = new Geo(), sheet = new Geo(), oak = { c: 0x6a4e38, t: T.planks }; for (const x of [-0.78, 0.78]) board.pole([x, 0, 0], [x, 1.95, 0], 0.045, { c: 0x5a4030, t: T.beam }); board.box(0, 1.35, 0, 1.6, 1.05, 0.05, oak); board.box(0, 1.93, 0.03, 1.8, 0.07, 0.26, { c: 0x5a4030, t: T.beam });
     sheet.box(0, 0, 0, 0.31, 0.42, 0.012, { c: 0xe4d8ba, t: T.skin }); sheet.box(0, 0.145, 0.01, 0.23, 0.05, 0.008, { c: 0x7a2a26, t: T.skin }); sheet.ball(0, 0.02, 0.008, 0.06, 0.075, 0.012, { c: 0x4a3a30, t: T.skin }, { n: 7 }); sheet.box(0, 0.075, 0.012, 0.15, 0.025, 0.01, { c: 0x2a2226, t: T.skin }); sheet.box(0, -0.13, 0.01, 0.2, 0.03, 0.008, { c: 0x5a4a3c, t: T.skin });
-    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak, cart, board, sheet].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
+    // Powder at a door, what it leaves, and what the town nails over it.
+    const keg = new Geo(), hole = new Geo(), planks = new Geo(), chest = new Geo(), char = { c: 0x17120f, t: T.skin }, stave = { c: 0x7a5a40, t: T.planks };
+    keg.cyl(0, 0, 0, 0.24, 0.3, 0.32, 10, stave); keg.cyl(0, 0.32, 0, 0.3, 0.24, 0.32, 10, stave); for (const y of [0.1, 0.5]) keg.cyl(0, y, 0, 0.305, 0.305, 0.05, 10, iron); keg.pole([0, 0.62, 0], [0.1, 0.86, 0.06], 0.018, { c: 0xd8ccb0, t: T.skin });
+    hole.box(0, 1.05, 0, 1.3, 2.1, 0.05, char); for (const [x, y, a] of [[-0.66, 1.3, 0.14], [0.68, 0.9, -0.1], [-0.5, 2.06, 1.3], [0.4, 2.1, 1.75]]) hole.box(x, y, 0.05, 0.13, 1.1, 0.09, stave, { rz: a }); for (const [x, z, a] of [[-0.9, 0.9, 0.4], [0.7, 1.3, 1.9], [0.1, 1.8, 2.8]]) hole.box(x, 0.05, z, 0.9, 0.07, 0.16, stave, { ry: a }); hole.ball(0, 0.02, 0.9, 1.1, 0.03, 0.8, char, { n: 9, rough: 0.3 });
+    planks.box(0, 1.05, 0, 1.3, 2.1, 0.04, char); for (let i = 0; i < 5; i++) planks.box(0, 0.25 + i * 0.42, 0.06, 1.6, 0.3, 0.05, { c: 0x8a6a4c, t: T.planks }, { rz: [0.05, -0.08, 0.1, -0.04, 0.07][i] });
+    chest.box(0, 0, 0, 0.9, 0.5, 0.6, { c: 0x4a3a34, t: T.planks }); for (const x of [-0.34, 0, 0.34]) chest.box(x, 0, 0, 0.07, 0.53, 0.63, iron); chest.box(0, 0.06, 0.31, 0.16, 0.18, 0.04, iron);
+    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak, cart, board, sheet, keg, hole, planks, chest].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
     this.at = this.meshes.map((m) => { const a = new Float32Array(MOST * 16); m.thinInstanceSetBuffer('matrix', a, 16, false); return a; });
   }
   /** `k` is how far we are between the last step and this one. */
@@ -70,12 +77,17 @@ export class Things {
     lay(7, [...w.packs, ...(w.stash ? [stashAt(w.stash)] : []), ...w.players.flatMap((p) => p.jobs.filter((j) => j.kind === 'lost' && !j.got).map(lostAt))].map((q) => ({ x: q.x, y: ground(q.x, q.z), z: q.z, yaw: q.x * 3, pitch: 0, roll: 0, k: 1 })).concat(hump));
     lay(8, w.players.filter(lampLit(w)).map((p) => ({ ...lampAt(p), yaw: p.facing, pitch: 0, roll: 0 })));
     lay(11, BOARDS); lay(12, BOARDS.flatMap((q) => w.bandits.filter((b) => BOSSES[b.id]).map((b, i) => ({ b, i })).filter(({ b }) => !b.dead && !b.inside).map(({ i }) => ({ x: q.x + Math.cos(q.yaw) * (i - 1.5) * 0.37 + Math.sin(q.yaw) * 0.035, z: q.z - Math.sin(q.yaw) * (i - 1.5) * 0.37 + Math.cos(q.yaw) * 0.035, y: q.y + 1.36 + (i % 2) * 0.09, yaw: q.yaw, pitch: 0, roll: (i % 3 - 1) * 0.05 }))));
+    const door = (keep: (v: World['vaults'][number]) => boolean, out: number, lift = 0) => ROOMS.filter((_, i) => keep(w.vaults[i])).map((r) => ({ x: r.wx + Math.sin(r.yaw) * out, z: r.wz + Math.cos(r.yaw) * out, y: footing(r.x, r.z) + lift, yaw: r.yaw, pitch: 0, roll: 0 }));
+    lay(13, [...door((v) => v.keg > 0, 0.55, 0.16), ...w.players.filter((p) => p.keg && !p.dead).map((p) => ({ x: p.x - Math.sin(p.facing) * (p.horse ? 0.75 : 0.42), z: p.z - Math.cos(p.facing) * (p.horse ? 0.75 : 0.42), y: footing(p.x, p.z) + p.up + (p.horse ? 1.5 : 0.85), yaw: p.facing, pitch: 0, roll: 0, k: 0.6 }))]); lay(14, door(gaping, 0.1)); lay(15, door((v) => v.back > 0 && !gaping(v), 0.1));
+    const carts: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number }[] = [], slope = (x: number, z: number, yaw: number) => Math.atan2(footing(x + Math.sin(yaw), z + Math.cos(yaw)) - footing(x - Math.sin(yaw), z - Math.cos(yaw)), 2), G = w.wagon;
+    if (rolling(w)) { const q = w.horses.find((o) => o.id === TEAM)!, back = (1 - k) * Math.hypot(q.x - q.px, q.z - q.pz), x = G.x - Math.sin(G.yaw) * back, z = G.z - Math.cos(G.yaw) * back; carts.push({ x, z, y: footing(x, z), yaw: G.yaw, pitch: slope(x, z, G.yaw), roll: 0 }); }
+    lay(16, G.left ? carts.map((c) => ({ ...c, y: c.y + 1.2, yaw: c.yaw + Math.PI })) : []);
     // The cart goes where it is pulled, and cuts the corners.
     const h = w.horses.find((q) => q.id === CARTER); if (h) {
       const x = h.px + (h.x - h.px) * k, z = h.pz + (h.z - h.pz) * k, t = this.tow, far = Math.hypot(x - t.x, z - t.z); if (far > SHAFT + 3) { t.x = x - Math.sin(h.facing) * SHAFT; t.z = z - Math.cos(h.facing) * SHAFT; }
       const yaw = Math.atan2(x - t.x, z - t.z), d = Math.hypot(x - t.x, z - t.z); if (Math.abs(d - SHAFT) > 0.01) { t.x = x - Math.sin(yaw) * SHAFT; t.z = z - Math.cos(yaw) * SHAFT; }
-      const y = footing(t.x, t.z), up = footing(t.x + Math.sin(yaw), t.z + Math.cos(yaw)) - footing(t.x - Math.sin(yaw), t.z - Math.cos(yaw)); lay(10, [{ x: t.x, y, z: t.z, yaw, pitch: Math.atan2(up, 2), roll: 0 }]);
-    }
+      const y = footing(t.x, t.z), up = footing(t.x + Math.sin(yaw), t.z + Math.cos(yaw)) - footing(t.x - Math.sin(yaw), t.z - Math.cos(yaw)); carts.push({ x: t.x, y, z: t.z, yaw, pitch: Math.atan2(up, 2), roll: 0 });
+    } lay(10, carts);
     put(3, w.nuggets.filter((n) => n.back <= 0).map((n) => ({ x: n.x, z: n.z, y: ground(n.x, n.z) + n.y, spin: 0 })));
   }
 }

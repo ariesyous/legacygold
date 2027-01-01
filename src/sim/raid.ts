@@ -14,6 +14,7 @@ import { nextRandom, pick, range } from './rng';
 import { line, note, say } from './say';
 import { COUNTERS, outOf, SPOTS, spotOf, TOWNS, townOf } from './town';
 import { travels } from './travel';
+import { rolling } from './wagon';
 import { type Folk, type Job, type Player, type Raid, type Stash, STEP, type World } from './types';
 
 export const peace = (): Raid => ({ stage: 'none', town: 0, den: 0, t: 0, marks: [], sent: 0, slain: 0, took: 0, saved: 0, helped: [] });
@@ -25,7 +26,7 @@ const campOf = (n: number) => ['Crow Hollow', 'Burnt Oak', 'the road', 'Wolf Cro
 const pence = (n: number) => (n === 1 ? '1 penny' : `${n} pence`);
 export const raided = (w: World) => w.raid.stage !== 'none';
 /** Is this the wrong moment for trouble to come looking? */
-export const calm = (w: World) => !w.cry.on && !raided(w) && !facing(w) && w.holdup.stage === 'none' && !w.hunted.who && !w.players.some((p) => p.dead || p.stocks || p.held) && !w.bandits.some((b) => b.mode === 'chase' && !b.dead && !b.inside);
+export const calm = (w: World) => !w.cry.on && !rolling(w) && !raided(w) && !facing(w) && w.holdup.stage === 'none' && !w.hunted.who && !w.players.some((p) => p.dead || p.stocks || p.held) && !w.bandits.some((b) => b.mode === 'chase' && !b.dead && !b.inside);
 
 /** Ring the bell. False if there is nobody to come. */
 export function sound(w: World, town: number): boolean {

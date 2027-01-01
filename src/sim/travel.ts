@@ -25,7 +25,7 @@ export function saddle(w: World, f: Folk): boolean {
 }
 /** Where to make for next. The carter will not wet the wheels, so it is the bridge or nothing. */
 function mark(f: Folk, h: Horse): [number, number, boolean] {
-  const s = SPOTS[f.spot], east = s.x > 220; if (f.trade === 'carter' && (east ? h.x < ARCH.x + 6 : h.x > ARCH.x - 6)) return [ARCH.x + (east ? 9 : -9), ARCH.z, false]; return [s.x + berth(f), s.z, true];
+  const s = SPOTS[f.spot], east = s.x > 220; if (f.trade === 'carter' && (east ? h.x < ARCH.x + 4 : h.x > ARCH.x - 4)) return [ARCH.x + (east ? 9 : -9), ARCH.z, false]; return [s.x + berth(f), s.z, true];
 }
 /** Somebody with a fast horse and a reason. Or, with `easy`, somebody who has not been given one yet. */
 export function bolt(w: World, f: Folk, easy = false) {
