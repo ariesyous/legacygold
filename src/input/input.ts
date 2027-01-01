@@ -1,11 +1,11 @@
 import { MOUSE } from '../sim/feel';
 import type { InputFrame } from '../sim/types';
 
-type Tap = 'use' | 'hit' | 'fire' | 'shove' | 'whistle' | 'draw' | 'jump' | 'dodge' | 'reload';
-const none = (): Record<Tap, boolean> & { pick?: number } => ({ use: false, hit: false, fire: false, shove: false, whistle: false, draw: false, jump: false, dodge: false, reload: false });
-const TAPS: Record<string, Tap> = { KeyE: 'use', Enter: 'use', KeyF: 'hit', KeyQ: 'shove', KeyH: 'whistle', KeyX: 'draw', Space: 'jump', KeyC: 'dodge', KeyR: 'reload' };
-/** Standard pad: A jump, B melee, X use, Y reload, R1 roll, R2 fire, D-pad up whistle. */
-const PAD: [number, Tap][] = [[0, 'jump'], [1, 'hit'], [2, 'use'], [3, 'reload'], [5, 'dodge'], [7, 'fire'], [12, 'whistle']];
+type Tap = 'use' | 'hit' | 'fire' | 'shove' | 'whistle' | 'draw' | 'jump' | 'dodge' | 'reload' | 'mask';
+const none = (): Record<Tap, boolean> & { pick?: number } => ({ use: false, hit: false, fire: false, shove: false, whistle: false, draw: false, jump: false, dodge: false, reload: false, mask: false });
+const TAPS: Record<string, Tap> = { KeyE: 'use', Enter: 'use', KeyF: 'hit', KeyQ: 'shove', KeyH: 'whistle', KeyX: 'draw', Space: 'jump', KeyC: 'dodge', KeyR: 'reload', KeyV: 'mask' };
+/** Standard pad: A jump, B melee, X use, Y reload, R1 roll, R2 fire, D-pad up whistle, D-pad down mask. */
+const PAD: [number, Tap][] = [[0, 'jump'], [1, 'hit'], [2, 'use'], [3, 'reload'], [5, 'dodge'], [7, 'fire'], [12, 'whistle'], [13, 'mask']];
 /** Held for less than this, the wheel button only puts things away. */
 const TAPPED = 170, KEEP = 'legacy-gold-mouse';
 

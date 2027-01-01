@@ -4,7 +4,7 @@ import { wanted, worth } from '../sim/boss';
 import { fine } from '../sim/crime';
 import { after, cold, days, DOORS, seals } from '../sim/law';
 import { open } from '../sim/bodies';
-import { CALLED } from '../sim/feel';
+import { CALLED, ROB } from '../sim/feel';
 import { coming, gunOf, ramming, WHOLE } from '../sim/fight';
 import { left } from './wheel';
 import { SIGNS } from '../sim/country';
@@ -46,6 +46,11 @@ export class Hud {
   }
   /** The two words that matter in a duel. */
   private duel() { const D = this.world.duel, on = (D.stage === 'stand' || D.stage === 'draw') && D.who === this.world.players[0].id, e = $('duel'); e.hidden = !on; if (!on) return; const go = D.stage === 'draw'; e.classList.toggle('go', go); text($('duelName'), go ? 'Draw!' : 'Wait for the bell'); text($('duelText'), go ? 'Aim, and fire' : `${pence(D.stake)} each. Hands off your gun`); }
+  /** How close somebody is to giving in. */
+  private fear(me: World['players'][number]) {
+    const f = me.mark ? this.world.folk.find((q) => q.id === me.mark) : undefined, e = $('fear'); e.hidden = !f || f.mode !== 'yield' || !f.stage; if (!f || e.hidden) return; const wild = f.nerve === 3 && f.fear < 1;
+    text($('fearT'), wild ? 'Going for a weapon!' : f.stage === 3 ? 'Nothing left' : f.fear >= 1 ? 'Handing it over' : f.nerve === 2 ? 'Not convinced' : 'Losing their nerve'); e.classList.toggle('bad', wild); $('fearBar').style.transform = `scaleX(${Math.min(1, f.fear)})`;
+  }
   note(s: string) { text($('note'), s); $('note').classList.add('on'); this.noteT = 2.4; }
   happen(e: Ev) {
     const c = $('curtain'), fall = (title: string, words: string, secs: number) => { text($('fate'), title); text($('verdict'), words); c.classList.remove('lift'); c.hidden = false; void c.offsetWidth; clearTimeout(this.up); clearTimeout(this.off); this.up = window.setTimeout(() => c.classList.add('lift'), secs * 1000); this.off = window.setTimeout(() => { c.hidden = true; }, secs * 1000 + 1200); };
@@ -61,7 +66,8 @@ export class Hud {
     // What just landed: a tick, a bright one for the head, a red one if that was the end of them, and a pale ring if they will get up again.
     if (e.kind === 'hit' && e.s === String(this.world.players[0].id)) { const t = $('tick'); t.className = ''; void t.offsetWidth; t.className = `on${e.n === 0 ? ' out' : e.n % 2 === 0 ? ' head' : ''}${e.n > 2 ? ' kill' : ''}`; }
     const me = this.world.players[0], owed = me.price[this.world.cry.on ? this.world.cry.town : townOf(me.x, me.z)];
-    if (e.kind === 'away') this.note(owed ? `They have lost you, but there is ${pence(owed)} on your head in ${TOWNS[townOf(me.x, me.z)].name}` : 'They have lost you');
+    if (e.kind === 'mask') this.note(e.s);
+    if (e.kind === 'away') this.note(e.s ? e.s : owed ? `They have lost you, but there is ${pence(owed)} on your head in ${TOWNS[townOf(me.x, me.z)].name}` : 'They have lost you');
     if (e.kind === 'wanted') { const s = $('seals'); s.classList.remove('up'); void s.offsetWidth; s.classList.add('up'); if (SENT[e.n]) this.note(SENT[e.n]); }
     if (e.kind === 'jailed') fall(e.s.startsWith('Handed') ? 'Time served' : 'Taken', `${e.s}.${e.n ? ` ${keeps(me)} your ${pence(e.n)}.` : ''} ${TOWNS[townOf(me.x, me.z)].name} has no more business with you.`, 3);
     if (e.kind === 'free') this.note('Let that be a lesson');
@@ -78,7 +84,7 @@ export class Hud {
     const ammo = far ? `${CALLED[has]} ${me.load > 0 ? 'loading' : left(me, me.arm)}` : has === 'none' ? '' : CALLED[has]; $('arrows').hidden = !ammo; text($('arrows'), ammo); $('load').hidden = !(me.load > 0); if (gun && me.load > 0) $('load').style.setProperty('--p', String(1 - me.load / ramming(me, gun)));
     // Now is the moment to answer a blow.
     const f0 = me.dead || me.horse ? undefined : coming(w, me), now = $('now'), at0 = f0 && s.project([f0.x, footing(f0.x, f0.z) + 2.5, f0.z]); now.hidden = !at0 || at0.d < 0.5; $('hitB').classList.toggle('now', !!f0); if (at0 && !now.hidden) { text(now, strike); now.style.transform = `translate(${Math.round(Math.min(0.92, Math.max(-0.92, at0.x)) * innerWidth / 2 + innerWidth / 2)}px,${Math.round(Math.max(60, (0.5 - at0.y * 0.5) * innerHeight))}px) translate(-50%,-50%)`; }
-    this.duel(); const foe = w.bandits.filter((b) => BOSSES[b.id] && !b.dead && !b.inside && b.mode === 'chase' && Math.hypot(b.x - me.x, b.z - me.z) < 48)[0], bb = $('boss'); bb.hidden = !foe || !!me.dead || !al.hidden || !$('found').hidden; if (foe && !bb.hidden) { text($('bossName'), foe.name); $('bossBar').style.transform = `scaleX(${Math.max(0, foe.hp / stout(foe))})`; }
+    this.fear(me); this.duel(); const foe = w.bandits.filter((b) => BOSSES[b.id] && !b.dead && !b.inside && b.mode === 'chase' && Math.hypot(b.x - me.x, b.z - me.z) < 48)[0], bb = $('boss'); bb.hidden = !foe || !!me.dead || !al.hidden || !$('found').hidden; if (foe && !bb.hidden) { text($('bossName'), foe.name); $('bossBar').style.transform = `scaleX(${Math.max(0, foe.hp / stout(foe))})`; }
     const g = w.graves.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 1.7)?.name ?? ''; if (g !== this.grave) { this.grave = g; if (g) this.note(`Here lies ${g}`); }
     const post = POSTED.find((q) => Math.hypot(q.x - me.x, q.z - me.z) < 3.4)?.text ?? ''; if (post !== this.sign) { this.sign = post; if (post) this.note(post); }
     this.posters(!w.cry.on && !me.dead && !me.horse && w.duel.stage !== 'draw' && DOORS.some(([x, z]) => Math.hypot(me.x - x, me.z - z) < 3.6));
@@ -104,10 +110,10 @@ export class Hud {
     const c = w.cry, cry = $('cry'), n5 = seals(w); $('seals').hidden = !c.on; if (n5 !== this.lit) { this.lit = n5; [...$('seals').children].forEach((e, i) => e.classList.toggle('on', i < n5)); $('seals').setAttribute('aria-label', `Wanted, ${n5} of 5`); } cry.hidden = !(c.on || me.stocks > 0);
     if (me.stocks > 0) { text($('cryName'), 'In the stocks'); text($('cryText'), `Let out in ${Math.ceil(me.stocks)} seconds`); $('cryBar').style.transform = `scaleX(${me.stocks / (me.term || 1)})`; }
     else if (c.on) {
-      text($('cryName'), n5 === 2 && watch(w) ? 'The watch' : AFTER[n5]); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : away ? 'Out of sight. Stay hidden' : `${hunting(w)} after you, ${c.blood > 1 || seals(w) > 2 || !c.voices ? 'and no fine will do' : `fine ${pence(fine(w))}`}`);
+      text($('cryName'), n5 === 2 && watch(w) ? 'The watch' : AFTER[n5]); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : !c.known && !away ? `${hunting(w)} after you. None knows your face` : !c.known ? 'Out of sight. Keep the mask on' : away ? 'Out of sight. Stay hidden' : `${hunting(w)} after you, ${c.blood > 1 || seals(w) > 2 || !c.voices ? 'and no fine will do' : `fine ${pence(fine(w))}`}`);
       $('cryBar').style.transform = `scaleX(${me.held > 0 ? me.held : away ? 1 - c.lost / cold(w) : 1})`;
     }
     cry.classList.toggle('held', me.held > 0); cry.classList.toggle('away', c.lost > 1 && me.stocks <= 0);
-    if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); const here = townOf(me.x, me.z), there = me.price[1 - here]; $('price').hidden = !me.price[here] && !there; text($('price'), me.price[here] ? `${pence(me.price[here])} on your head${there ? ', and more across the river' : ''}` : `${pence(there)} on your head in ${TOWNS[1 - here].name}`); const j = me.jobs[me.jobs.length - 1]; $('task').hidden = !j; if (j) text($('task'), `${brief(w, me, j)}${me.jobs.length > 1 ? `, and ${me.jobs.length - 1} more` : ''}`); }
+    if ((this.placeT -= dt) < 0) { this.placeT = 0.4; const p = placeAt(me.x, me.z); if (p !== this.place) { this.place = p; text($('place'), p); } text($('hourT'), clock(w.sky.hour)); text($('purse'), pence(me.purse)); const here = townOf(me.x, me.z), there = me.price[1 - here]; const owing = me.price[here] ? `${pence(me.price[here])} on your head${there ? ', and more across the river' : ''}` : there ? `${pence(there)} on your head in ${TOWNS[1 - here].name}` : '', says = [me.masked ? 'Masked' : '', owing].filter(Boolean).join('. '); $('maskB').setAttribute('aria-pressed', String(me.masked)); $('sackT').hidden = !me.sack.length; text($('sackT'), `Sack: ${me.sack.length} of ${ROB.sack}`); $('price').hidden = !says; text($('price'), says); const j = me.jobs[me.jobs.length - 1]; $('task').hidden = !j; if (j) text($('task'), `${brief(w, me, j)}${me.jobs.length > 1 ? `, and ${me.jobs.length - 1} more` : ''}`); }
   }
 }

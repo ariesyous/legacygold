@@ -45,7 +45,7 @@ export const WANTED = {
   /** How many of each are sent, and how many of anybody can be after you at once. */ posse: [0, 0, 0, 4, 0, 0], hunter: [0, 0, 0, 0, 4, 0], rider: [0, 0, 0, 0, 0, 6], dogs: [0, 0, 0, 0, 2, 0], most: 10,
   /** Seconds before the first of them set out, and between those who take the place of the dead. */ first: 3, again: 20, /** And how many come each time. */ few: 2,
 };
-/** Pence on your head for each thing. */ export const PRICE_OF: Record<string, number> = { thief: 3, brute: 2, blood: 5, folk: 15, law: 25, rider: 40 };
+/** Pence on your head for each thing. */ export const PRICE_OF: Record<string, number> = { thief: 3, brute: 2, blood: 5, folk: 15, law: 25, rider: 40, rob: 6 };
 /** Below the first, nobody troubles to know your face. Above the second, hunters do. The third is a face that brings a posse at once. */ export const NOTED = { face: 15, hunted: 40, feared: 60 };
 /** What the law can do. `wait` is between shots, and `off` is how far they stray in radians. */
 export const LAWMEN = { posse: { hp: 7, harm: 2.2 }, hunter: { hp: 7, harm: 2 }, rider: { hp: 10, harm: 2.4 }, gun: { pistol: { harm: 1.5, show: 0.8, wait: [3, 4.8], off: 0.07, far: 24 }, long: { harm: 2.4, show: 1.15, wait: [4.4, 6.6], off: 0.05, far: 34 } }, dog: { hp: 3, harm: 0.8, pace: 7.4, wait: 1.5 } };
@@ -68,3 +68,5 @@ export const BOSS = {
 export const DUELS = { from: 10, until: 15.5, stake: [15, 40], bell: [3.4, 7.2], grace: 1.4, quick: [1.3, 0.92], draw: 0.2, hp: 4, gun: { harm: 1, show: 0.3, wait: [0, 0], off: 0.042, far: 30, run: 0 } };
 /** How many riders there are altogether. Never change this without bringing old games along: see `save.ts`. */
 export const WHOLE_CREW = 8;
+/** Holding people up. `far` is how near you have to be, and `ride` how near to somebody on a horse. `fear` is how much of their courage goes each second, by what you are holding, and `bang` is what a shot takes at once. `reach` is how long they are seen going for a weapon, `each` is between one thing handed over and the next, `breath` is before they dare to shout, and `grace` is how long you can look away. `brave` is how likely each sort is to be trouble. A shop is `shut` and then `wary` for so many seconds, and has `less` to take. A mask put on within `near` metres of somebody fools them for none of the next `knew` seconds. */
+export const ROB = { far: 8, ride: 15, fear: { gun: 0.62, bow: 0.48, blade: 0.38 }, bang: 0.45, reach: 1.25, each: 0.95, breath: 2.6, grace: 0.55, brave: { bold: 0.5, wary: 0.6, rest: 0.05 }, stand: 16, knife: 1.5, shut: 480, wary: 2400, less: 0.5, local: 0.6, sack: 6, near: 14, knew: 90, veil: { ask: 1.2, act: 9 } };

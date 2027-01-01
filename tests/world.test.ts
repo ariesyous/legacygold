@@ -52,7 +52,7 @@ describe('the town', () => {
     for (const seed of [1, 1849]) {
       const w = createWorld(seed); w.sky.turn = -1; w.bandits = []; w.players[0].x = w.players[0].px = -100; w.players[0].z = 60;
       const late: string[] = [], wrongFor = w.folk.map(() => 0);
-      for (let t = 1; t <= 60 * 500; t++) { step(w, [still]); w.folk.forEach((f, i) => { const ok = f.there && plan(f, w.sky.hour).includes(f.spot); wrongFor[i] = ok || travels(f) ? 0 : wrongFor[i] + 1; if (wrongFor[i] === 60 * 125) late.push(`${f.name} at ${w.sky.hour.toFixed(1)}, ${f.x.toFixed(0)}, ${f.z.toFixed(0)}, bound for ${SPOTS[f.spot].id}`); }); if (Math.abs(w.sky.hour - 3.5) < 0.001) for (const f of w.folk) if (!['Agnes Thorn', 'Ansel Night'].includes(f.name) && !(travels(f) && f.horse)) expect(f.inside, `${f.name} abed before dawn`).toBe(true); }
+      for (let t = 1; t <= 60 * 500; t++) { step(w, [still]); w.folk.forEach((f, i) => { const ok = f.there && plan(f, w.sky.hour).includes(f.spot); wrongFor[i] = ok || travels(f) ? 0 : wrongFor[i] + 1; if (wrongFor[i] === 60 * 125) late.push(`${f.name} at ${w.sky.hour.toFixed(1)}, ${f.x.toFixed(0)}, ${f.z.toFixed(0)}, bound for ${SPOTS[f.spot].id}`); }); if (Math.abs(w.sky.hour - 3.5) < 0.001) for (const f of w.folk) if (f.trade !== 'fence' && !['Agnes Thorn', 'Ansel Night'].includes(f.name) && !(travels(f) && f.horse)) expect(f.inside, `${f.name} abed before dawn`).toBe(true); }
       expect(late).toEqual([]);
     }
   });

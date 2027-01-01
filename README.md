@@ -2,7 +2,7 @@
 
 The start of a lo-fi open world game for the browser, set round Cutpurse Creek, a muddy medieval gold-rush town, and Tollmere, the walled market town over the river. Built with [Babylon.js](https://www.babylonjs.com).
 
-It is a playable demo: two towns in two valleys, nearly a kilometre from end to end, fifty-one people with names and jobs, four bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce. There is no story and no goal. It keeps itself in your browser, so you can come back.
+It is a playable demo: two towns in two valleys, nearly a kilometre from end to end, fifty-three people with names and jobs, four bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce. There is no story and no goal. It keeps itself in your browser, so you can come back.
 
 ## What there is to do
 
@@ -21,6 +21,10 @@ It is a playable demo: two towns in two valleys, nearly a kilometre from end to 
 - **Duel.** Every other day, from the middle of the morning, a stranger waits in one of the squares with 15 to 40 pence to lose. Stand still until the bell, then draw, aim and fire while the world runs slowly. Touch your gun too soon and the stake is gone. Winning is no crime, and losing leaves you alive, just.
 - **Defend a town, or don't.** About once a week a cracked bell rings, and a minute later five or six riders come for the gold. People run indoors and the law stands up to them. Drive the riders off and the town pays you, and forgets what it held against you. If they get away, what they took lies at one of the camps for two days, to bring back or to keep.
 - **Do wrong.** Pick a pocket from behind, lift something from a stall, steal a horse, shove or punch. Anything against the law has to be held down for half a second, so a tap is always honest. There is also some gold lying about, which is nobody's.
+- **Hold somebody up.** Point a weapon at anybody within a few paces and they stop. Hold E, and their hands go up and their money comes out, for as long as you keep aiming. A gun frightens people fastest, and a shot in the air hurries them. Bold ones may refuse, or reach for something: put another shot over their heads, or be ready to fight. Shops and travellers carry the most. Nobody robs the law, or the people who buy what you take.
+- **Cover your face.** With your neckerchief up, they still shout and still chase, but if you get away nothing goes on your price. Be caught, or let anybody in the chase see your bare face, and all of it does. It fools nobody who watched it go on, and the law will ask you to take it off.
+- **Sell what you took.** Goods go in a sack that holds six. No honest shop will touch them. Mother Slack at the Drowned Shaft and Crooked Ned at the caves beyond Tollmere will, and both pay more for things from across the river. Be caught or killed, and the sack is gone.
+- **Expect to be remembered.** A shop that is robbed shuts for a day. For five days after that its keeper has a pistol, a shorter temper and less in the till, and will not serve you if they saw your face.
 - **Jump.** Over fences, crates and troughs, on to barrels, and on horseback too.
 - **Face the hue and cry.** The first small wrong in a day only gets you told off. After that, or for anything serious, the street rises. A crime only matters if somebody sees or hears it. They shout, whoever hears them shouts too, and the alarm spreads from mouth to mouth.
 - **Keep going, and it gets worse.** Five wax seals show how badly you are wanted. One brings the street. Two, for blood, brings the reeve's men, who would still sooner have you alive. Three brings a mounted posse, four brings bounty hunters with guns and dogs, and five brings the king's riders, who form a line across the road ahead of you. The dead are replaced, and there are never more than ten after you at once.
@@ -47,6 +51,8 @@ It is a playable demo: two towns in two valleys, nearly a kilometre from end to 
 | Use: mount, talk, take, pay | E or Enter | X | Tap the prompt |
 | Do wrong: steal, pick a pocket | Hold E or Enter | Hold X | Hold the prompt |
 | Shove | Q | | Shove |
+| Hold somebody up | Aim at them, then hold E | Left trigger, then hold X | Aim, then hold the prompt |
+| Mask on or off | V | Down on the pad | Mask, at the top |
 | Whistle | H | Up on the pad | Whistle |
 | Map | M | Back | Tap the name of the place |
 | Turn the camera in the other two looks | Z, C | | In the Look bench |

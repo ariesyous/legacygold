@@ -32,6 +32,8 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/horse.ts` | Riding, and horses left to themselves |
 | `src/sim/crime.ts` | Witnesses, the hue and cry, the chase and the stocks |
 | `src/sim/law.ts` | The five seals, who is sent for each, searching, and the price on your head |
+| `src/sim/rob.ts` | Holding people up: who is frightened, how much, and what they do about it. Also the mask going on and off |
+| `src/sim/loot.ts` | Goods, tills, what shops remember, and the two fences |
 | `src/sim/feel.ts` | Every number that decides how weapons, counters, rolls, zoom and slow motion feel |
 | `src/sim/hero.ts` | What a player can do |
 | `src/sim/fight.ts` | Blades, bows, guns, counters, wounds, dying, and the next stranger |
@@ -64,7 +66,7 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 - `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
 - `players` is a list. Never assume there is only one inside `src/sim`.
 
-**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, `joined` carries 4 over to 5, and `posted` carries 5 over to 6. `tests/save3.json`, `tests/save4.json` and `tests/save5.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
+**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, `joined` carries 4 over to 5, `posted` carries 5 over to 6, and `crooked` carries 6 over to 7. `tests/save3.json` to `tests/save6.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
 
 **There are two towns.** `TOWNS` lists them, and town 0 is Cutpurse Creek. `STOCKS`, `DOORS`, `price` and `faces` have one entry for each, `homeOf(f)` says where somebody belongs, and `w.cry.town` says whose chase it is. Never measure "in town" from the middle of the map: ask `outOf`. The cast is in one list, so new people go at the end, and `FIRST` + index is their id.
 
@@ -83,6 +85,10 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 **The bosses** are in `BOSSES`, by id. Three of them, and the duellist, are at the end of `w.bandits`, after the riders, and the chief is where he always was. While `w.quiet[camp]` is above 0 nobody lives there: no refills, no raids from it, and `rally` does nothing. Killing one gives the killer a `head` job, which is paid at either of `DOORS`.
 
 **A duel** belongs to one player, `w.duel.who`. While `facing`, `paces` filters what they may do, only the two of them can be hit, `wound` hands losing to `beaten` so that nobody dies of it, and nobody else complains about the guns. The stranger is camp 6, `DUEL`, and most things that go through `w.bandits` should skip them.
+
+**Holding somebody up** puts them in mode `yield`, with `chat` as the robber and `p.mark` pointing back. `stage` is 0 until `demand`, so aiming alone is no crime. Every way out goes through `loosen`, `brawl` or `lower`, and nobody may be left in `yield` or `stand`. `TILLS` has one entry for everybody with something worth taking, and `w.shops` runs beside it: add to the end. Fences are `trade` `fence`. They see nothing, tell nobody and are never given work.
+
+**A mask only hides a name.** Seals and chases are the same with it on. `charge` puts the price in `cry.hid` while `cry.known` is false. `named` moves it to the real price, and `hush('away')` drops it. Anything new that costs the player must go through `charge`.
 
 **A knockout is not a kill.** `hit` has `n` 0 for a knockout, 1 or 2 for a wound and 3 or 4 for a kill, and the marks and sounds differ so that nobody seems to come back to life.
 

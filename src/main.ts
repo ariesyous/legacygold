@@ -25,7 +25,7 @@ function start() {
   input.onKey = (c) => { if (c === 'KeyM') chart.toggle(); if (c === 'Escape') { chart.toggle(false); byHand = false; } if (c === 'KeyU') document.body.classList.toggle('bare'); };
   panel.mouse(input);
   $('offer').onpointerdown = (e) => { e.preventDefault(); input.tap('use'); input.pressing = true; }; for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { input.pressing = false; }); $('offer').oncontextmenu = (e) => e.preventDefault();
-  for (const b of document.querySelectorAll<HTMLButtonElement>('#pad button')) b.onpointerdown = (e) => {
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#pad button, #maskB')) b.onpointerdown = (e) => {
     e.preventDefault(); e.stopPropagation(); input.touched(); const t = b.dataset.b!, held = (on: boolean) => b.setAttribute('aria-pressed', String(on));
     if (t === 'run') held((input.hurry = !input.hurry)); else if (t === 'aim') held((input.aim = !input.aim)); else if (t === 'arms') byHand = !byHand; else { input.tap(t as 'hit'); byHand = false; }
   };

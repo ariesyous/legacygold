@@ -26,7 +26,7 @@ const FIRST_FAR = 28;
 
 describe('two towns', () => {
   it('have a cast each, and a way between them by either road', () => {
-    const w = createWorld(1), far = w.folk.filter(homeOf); expect(far.filter((f) => f.trade !== 'reeve' && !travels(f)).length).toBe(16); expect(far.filter((f) => f.trade === 'reeve').length).toBe(4); expect(far.filter(travels).length).toBe(3);
+    const w = createWorld(1), far = w.folk.filter(homeOf); expect(far.filter((f) => f.trade !== 'reeve' && f.trade !== 'fence' && !travels(f)).length).toBe(16); expect(far.filter((f) => f.trade === 'reeve').length).toBe(4); expect(far.filter(travels).length).toBe(3);
     for (const wide of [false, true]) { const way = route(START.x, START.z, 440, 2, wide)!; expect(way).not.toBeNull(); expect(Math.hypot(way[way.length - 1][0] - 440, way[way.length - 1][1] - 2)).toBeLessThan(0.6); }
     const dry = route(START.x, START.z, ARCH.x, ARCH.z, true)!, on = route(ARCH.x, ARCH.z, 440, 2, true)!; let wet = 0; for (const l of [dry, on]) for (let i = 1; i < l.length; i++) for (let k = 0; k <= 20; k++) { const x = l[i - 1][0] + ((l[i][0] - l[i - 1][0]) * k) / 20, z = l[i - 1][1] + ((l[i][1] - l[i - 1][1]) * k) / 20; if (x > 150 && wading(x, z)) wet++; } expect(wet).toBe(0);
   });

@@ -7,6 +7,8 @@ import { act } from './folk';
 import { rally } from './bandits';
 import { carry, dismount, horseOf, mount, steer, whistle } from './horse';
 import { amends, jail, settled } from './law';
+import { demand, neckerchief, robbing, stickup } from './rob';
+import { fencing, sellUp, turned } from './loot';
 import { nextRandom } from './rng';
 import { GANG } from './gang';
 import { accept, challenge, facing, paces } from './duel';
@@ -26,6 +28,7 @@ function offer(w: World, p: Player): Player['offer'] {
   if (p.act === 'down' || p.stun > 0) return null;
   if (p.held > 0) return { use: 'struggle', to: 0, text: 'Break free' };
   if (w.holdup.stage === 'ask' && w.holdup.who === p.id) { const n = asked(p); return { use: 'yield', to: 0, text: n ? `Hand over ${n} pence` : 'Turn out your pockets' }; }
+  if (p.mark) return robbing(w, p);
   if (p.horse) return p.speed < 3.4 ? { use: 'dismount', to: p.horse, text: 'Get down' } : null;
   const seconds = challenge(w, p); if (seconds) return seconds;
   const near = w.folk.filter((f) => up(f) && apart(p, f) < 2).sort((a, b) => apart(p, a) - apart(p, b));
@@ -38,8 +41,9 @@ function offer(w: World, p: Player): Player['offer'] {
   if (h) return h.owner === p.id || h.owner === GANG ? { use: 'mount', to: h.id, text: `Ride ${h.name}` } : { use: 'steal', to: h.id, text: `Steal ${h.name}`, bad: true };
   // A purse can be reached from behind, by somebody who is not running.
   const mark = near.find((f) => apart(p, f) < 1.35 && f.pocket > 0 && !f.knows && !ahead(f, p, 1.75) && ahead(p, f, 1.1) && p.speed < 3); if (mark) return { use: 'pocket', to: mark.id, text: `Pick ${mark.name}'s pocket`, bad: true };
-  const trade = hiring(w, p) ?? shopping(w, p) ?? housing(w, p); if (trade) return trade;
+  const trade = fencing(w, p) ?? (p.masked ? null : hiring(w, p)) ?? shopping(w, p) ?? housing(w, p); if (trade) return trade;
   const c = COUNTERS.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.35); const arrows = FLETCHERS.includes(c), keeper = arrows ? w.folk.find((f) => up(f) && f.there && f.spot === BEHIND[c]) : undefined;
+  const shy = keeper && !w.cry.on ? turned(w, p, keeper.id) : null; if (shy) return shy;
   if (keeper && !w.cry.on && p.shot < pouch(p) && (gunOf(p) || p.arrows >= room(p))) return { use: 'balls', to: keeper.id, text: p.purse >= 4 ? 'Buy 8 shot, 4 pence' : 'Shot is 4 pence for 8' };
   if (keeper && !w.cry.on) return p.arrows >= room(p) ? null : { use: 'buy', to: keeper.id, text: p.purse >= 4 ? 'Buy 6 arrows, 4 pence' : 'Arrows are 4 pence for 6' };
   if (c >= 0 && !near.some((f) => apart(p, f) < 1 && ahead(p, f, 0.6))) return { use: 'lift', to: c, text: 'Lift something from the stall', bad: true };
@@ -64,6 +68,8 @@ function use(w: World, p: Player) {
     case 'dismount': dismount(w, p); return;
     case 'yield': yieldUp(w, p); return;
     case 'duel': accept(w, p); return;
+    case 'rob': demand(w, p); return;
+    case 'fence': sellUp(w, p, o.to); return;
     case 'mount': if (h) mount(w, p, h); return;
     case 'steal': if (h) { mount(w, p, h); wrong(w, p, 'thief', 2, 0); } return;
     case 'skin': { const d = w.deer[o.to]; d.back = 0; p.venison++; act(p, 'stoop'); p.stun = 0.9; note(w, 'note', p, 1, 'Venison. Somebody in town will want that'); return; }
@@ -101,7 +107,7 @@ export function hero(w: World, p: Player, f: InputFrame) { deed(w, p, f); if (!p
 function deed(w: World, p: Player, f: InputFrame) {
   if (f.drop) quit(w, p, f.drop);
   if (p.dead) { p.dead += STEP; p.speed = 0; p.offer = null; if (p.dead > 2.8) another(w, p, false); return; }
-  mend(p, WHOLE); bare(w, p); p.slip = Math.max(0, p.slip - STEP); p.spared = Math.max(0, p.spared - STEP);
+  mend(p, WHOLE); stickup(w, p); bare(w, p); if (f.mask && !p.stocks && !facing(w, p)) neckerchief(w, p); p.slip = Math.max(0, p.slip - STEP); p.spared = Math.max(0, p.spared - STEP);
   if (p.stocks > 0) {
     const held = STOCKS[townOf(p.x, p.z)]; p.stocks -= STEP; act(p, 'stocks'); p.x = held.x; p.z = held.z; p.facing = held.facing; p.speed = 0; p.held = 0; press(w, p, f);
     if (p.stocks <= 0) { p.stocks = 0; act(p, 'none'); p.x += Math.sin(held.facing) * 1.5; p.z += Math.cos(held.facing) * 1.5; settle(p); w.thrown = []; note(w, 'free', p); } return;

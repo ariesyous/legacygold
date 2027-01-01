@@ -385,6 +385,8 @@ export const SPOTS: Spot[] = [
   { id: 'jetty', x: JETTY.x, z: JETTY.z0 + 1.4, face: S, act: 'stoop' }, seat('lakeseat', -206.4, -32.4, S), { id: 'lakeline', x: -198.4, z: -31.9, face: 0.3, act: 'swing' },
   // Newer places go at the end, because people remember where they are by number.
   ...BUILDINGS.slice(OLD_HOUSES).map((b, i) => way(b, i + OLD_HOUSES)), ...EAST_STANDS.map(({ sit, ...q }): Spot => (sit ? seat(q.id, q.x, q.z, q.face) : q)),
+  // Where the fences wait: by the water at the old shaft, and between the two caves.
+  { id: 'fence0', x: PLACES[3].x - 4.6, z: PLACES[3].z - 9.4, face: S, act: 'none' }, { id: 'fence1', x: 585.4, z: 53.4, face: S, act: 'none' },
 ];
 const INDEX = new Map(SPOTS.map((q, i) => [q.id, i]));
 export const spotOf = (id: string) => { const i = INDEX.get(id); if (i === undefined) throw new Error(`No spot called ${id}`); return i; };

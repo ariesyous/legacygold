@@ -27,6 +27,10 @@ export function saddle(w: World, f: Folk): boolean {
 function mark(f: Folk, h: Horse): [number, number, boolean] {
   const s = SPOTS[f.spot], east = s.x > 220; if (f.trade === 'carter' && (east ? h.x < ARCH.x + 6 : h.x > ARCH.x - 6)) return [ARCH.x + (east ? 9 : -9), ARCH.z, false]; return [s.x + berth(f), s.z, true];
 }
+/** Somebody with a fast horse and a reason. Or, with `easy`, somebody who has not been given one yet. */
+export function bolt(w: World, f: Folk, easy = false) {
+  if (!easy) { f.wary = Math.max(f.wary, 20); if (f.there) { f.spot = f.spot === ENDS[0] ? ENDS[1] : ENDS[0]; f.there = false; const h = horseOf(w, f.horse); if (h) h.way = []; } } travel(w, f);
+}
 export function travel(w: World, f: Folk) {
   const h = horseOf(w, f.horse), night = late(w.sky.hour);
   if (f.inside) { if (!night) { const q = own(w, f); if (q && !q.rider && apart(q, f) < 12) { f.inside = false; mount(w, f, q); w.events.pop(); } else f.inside = false; } return; }
@@ -40,7 +44,7 @@ export function travel(w: World, f: Folk) {
     if (night) { if (w.players.every((p) => apart(p, f) > 45)) { h.rider = 0; f.horse = 0; f.inside = true; act(f, 'none'); } return; }
     if ((f.modeT -= STEP) <= 0) { f.spot = f.spot === ENDS[0] ? ENDS[1] : ENDS[0]; f.there = false; h.way = []; } return;
   }
-  const [x, z, last] = mark(f, h), slow = outOf(h.x, h.z) < 72, pace = f.trade === 'carter' ? (slow ? 2.6 : 3.5) : slow ? 3.8 : f.wary > 0 ? 9.5 : 7;
+  const [x, z, last] = mark(f, h), slow = outOf(h.x, h.z) < 72, pace = f.trade === 'carter' ? (slow ? 2.6 : 3.5) : f.mode === 'yield' && f.stage ? 9.5 : slow ? 3.8 : f.wary > 0 ? 9.5 : 7;
   if (driveTo(w, h, x, z, pace, last ? 2 : 3.5) && last) { f.there = true; f.modeT = range(w, 40, 75); }
   if (h.wayT > 5) { h.way = []; h.wayT = 0; }
 }

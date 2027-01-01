@@ -7,6 +7,8 @@ import { beaten, facing, noDuel, stranger } from './duel';
 import { caught, quiet, shove, wrong } from './crime';
 import { act, BODY, bury, dig, live, place, rouse } from './folk';
 import { clearRoad } from './holdup';
+import { brawl, startle } from './rob';
+import { pass } from './loot';
 import { newDay } from './jobs';
 import { dismount, horseOf } from './horse';
 import { charge, LAW, recall, seals, tidings, victim } from './law';
@@ -27,12 +29,12 @@ export const ramming = (p: Player, kind: 'pistol' | 'long') => GUNS[kind].reload
 const isPlayer = (o: Person): o is Player => 'purse' in o;
 /** Everybody a blade could reach. */
 export const others = (w: World): Folk[] => [...w.folk, ...w.bandits, ...w.law].filter((f) => !f.inside && !f.dead);
-export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (w.cry.who === p.id && w.cry.blood > 0 && f.mode === 'chase');
+export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (f.mode === 'stand' && f.chat === p.id) || (w.cry.who === p.id && w.cry.blood > 0 && f.mode === 'chase');
 
 export function makePlayer(id: number, look: number): Player {
   return {
     id, look, x: START.x, z: START.z, px: START.x, pz: START.z, facing: START.facing, pf: START.facing, speed: 0, gone: 0, up: 0, vy: 0, name: 'You', act: 'none', t: 0, grit: 5, stun: 0, horse: 0, said: '', sayT: 0,
-    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, kit: { lantern: false, quiver: false, saddle: false, pouch: false, lock: false }, jobs: [], heard: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, shot: SHOT, loaded: { pistol: GUNS.pistol.holds, long: GUNS.long.holds }, load: 0, aim: false, hip: 0, kick: 1, want: 0, roll: 0, wind: 0, guard: 0, rx: 0, rz: 0, vx: 0, vz: 0, swing: 0, more: false, cut: 0, warned: 0, price: [0, 0], news: [], stared: 0, deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
+    hp: WHOLE, calm: 99, arm: 'sword', out: false, cool: 0, dead: 0, purse: 12, offer: null, hold: 0, held: 0, stocks: 0, term: 0, times: 0, slip: 0, spared: 0, heal: 0, kit: { lantern: false, quiver: false, saddle: false, pouch: false, lock: false }, jobs: [], heard: 0, arrows: QUIVER, venison: 0, pull: 0, ay: 0, ap: 0, shot: SHOT, loaded: { pistol: GUNS.pistol.holds, long: GUNS.long.holds }, load: 0, aim: false, hip: 0, kick: 1, want: 0, roll: 0, wind: 0, guard: 0, rx: 0, rz: 0, vx: 0, vz: 0, swing: 0, more: false, cut: 0, warned: 0, price: [0, 0], news: [], stared: 0, masked: false, veiled: 0, sack: [], mark: 0, told: false, loot: [], deeds: { folk: 0, bandits: 0, victim: '' }, by: '',
   };
 }
 
@@ -70,6 +72,7 @@ export function wound(w: World, o: Person, by: { id: number; x: number; z: numbe
   if (p && f && law && f.id < LAW && !w.cry.on && amid(w, p)) { say(w, f, line(w, 'mine'), true); return; }
   // In the thick of a fight with bandits, one slip is an accident.
   if (p && f && law && f.id < LAW && p.spared <= 0 && !w.cry.on && w.bandits.some((b) => !b.dead && b.mode === 'chase' && apart(b, p) < 15)) { p.spared = 480; f.wary = 120; say(w, f, 'Mind that thing! I am on your side!', true); note(w, 'note', p, 0, 'An accident, they decide. This once'); return; }
+  if (p && f?.trade === 'fence') { if (f.mode !== 'stand') brawl(w, p, f); return; }
   if (p && f && law) { say(w, f, line(w, 'hurt'), true); if (wrong(w, p, 'blood', 2, noise)) w.cry.blood = Math.max(1, w.cry.blood); }
 }
 
@@ -159,9 +162,9 @@ function point(w: World, p: Player, f: InputFrame, v: number, g: number) {
 }
 /** A gun has gone off. Everybody has an opinion about it. */
 function bang(w: World, p: Player, big: boolean) {
-  note(w, 'bang', p, big ? 2 : 1); scare(w, p.x, p.z, WAKE);
+  note(w, 'bang', p, big ? 2 : 1); scare(w, p.x, p.z, WAKE); startle(w, p);
   for (const b of w.bandits) if (!b.dead && !b.inside && b.camp !== DUEL && b.mode === 'live' && apart(b, p) < WAKE) rally(w, b, p);
-  if (w.cry.on) return; for (const f of w.folk) if (!f.dead && !f.inside && !f.horse && f.mode === 'live' && f.stun <= 0 && f.trade !== 'reeve' && apart(f, p) < BANG && (!f.bold || apart(f, p) < 9)) { rouse(f); f.mode = 'flee'; f.modeT = range(w, 1.6, 3.4); if (f.sayT <= 0 && nextRandom(w) < 0.3) say(w, f, line(w, 'bang'), true); }
+  if (w.cry.on) return; for (const f of w.folk) if (!f.dead && !f.inside && !f.horse && f.mode === 'live' && f.stun <= 0 && f.trade !== 'reeve' && f.trade !== 'fence' && apart(f, p) < BANG && (!f.bold || apart(f, p) < 9)) { rouse(f); f.mode = 'flee'; f.modeT = range(w, 1.6, 3.4); if (f.sayT <= 0 && nextRandom(w) < 0.3) say(w, f, line(w, 'bang'), true); }
 }
 /** Bows and guns: aiming, firing with or without it, and loading. True while you stand square to where it points. */
 export function ranged(w: World, p: Player, f: InputFrame): boolean {
@@ -236,10 +239,10 @@ export function morning(w: World, all: boolean) {
   for (const h of w.horses) if (all || !w.players.some((p) => p.id === h.owner)) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; h.mode = 'wait'; h.way = []; }
   const night = (7.4 - w.sky.hour + 24) % 24; if (w.sky.rate || !all) w.sky.hour = 7.4; w.cry = quiet(); w.arrows = []; w.thrown = [];
   for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back = Math.max(f.back - night * 20, 200); } // Nobody walks in to take over from the dead before breakfast is over.
-  for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = 0; f.spot = -1; }
+  for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = f.stage = f.knew = 0; f.spot = -1; }
   for (const f of w.folk) if (!f.dead) place(w, f);
   for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === ROAD || b.camp === RIDERS || b.camp === DUEL) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }
-  overnight(w, night * 20); w.holdup = clearRoad(); w.duel = noDuel(w.duel.day); w.quiet = w.quiet.map((q) => Math.max(0, q - night * 20)); for (const p of w.players) tidings(w, p, night * 20); for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
+  overnight(w, night * 20); pass(w, night * 20); for (const p of w.players) { p.mark = 0; p.loot = []; } w.holdup = clearRoad(); w.duel = noDuel(w.duel.day); w.quiet = w.quiet.map((q) => Math.max(0, q - night * 20)); for (const p of w.players) tidings(w, p, night * 20); for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
 }
 
 /** The end of one stranger and the arrival of the next, some time the following morning. */
