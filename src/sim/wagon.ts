@@ -1,4 +1,5 @@
 /** The gold wagon: every third day, from one town to the other by the bridge, with four people paid to see that it gets there. They are officers like any other, so that killing them counts the same, but they belong to the road and not to the law. */
+import { onto, sought } from './company';
 import { apart, lying, shot, towards, walk } from './bodies';
 import { ARCH } from './east';
 import { WAGON } from './feel';
@@ -45,15 +46,15 @@ function begin(w: World) {
     const h = w.horses.find((q) => q.id === TEAM + i)!; if (h.rider) return; const [on, side] = SLOT[i]; Object.assign(o, somebody(w, o.id, CREW[i][0], o.trade, i > 0, 40 + i)); o.arm = CREW[i][1]; o.hp = i ? WAGON.hp : 5; o.grit = 5; o.inside = o.there = false; o.mode = 'escort'; o.out = false; o.hold = o.level = 0; o.cool = 1; o.pocket = i ? 6 + i : 3;
     stable(h); h.x = h.px = y.x + sx * on + cz * side; h.z = h.pz = y.z + cz * on - sx * side; h.facing = h.pf = y.f; o.x = h.x; o.z = h.z; mount(w, o, h); w.events.pop();
   });
-  Object.assign(W, { stage: 'road', t: 0, left: WAGON.grabs, x: y.x - sx * SHAFT, z: y.z - cz * SHAFT, yaw: y.f }); note(w, 'note', w.players[0], 1, `The gold wagon is on the road to ${TOWNS[1 - W.from].name}`);
+  Object.assign(W, { stage: 'road', t: 0, left: WAGON.grabs, x: y.x - sx * SHAFT, z: y.z - cz * SHAFT, yaw: y.f }); for (const p of w.players) note(w, 'note', p, 1, `The gold wagon is on the road to ${TOWNS[1 - W.from].name}`);
 }
 /** Where each of them rides: metres ahead of the wagon horse, and to the side. */
 const SLOT: [number, number][] = [[0, 0], [7.5, 1.1], [10.5, -1.1], [-7.5, 1.1], [-10.5, -1.1]];
 
 /** They have seen what you are about. */
 export function alarm(w: World, p: Player) {
-  const W = w.wagon, c = w.cry; if (!rolling(w) || p.dead) return; W.hot = WAGON.hot; const fresh = !c.on || c.who !== p.id;
-  if (fresh) { const masked = p.masked && !w.folk.some((f) => f.knew > 0 && f.knows); rise(w, p, 1, 0, W.from); c.known = !masked; c.what = 'wagon'; charge(w, p, WAGON.price); }
+  const W = w.wagon, c = w.cry; if (!rolling(w) || p.dead) return; W.hot = WAGON.hot; const fresh = !c.on || !sought(w, p);
+  if (fresh) { const masked = p.masked && !w.folk.some((f) => f.knew > 0 && f.knows); if (c.on) { onto(w, p); c.blood = Math.max(1, c.blood); c.x = p.x; c.z = p.z; c.lost = 0; } else rise(w, p, 1, 0, W.from); c.known = !masked; c.what = 'wagon'; charge(w, p, WAGON.price); }
   const l = guards(w).filter((o) => o.mode !== 'chase' && apart(o, W) < WAGON.leash); for (const o of l) { o.mode = 'chase'; o.modeT = 0; o.out = true; o.cool = 0.5 + (o.id % 3) * 0.5; } if (fresh && l[0]) { say(w, l[0], line(w, 'wagon'), true); note(w, 'note', p, 0, 'The guards are coming for you'); }
 }
 /** Somebody is pointing something at the gold, or has hold of it already. */
@@ -87,14 +88,14 @@ function drives(w: World, o: Officer, h: Horse) {
 }
 /** The box on the back, once nobody is stopping you. */
 export function crate(w: World, p: Player): Player['offer'] { const W = w.wagon; return rolling(w) && W.left && Math.hypot(p.x - W.x, p.z - W.z) < 2.6 && (W.stage === 'held' || crew(w)[0].dead > 0) ? { use: 'crate', to: 0, text: `Empty the strongbox, ${W.left} ${W.left === 1 ? 'bag' : 'bags'} left`, bad: true } : null; }
-export function grab(w: World, p: Player): number { const W = w.wagon; W.left--; if (!W.took) { W.took = true; const c = w.cry; if (c.on && c.who === p.id) charge(w, p, WAGON.price); } return WAGON.bag; }
+export function grab(w: World, p: Player): number { const W = w.wagon; W.left--; if (!W.took) { W.took = true; const c = w.cry; if (c.on && sought(w, p)) { onto(w, p); charge(w, p, WAGON.price); } } return WAGON.bag; }
 export function wagon(w: World) {
   const W = w.wagon; if (W.stage === 'none') return; if (W.stage === 'due') { begin(w); return; } const o = crew(w)[0], h = w.horses.find((q) => q.id === TEAM)!;
   // The cart goes where it is pulled, and cuts the corners.
   const far = Math.hypot(h.x - W.x, h.z - W.z); if (far > SHAFT + 3 || h.x > FAR / 2) { if (h.x < FAR / 2) { W.x = h.x - Math.sin(h.facing) * SHAFT; W.z = h.z - Math.cos(h.facing) * SHAFT; } } else { W.yaw = Math.atan2(h.x - W.x, h.z - W.z); W.x = h.x - Math.sin(W.yaw) * SHAFT; W.z = h.z - Math.cos(W.yaw) * SHAFT; }
   if (!W.seen && w.players.some((p) => apart(p, W) < 95 && shot(p, W))) W.seen = true;
   wary(w); const lonely = w.players.every((p) => apart(p, W) > 120 || (apart(p, W) > 50 && !shot(p, W)));
-  if (W.stage === 'done') { drive(w, h, 0, 0, 0); if ((W.t += STEP) > 4 && (lonely || (W.t > 90 && w.players.every((p) => apart(p, W) > 28)))) { if (!W.took) note(w, 'note', w.players[0], 0, `The gold has reached ${TOWNS[1 - W.from].name}`); clearWagon(w); } return; }
+  if (W.stage === 'done') { drive(w, h, 0, 0, 0); if ((W.t += STEP) > 4 && (lonely || (W.t > 90 && w.players.every((p) => apart(p, W) > 28)))) { if (!W.took) for (const p of w.players) note(w, 'note', p, 0, `The gold has reached ${TOWNS[1 - W.from].name}`); clearWagon(w); } return; }
   if (o.dead) { W.t += STEP; if (!w.horses.some((q) => q.owner === ESCORT && w.players.some((p) => p.id === q.rider)) && ((W.t > 90 && lonely) || W.t > 600)) clearWagon(w); return; }
   W.t += STEP; drives(w, o, h); if (W.t > WAGON.trip && lonely) { W.stage = 'done'; W.t = 0; }
 }

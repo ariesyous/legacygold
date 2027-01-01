@@ -25,6 +25,8 @@ export class Panel {
     $('quiet').onclick = () => { $('quiet').setAttribute('aria-pressed', String(onQuiet())); };
     this.choose(0); this.words();
   }
+  /** The hour and the weather belong to whoever's valley it is. */
+  guest(on: boolean) { for (const e of document.querySelectorAll<HTMLButtonElement>('#hour, #stop, #sky button, #over')) e.disabled = on; }
   get open() { return !$('bench').hidden; }
   /** How quickly the mouse turns you, and which way is up. */
   mouse(input: Input) {

@@ -12,6 +12,7 @@
 <body>
   <canvas id="game" tabindex="0" aria-label="The town of Cutpurse Creek"></canvas>
   <div id="tags"></div>
+  <div id="pal" hidden><b id="palName"></b><span id="palFar"></span></div>
   <header id="top"><h1><button id="place" title="Open the map">Penny Street</button></h1><p><span id="hourT"></span> <span id="purse"></span> <span id="arrows"></span></p><p id="price" hidden></p><p id="sackT" hidden></p><button id="maskB" data-b="mask" aria-pressed="false">Mask</button><p id="task" hidden></p><i id="health" hidden role="img" aria-label="Health"><i id="healthBar"></i></i></header>
   <div id="cry" role="status" hidden><p id="seals" role="img"><i></i><i></i><i></i><i></i><i></i></p><b id="cryName"></b><span id="cryText"></span><i><i id="cryBar"></i></i></div>
   <div id="boss" hidden><b id="bossName"></b><i><u id="bossBar"></u></i></div>
@@ -26,7 +27,7 @@
   <b id="now" hidden>F</b>
   <div id="fear" hidden><span id="fearT"></span><i><u id="fearBar"></u></i></div>
   <p id="take" hidden>Click to look around with the mouse</p>
-  <div id="rest" hidden><h2>Resting</h2><p>Click to go on</p></div>
+  <div id="rest" hidden><h2>Resting</h2><p id="restT">Click to go on</p></div>
   <div id="wheel" hidden><div id="ring"></div></div>
   <div id="fade"></div>
   <div id="sting"></div>
@@ -34,6 +35,7 @@
   <button id="offer" hidden><b id="offerK">E</b><span id="offerT"></span></button>
   <div id="pad"><button data-b="whistle">Whistle</button><button data-b="shove">Shove</button><button data-b="run" aria-pressed="false">Run</button><button data-b="arms">Arms</button><button data-b="dodge">Roll</button><button data-b="jump">Jump</button><button data-b="aim" aria-pressed="false">Aim</button><button data-b="hit" id="hitB">Melee</button><button data-b="fire">Fire</button></div>
   <aside id="side">
+    <button id="with" aria-expanded="false" aria-controls="meet">Play together</button>
     <button id="open" aria-expanded="false" aria-controls="bench">Look bench</button>
     <section id="bench" hidden>
       <div id="looks"></div>
@@ -52,6 +54,26 @@
       <p id="speed"></p>
     </section>
   </aside>
+  <section id="meet" aria-label="Play together" hidden>
+    <h2>Play together</h2>
+    <p id="meetSays" role="status"></p>
+    <label>Your name <input id="myName" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Friend" /></label>
+    <div id="meetAlone">
+      <button id="hostB">Host in my valley</button>
+      <p class="or">or go to a friend's</p>
+      <div class="pair"><input id="codeIn" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Code" aria-label="Your friend's code" /><button id="joinB" disabled>Join</button></div>
+      <p class="small">A free public service, PeerJS, introduces your browsers. Then they talk directly, so each can see the other's internet address. Only play with people you trust.</p>
+    </div>
+    <div id="meetRoom">
+      <output id="codeT"></output>
+      <input id="linkT" type="text" readonly aria-label="Link for your friend" />
+      <div class="pair"><button id="copyB">Copy link</button><button id="shareB">Share</button></div>
+      <button id="feudB" aria-pressed="false">We can hurt each other</button>
+      <p class="small">Keep this page open. If you leave, your friend has to as well.</p>
+    </div>
+    <p id="feudT" hidden></p>
+    <div class="pair"><button id="leaveB" hidden></button><button id="meetShut">Close</button></div>
+  </section>
   <div id="curtain" hidden><h2 id="fate">Taken</h2><p id="verdict"></p></div>
   <div id="map" hidden><canvas id="sheet" aria-label="A map of what you have seen"></canvas><div id="side"><p id="bag" hidden></p><ul id="tasks"></ul></div><button id="fold">Fold the map</button></div>
   <div id="base"><div id="knob"></div></div>

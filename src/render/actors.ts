@@ -39,13 +39,17 @@ export class Actors {
     // A mesh of nothing at all upsets the engine, so there is always one triangle, with no size.
     const v = n ? list.slice(0, n) : new Uint32Array(3); this.solid.geometry!.updateIndices(v, 0);
   }
-  private who(w: World) { let s = ''; for (const l of [w.players, w.folk, w.bandits, w.law]) for (const p of l) s += p.look + ','; return s; }
+  private who(w: World) { let s = ''; for (const l of [w.players, w.folk, w.bandits, w.law]) for (const p of l) s += p.look + ','; for (const h of w.horses) s += h.coat; return s; }
 
+  /** One flat picture for each of them. */
+  private cards(w: World) {
+    const m = this.flat, d = new VertexData(), pos: number[] = [], nor: number[] = [], idx: number[] = [], bone: number[] = [];
+    for (let i = 0; i < this.looks.length + w.horses.length + w.deer.length + w.dogs.length; i++) { pos.push(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0); for (let k = 0; k < 4; k++) { nor.push(0, 0, 1); bone.push(0, i); } idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
+    d.positions = pos; d.normals = nor; d.indices = idx; d.applyToMesh(m); m.setVerticesBuffer(new VertexBuffer(this.scene.getEngine(), bone, 'bone', false, false, 2));
+  }
   constructor(private scene: Scene, w: World) {
     this.solid = this.bodies(w);
-    const m = (this.flat = new Mesh('pictures', scene)), d = new VertexData(), pos: number[] = [], nor: number[] = [], idx: number[] = [], bone: number[] = [];
-    for (let i = 0; i < this.looks.length + w.horses.length + w.deer.length + w.dogs.length; i++) { pos.push(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0); for (let k = 0; k < 4; k++) { nor.push(0, 0, 1); bone.push(0, i); } idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); }
-    d.positions = pos; d.normals = nor; d.indices = idx; d.applyToMesh(m); m.setVerticesBuffer(new VertexBuffer(scene.getEngine(), bone, 'bone', false, false, 2));
+    const m = (this.flat = new Mesh('pictures', scene)); this.cards(w);
     m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.doNotSyncBoundingInfo = true;
     this.bones = new RawTexture(this.data, BONE_W, SHEET.rows, Constants.TEXTUREFORMAT_RGBA, scene, false, false, Constants.TEXTURE_NEAREST_SAMPLINGMODE, Constants.TEXTURETYPE_FLOAT);
   }
@@ -53,7 +57,7 @@ export class Actors {
   /** `k` is how far we are between the last step and this one. */
   update(w: World, k: number, style: Style, s: Shot) {
     // Somebody new has come to town. The mesh stays, because half the renderer knows it by name, but its shape is built again.
-    if (this.who(w) !== this.key) { const m = this.bodies(w); m.geometry!.applyToMesh(this.solid); m.dispose(); }
+    if (this.who(w) !== this.key) { const m = this.bodies(w); m.geometry!.applyToMesh(this.solid); m.dispose(); this.cards(w); }
     const people: Person[] = [...w.players, ...w.folk, ...w.bandits, ...w.law], n = people.length, here = hallAt(w.players[0]);
     const put = (i: number, b: Body, ways: number, picture: number, shown: boolean, y = 0) => {
       const bed = (b as Partial<Person>).act === 'sleep' ? 0.82 : 0, x = b.px + (b.x - b.px) * k - Math.sin(b.facing) * bed, z = b.pz + (b.z - b.pz) * k - Math.cos(b.facing) * bed, face = b.pf + wrap(b.facing - b.pf) * k, turn = (Math.PI * 2) / ways;

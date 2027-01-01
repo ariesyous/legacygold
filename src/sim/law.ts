@@ -1,6 +1,7 @@
 /** What the law sends after you. The more you kill, the more of them come, and the price on your head stays when they have gone. */
 import { apart, clear, sees, shot, towards, turnTo, walk } from './bodies';
-import { hush, named, stripped, takeUp } from './crime';
+import { company, nobody, onto, sought } from './company';
+import { named, off, stripped, takeUp } from './crime';
 import { LAWMEN, NOTED, PRICE_OF, ROB, TIDINGS, WANTED } from './feel';
 import { assail, mend, morning, snipe, WHOLE, wound } from './fight';
 import { facing } from './duel';
@@ -160,7 +161,7 @@ function roads(w: World) {
 }
 export const worth = (p: Player) => Math.max(...p.price);
 /** Start it off without anybody having to shout. */
-export function rise(w: World, p: Player, blood: number, kills: number, town: number) { const c = w.cry; c.on = true; c.town = town; c.who = p.id; c.t = c.lost = 0; c.x = p.x; c.z = p.z; c.blood = blood; c.kills = kills; c.heat = Math.max(c.heat, 2); c.level = c.next = c.owed = c.rise = c.hid = 0; c.known = true; }
+export function rise(w: World, p: Player, blood: number, kills: number, town: number) { const c = w.cry; c.on = true; c.town = town; c.who = p.id; c.t = c.lost = 0; c.x = p.x; c.z = p.z; c.blood = blood; c.kills = kills; c.heat = Math.max(c.heat, 2); c.level = c.next = c.owed = c.rise = c.hid = 0; c.pal = nobody(); c.known = true; }
 /** A man of the law who has seen the poster. */
 function faces(w: World) {
   for (const p of w.players) {
@@ -206,9 +207,9 @@ export function amends(w: World, p: Player): Player['offer'] {
 export const days = (price: number) => clamp(1 + Math.floor(price / 50), 1, 3);
 /** A cell, and as many mornings as it takes. It squares everything with that town, and it empties your purse. */
 export function jail(w: World, p: Player, what: string, town = w.cry.town) {
-  named(w, p); const bag = stripped(p), lost = p.purse, n = days(p.price[town]), door = DOORS[town]; if (p.horse) dismount(w, p); hush(w, 'caught'); w.events.pop(); for (let i = 0; i < n; i++) morning(w, false);
+  if (sought(w, p)) { onto(w, p); named(w, p); } const bag = stripped(p), lost = p.purse, n = days(p.price[town]), door = DOORS[town]; if (p.horse) dismount(w, p); off(w, p, 'caught'); w.events.pop(); if (!company(w)) for (let i = 0; i < n; i++) morning(w, false); // Nobody else should lose a week over it.
   p.purse = 0; settled(p, town); p.x = p.px = door[0]; p.z = p.pz = door[1]; p.facing = p.pf = (HOUSES[town].face * Math.PI) / 2; p.speed = p.held = p.hold = p.stun = p.slip = p.stared = p.up = p.vy = p.vx = p.vz = p.pull = p.load = p.roll = p.hip = p.want = 0; p.out = p.aim = false; p.hp = WHOLE; p.grit = 5; act(p, 'none');
-  note(w, 'jailed', p, lost, `${what}. ${n === 1 ? 'A night' : `${n} nights`} in the cell${bag ? ', and the sack is gone' : ''}`);
+  note(w, 'jailed', p, lost, `${what}. ${company(w) ? 'An hour' : n === 1 ? 'A night' : `${n} nights`} in the cell${bag ? ', and the sack is gone' : ''}`);
 }
 
 export function law(w: World) { for (const p of w.players) tidings(w, p, STEP); muster(w); for (const o of w.law) one(w, o); for (const d of w.dogs) dog(w, d); roads(w); if (w.raid.stage === 'none' && !facing(w)) { faces(w); veil(w); } } // Nobody reads posters during a raid, or a duel.

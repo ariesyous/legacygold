@@ -1,6 +1,6 @@
 # Legacy Gold: notes for coding agents
 
-A lo-fi open world demo for the browser, in TypeScript with Babylon.js and Vite. There is no server. [README.md](README.md) explains the game itself. This file covers what you need to change it safely.
+A lo-fi open world demo for the browser, in TypeScript with Babylon.js and Vite. There is no server: two people play by connecting their browsers. [README.md](README.md) explains the game itself. This file covers what you need to change it safely.
 
 ## Commands
 
@@ -52,6 +52,12 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/find.ts` | What has been seen of the map, and the places found |
 | `src/sim/jobs.ts` | Work on offer each morning, and every step of doing it |
 | `src/sim/trade.ts` | Things to buy, beds, the claim, and what the dead leave behind |
+| `src/sim/company.ts` | A second player: coming, going, and how one chase can be after two people |
+| `src/net/wire.ts` | The connection, through PeerJS Cloud: `Room` for the host and `Visit` for the friend |
+| `src/net/delta.ts` | What changed in a world since last time |
+| `src/net/play.ts` | `Host`, which runs the only real world, and `Guest`, which guesses ahead and is put right |
+| `src/net/party.ts` | Which of those is going on. `main.ts` asks it for every step |
+| `src/ui/meet.ts` | The Play together panel |
 | `src/save.ts` | Keeping one game in the browser |
 | `src/sim/say.ts` | Every line anybody says |
 | `src/render/view.ts` | Each frame, in order: shadows, photographs of people, the scene, finishing |
@@ -65,13 +71,24 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 
 ## Rules that are easy to break
 
-**The simulation must stay deterministic.** Playing together is meant to come later, by sending only inputs.
+**The simulation must stay deterministic.** A friend's game runs the same steps ahead of the host's, so anything that differs between the two shows up as people being slid about.
 - Inside `src/sim`, no `Math.random`, no clocks, and nothing from the browser. Use `nextRandom`, `range` and `pick`.
 - Everything that changes lives on `World`, as plain data that survives JSON: no `Map`, `undefined`, `Infinity` or `NaN`. The path search keeps scratch arrays outside it, which is fine because nothing is remembered between searches.
 - `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
 - `players` is a list. Never assume there is only one inside `src/sim`.
 
-**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, `joined` carries 4 over to 5, `posted` carries 5 over to 6, `crooked` carries 6 over to 7, `barred` carries 7 over to 8, and `welcomed` carries 8 over to 9. `tests/save3.json` to `tests/save8.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
+**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, `joined` carries 4 over to 5, `posted` carries 5 over to 6, `crooked` carries 6 over to 7, `barred` carries 7 over to 8, `welcomed` carries 8 over to 9, and `shared` carries 9 over to 10. `tests/save3.json` to `tests/save9.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
+
+**There may be two players.** Only the host's world is real. Fifteen times a second it sends what changed, and the friend starts again from that and repeats every step the host has not heard of yet.
+- On a friend's machine `players` is put in another order, so that `players[0]` is always whoever is looking. Everything outside `src/sim` may rely on that. Inside `src/sim`, go by `id`. The host is always 1, and friends are 2 to 9.
+- Anything pressed must be in `InputFrame` and pass through `tidy`, or it will not reach the host. `tidy` is also all that stands between the host and whatever a stranger sends.
+- Never change `world` from the screen without going by `party.step`. A friend's copy is thrown away 15 times a second.
+- Both ends must run the same code. `__BUILD__` is a hash of `src`, and people with different ones are turned away.
+- With company, nothing pauses, slows down or skips the night. Ask `company(w)` before calling `morning` for one person's sake.
+- `cry.who` is who they are after just now, and `cry.pal` is the other one. Ask `sought(w, p)`, use `onto` to turn the chase to somebody, and `off` when it is over for one of them.
+- `note` needs to go to everybody it concerns. Kinds in `YOURS` (`main.ts`) are only shown to whoever they are about, and those in `SURE` (`play.ts`) are never shown on a guess.
+- `pack` leaves the friend out, and keeps what they own in `w.friends`. Their horse exists only while they do.
+- `tests/link.ts` joins two games with a slow wire. Use it after changing anything a friend does.
 
 **There are two towns.** `TOWNS` lists them, and town 0 is Cutpurse Creek. `STOCKS`, `DOORS`, `price` and `faces` have one entry for each, `homeOf(f)` says where somebody belongs, and `w.cry.town` says whose chase it is. Never measure "in town" from the middle of the map: ask `outOf`. The cast is in one list, so new people go at the end, and `FIRST` + index is their id.
 

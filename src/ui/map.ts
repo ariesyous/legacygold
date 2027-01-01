@@ -74,6 +74,7 @@ export class Chart {
     if (w.cry.on && w.cry.lost > 1) { const q = outside(w.cry), [x, y] = at(q.x, q.z), r = (16 + w.cry.lost * 0.7) * k; c.fillStyle = '#b0302a33'; c.strokeStyle = '#9c2a26'; c.lineWidth = 2.5; c.setLineDash([7, 5]); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.stroke(); c.setLineDash([]); say('They are searching', x, y + r + font * 0.6, '#9c2a26'); }
     const me = w.players[0], h = w.horses.find((q) => q.owner === me.id);
     if (h && !me.horse) { const [x, y] = at(h.x, h.z); c.fillStyle = '#4c3329'; c.beginPath(); c.arc(x, y, 4, 0, 7); c.fill(); if (gap(h, me) > 12) say(h.name, x, y - font * 0.8, '#4c3329'); }
+    const pal = w.players[1]; if (pal) { const q = outside(pal), [x, y] = at(q.x, q.z); c.fillStyle = '#2f6a78'; c.strokeStyle = '#1a1112'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); c.stroke(); say(pal.name, x, y - font * 0.9, '#1f4d58'); }
     const o = outside(me), [x, y] = at(o.x, o.z); c.save(); c.translate(x, y); c.rotate(me.facing); c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fillStyle = '#a64c30'; c.strokeStyle = '#1a1112'; c.lineWidth = 2.5; c.stroke(); c.fill(); c.restore();
     c.fillStyle = '#4c3329'; c.fillText('N', wide - 20, 18); c.fillRect(wide - 21, 30, 2, 16);
   }

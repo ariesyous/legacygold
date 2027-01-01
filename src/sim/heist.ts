@@ -1,5 +1,6 @@
 /** Getting in where you were not asked: a lock after dark, and the two strongrooms. Nobody goes inside. What there is to take is just behind the door. */
 import { apart, lying, settle, towards, turnTo, walk } from './bodies';
+import { sought } from './company';
 import { named, shove, spread, takeUp, wrong } from './crime';
 import { BREAK, HEIST } from './feel';
 import { act, homeOf, rouse } from './folk';
@@ -26,7 +27,7 @@ const near = (w: World, p: Player) => (late(w.sky.hour) ? LOCKS.findIndex((l) =>
 
 /** The Use button, at somebody's door in the middle of the night. */
 export function picking(w: World, p: Player): Player['offer'] {
-  if (w.cry.on && w.cry.who === p.id) return null; const i = near(w, p); if (i < 0) return null;
+  if (w.cry.on && sought(w, p)) return null; const i = near(w, p); if (i < 0) return null;
   return w.locks[i] > 0 ? null : { use: 'lock', to: i, text: p.door === i + 1 ? 'Keep working the lock' : 'Work the lock', bad: true };
 }
 export function begin(w: World, p: Player) {

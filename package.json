@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@babylonjs/core": "^9.40.0"
+    "@babylonjs/core": "^9.40.0",
+    "peerjs": "^1.5.5"
   },
   "devDependencies": {
     "@fontsource/jacquard-24": "^5.0.0",

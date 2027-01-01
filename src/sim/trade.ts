@@ -7,6 +7,7 @@ import { act } from './folk';
 import { hallBy } from './halls';
 import { keeper, TABLES } from './jobs';
 import { turned } from './loot';
+import { tellRest, troubled } from './company';
 import { nextRandom, range } from './rng';
 import { note, say } from './say';
 import { COUNTERS, FLETCHERS, spotOf, townOf } from './town';
@@ -48,6 +49,7 @@ export function housing(w: World, p: Player): Player['offer'] {
     if (p.venison) { const j = p.jobs.find((q) => q.kind === 'venison' && q.to === table); return j ? { use: 'sell', to: j.id, text: `Hand over the venison, ${j.pay} pence` } : { use: 'sell', to: 0, text: `Sell the venison, ${table ? PRICE.farVenison : PRICE.venison} pence` }; }
     if (p.purse >= PRICE.ale) return { use: 'ware', to: 0, text: `A cup of ale, ${PRICE.ale} pence` };
   }
+  const not = (bed || (w.claim.stage > 1 && by(p, CLAIM.door))) && late(w) && safe(w, p) ? troubled(w, p) : undefined; if (not) return { use: 'info', to: 0, text: `Not while ${not.name} is in trouble` };
   if (bed && safe(w, p)) return !late(w) ? { use: 'info', to: 0, text: 'Beds from five o\'clock' } : p.purse >= PRICE.bed ? { use: 'sleep', to: PRICE.bed, text: `A bed until morning, ${PRICE.bed} pence` } : { use: 'info', to: 0, text: `A bed is ${PRICE.bed} pence` };
   const c = w.claim;
   if (by(p, CLAIM.sign)) { const [what, cost] = c.stage === 0 ? ['Buy this claim', PRICE.claim] : ['Build a cabin', PRICE.cabin]; if (c.stage < 2) return p.purse >= cost ? { use: 'ware', to: 4 + c.stage, text: `${what}, ${cost} pence` } : { use: 'info', to: 0, text: `${what}: ${cost} pence, when you have it` }; }
@@ -71,7 +73,7 @@ export function deal(w: World, p: Player): boolean {
       if (o.to === 5) { pay(PRICE.cabin, 'Four walls and most of a roof'); w.claim.stage = 2; } return true;
     case 'sell': { const j = p.jobs.find((q) => q.id === o.to && q.kind === 'venison'), n = j ? j.pay : townOf(p.x, p.z) ? PRICE.farVenison : PRICE.venison; p.venison--; p.purse += n; if (j) p.jobs = p.jobs.filter((q) => q !== j); note(w, 'coin', p, 2, `Paid ${n} pence`); return true; }
     case 'dig': { const n = Math.floor(range(w, 4, 10)); w.claim.dug = w.day; act(p, 'swing'); p.stun = 1.9; p.purse += n; note(w, 'coin', p, 2, `Gold! Worth ${n} pence`); return true; }
-    case 'sleep': p.purse -= o.to; p.hp = WHOLE; p.grit = 5; p.slip = 0; morning(w, false); note(w, 'slept', p, o.to ? 0 : 1, o.to ? BEDS[Math.floor(nextRandom(w) * BEDS.length)] : 'Rain came in by the door. It is your rain, and your door.'); return true;
+    case 'sleep': p.purse -= o.to; p.hp = WHOLE; p.grit = 5; p.slip = 0; morning(w, false); tellRest(w, p, 'slept', `${p.name} found a bed. You got what sleep you could.`); note(w, 'slept', p, o.to ? 0 : 1, o.to ? BEDS[Math.floor(nextRandom(w) * BEDS.length)] : 'Rain came in by the door. It is your rain, and your door.'); return true;
     case 'pack': { const q = w.packs[o.to]; if (!q) return true; w.packs.splice(o.to, 1); p.purse += q.purse; p.venison += q.venison; for (const s of ['lantern', 'quiver', 'saddle', 'pouch', 'lock'] as const) p.kit[s] ||= q.kit[s]; p.arrows = Math.min(room(p), p.arrows + q.arrows); p.shot = Math.min(pouch(p), p.shot + q.shot); act(p, 'stoop'); p.stun = 0.9; note(w, 'coin', p, 3, `Theirs, and now yours: ${holds(q)}`); return true; }
     default: return false;
   }

@@ -1,6 +1,7 @@
 import type { View } from '../render/view';
 import { BOSSES, RIDERS, stout } from '../sim/bandits';
 import { wanted, worth } from '../sim/boss';
+import { sought } from '../sim/company';
 import { fine } from '../sim/crime';
 import { after, cold, days, DOORS, seals } from '../sim/law';
 import { open } from '../sim/bodies';
@@ -12,7 +13,7 @@ import { EAST_SIGNS } from '../sim/east';
 import { homeOf } from '../sim/folk';
 import { HOLD } from '../sim/hero';
 import { brief } from '../sim/jobs';
-import { outside } from '../sim/halls';
+import { hallAt, outside } from '../sim/halls';
 import { footing, placeAt, townOf, TOWNS } from '../sim/town';
 import type { Ev, Person, World } from '../sim/types';
 import { clock } from './panel';
@@ -55,10 +56,18 @@ export class Hud {
     else if (f) { bad = f.nerve === 3 && f.fear < 1; full = f.fear; says = bad ? 'Going for a weapon!' : f.stage === 3 ? 'Nothing left' : f.fear >= 1 ? 'Handing it over' : f.nerve === 2 ? 'Not convinced' : 'Losing their nerve'; }
     text($('fearT'), says); e.classList.toggle('bad', bad); $('fearBar').style.transform = `scaleX(${Math.min(1, full)})`;
   }
+  /** In another world now, so nothing said before counts. */
+  fresh() { this.grave = this.place = this.sign = this.sheets = ''; this.placeT = 0; this.lit = -1; $('alarm').hidden = true; $('curtain').hidden = true; }
+  /** Your friend's name, wherever they are. Off to one side if that is where they have got to. */
+  private pal(me: World['players'][number], k: number) {
+    const o = this.world.players[1], e = $('pal'), mine = hallAt(me), theirs = o && hallAt(o); e.hidden = !o || (!!mine && mine !== theirs); if (!o || e.hidden) return; const at = mine === theirs ? { x: o.px + (o.x - o.px) * k, z: o.pz + (o.z - o.pz) * k } : outside(o), d = Math.hypot(at.x - me.x, at.z - me.z), p = this.view.shot.project([at.x, footing(at.x, at.z) + o.up + (o.horse ? 3 : o.dead ? 1 : 2.25), at.z]);
+    let x = p.x, y = p.y; if (p.d < 0.5) { const s = this.view.shot, r = s.right, side = (at.x - s.eye[0]) * r[0] + (at.z - s.eye[2]) * r[2]; x = side > 0 ? 1 : -1; y = 0; } const edge = innerWidth < 700 ? 0.8 : 0.9; x = Math.max(-edge, Math.min(edge, x)); y = Math.max(-0.5, Math.min(0.8, y));
+    text($('palName'), o.name); text($('palFar'), o.dead ? 'dead' : o.stocks ? 'in the stocks' : theirs && !mine ? 'indoors' : d > 25 ? `${Math.round(d / 5) * 5} m` : ''); e.classList.toggle('hurt', o.hp < WHOLE * 0.35 && !o.dead); e.style.transform = `translate(${Math.round((x * 0.5 + 0.5) * innerWidth)}px,${Math.round((0.5 - y * 0.5) * innerHeight)}px) translate(-50%,-100%)`;
+  }
   note(s: string) { text($('note'), s); $('note').classList.add('on'); this.noteT = 2.4; }
   happen(e: Ev) {
     const c = $('curtain'), fall = (title: string, words: string, secs: number) => { text($('fate'), title); text($('verdict'), words); c.classList.remove('lift'); c.hidden = false; void c.offsetWidth; clearTimeout(this.up); clearTimeout(this.off); this.up = window.setTimeout(() => c.classList.add('lift'), secs * 1000); this.off = window.setTimeout(() => { c.hidden = true; }, secs * 1000 + 1200); };
-    if (e.kind === 'died') fall(e.n ? 'Taken' : 'Dead', `${e.s} Next morning, another stranger steps down in Penny Street.`, 4);
+    if (e.kind === 'died') fall(e.n ? 'Taken' : 'Dead', `${e.s} Next morning, another stranger steps down in Penny Street.`.replace('Next morning', this.world.players[1] ? 'Before long' : 'Next morning'), 4);
     if (e.kind === 'cut' && e.who === this.world.players[0].id) { const h = $('sting'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); }
     if (e.kind === 'found') { const [name, word] = e.s.split('|'), f = $('found'); text($('foundName'), name); text($('foundWord'), word); f.hidden = true; void f.offsetWidth; f.hidden = false; clearTimeout(this.gone); this.gone = window.setTimeout(() => { f.hidden = true; }, 5000); }
     if (e.kind === 'raid') this.alarm(e.n, e.s);
@@ -111,10 +120,11 @@ export class Hud {
       const m = this.marks[n++]; m.hidden = false; m.classList.toggle('due', due); m.style.opacity = String(d > 30 ? (45 - d) / 15 : 1); m.style.transform = `translate(${Math.round((p.x * 0.5 + 0.5) * innerWidth)}px,${Math.round((0.5 - p.y * 0.5) * innerHeight) - (d < 4.5 ? 14 : 0)}px) rotate(45deg) scale(${d < 12 ? 1 : 0.75})`;
     }
     for (; n < this.marks.length; n++) this.marks[n].hidden = true;
-    const c = w.cry, cry = $('cry'), n5 = seals(w); $('seals').hidden = !c.on; if (n5 !== this.lit) { this.lit = n5; [...$('seals').children].forEach((e, i) => e.classList.toggle('on', i < n5)); $('seals').setAttribute('aria-label', `Wanted, ${n5} of 5`); } cry.hidden = !(c.on || me.stocks > 0);
+    this.pal(me, k);
+    const c = w.cry, mine = c.pal.who === me.id ? c.pal : c, yours = !w.players[1] || sought(w, me), cry = $('cry'), n5 = seals(w); $('seals').hidden = !c.on; if (n5 !== this.lit) { this.lit = n5; [...$('seals').children].forEach((e, i) => e.classList.toggle('on', i < n5)); $('seals').setAttribute('aria-label', `Wanted, ${n5} of 5`); } cry.hidden = !(c.on || me.stocks > 0);
     if (me.stocks > 0) { text($('cryName'), 'In the stocks'); text($('cryText'), `Let out in ${Math.ceil(me.stocks)} seconds`); $('cryBar').style.transform = `scaleX(${me.stocks / (me.term || 1)})`; }
     else if (c.on) {
-      text($('cryName'), n5 === 2 && watch(w) ? 'The watch' : AFTER[n5]); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : !c.known && !away ? `${hunting(w)} after you. None knows your face` : !c.known ? 'Out of sight. Keep the mask on' : away ? 'Out of sight. Stay hidden' : `${hunting(w)} after you, ${c.blood > 1 || seals(w) > 2 || !c.voices ? 'and no fine will do' : `fine ${pence(fine(w))}`}`);
+      text($('cryName'), n5 === 2 && watch(w) ? 'The watch' : AFTER[n5]); const away = c.lost > 1; text($('cryText'), me.held > 0 ? 'They have hold of you' : !yours ? `After ${w.players[1].name}, not you` : !mine.known && !away ? `${hunting(w)} after you. None knows your face` : !mine.known ? 'Out of sight. Keep the mask on' : away ? 'Out of sight. Stay hidden' : `${hunting(w)} after you, ${c.blood > 1 || seals(w) > 2 || !c.voices ? 'and no fine will do' : `fine ${pence(fine(w, me.id))}`}`);
       $('cryBar').style.transform = `scaleX(${me.held > 0 ? me.held : away ? 1 - c.lost / cold(w) : 1})`;
     }
     cry.classList.toggle('held', me.held > 0); cry.classList.toggle('away', c.lost > 1 && me.stocks <= 0);

@@ -1,12 +1,13 @@
 /** Every other day somebody with a pistol waits in one of the squares until the middle of the afternoon, for anybody who fancies it. */
 import { DUEL, fresh } from './bandits';
 import { apart, lying, sees, shot, towards, turnTo, walk } from './bodies';
-import { DUELS, GUNS, OUTLAWS } from './feel';
+import { DUELS, GUNS, OUTLAWS, SLOW } from './feel';
 import { mend, sheathe } from './fight';
 import { act, live, rouse } from './folk';
 import { fire, gunplay } from './gunmen';
 import { go } from './paths';
 import { calm } from './raid';
+import { company } from './company';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
 import { TOWNS, townOf } from './town';
@@ -85,7 +86,7 @@ export function duel(w: World) {
   // Everybody else stands back. The two of them stand still.
   room(w);
   p.x = g.x + Math.sin(g.a) * PACES; p.z = g.z + Math.cos(g.a) * PACES;
-  if (D.stage === 'stand') { if (D.t < D.bell) return; D.stage = 'draw'; D.t = 0; const k = (D.stake - DUELS.stake[0]) / (DUELS.stake[1] - DUELS.stake[0]); D.ready = DUELS.quick[0] + (DUELS.quick[1] - DUELS.quick[0]) * k + range(w, -0.08, 0.08); note(w, 'duel', p, 5, 'Draw!'); return; }
+  if (D.stage === 'stand') { if (D.t < D.bell) return; D.stage = 'draw'; D.t = 0; const k = (D.stake - DUELS.stake[0]) / (DUELS.stake[1] - DUELS.stake[0]); D.ready = DUELS.quick[0] + (DUELS.quick[1] - DUELS.quick[0]) * k + range(w, -0.08, 0.08); if (company(w)) D.ready /= SLOW.duel; /* The world cannot slow down for one of two people, so the other hand does. */ note(w, 'duel', p, 5, 'Draw!'); return; }
   if (D.t > D.ready - 0.6 && b.act !== 'aim') { b.out = true; act(b, 'aim'); b.t = 0; note(w, 'steel', b); } if (D.t >= D.ready - 0.3 && D.t - STEP < D.ready - 0.3) note(w, 'glint', b);
   if (D.t >= D.ready) { fire(w, b, p, DUELS.gun); D.shots++; D.ready = D.t + (D.shots % 2 ? 0.6 : 2.4); }
   if (D.t > 15) { note(w, 'duel', p, 4, 'Nobody is hit. Honour is satisfied'); say(w, b, line(w, 'tied'), true); leave(w); }

@@ -1,5 +1,6 @@
 /** Holding people up: who is being robbed, how frightened they are, and what they do about it. */
 import { ahead, apart, lying, open, sees, towards, turnTo, walk } from './bodies';
+import { sought } from './company';
 import { blame, spread, wrong } from './crime';
 import { facing } from './duel';
 import { OUTLAWS, ROB } from './feel';
@@ -41,7 +42,7 @@ export function demand(w: World, p: Player) {
 }
 /** Whoever was robbed will say so, once they have their breath back. */
 function tell(w: World, p: Player, f: Folk, secs: number) {
-  if (!p.masked) marked(w, p, f); if (!(p.told && w.cry.who === p.id)) blame(w, p, 'rob', 2, [f]); f.knows = true; f.wary = 240; f.hear = secs * range(w, 0.8, 1.3) * (wary(w, f.id) && f.fear < 1 ? 0.5 : 1); p.told = false;
+  if (!p.masked) marked(w, p, f); if (!(p.told && sought(w, p))) blame(w, p, 'rob', 2, [f]); f.knows = true; f.wary = 240; f.hear = secs * range(w, 0.8, 1.3) * (wary(w, f.id) && f.fear < 1 ? 0.5 : 1); p.told = false;
 }
 /** You have stopped pointing it at them. */
 function loosen(w: World, p: Player, f: Folk) {

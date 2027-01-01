@@ -2,7 +2,7 @@
 
 The start of a lo-fi open world game for the browser, set round Cutpurse Creek, a muddy medieval gold-rush town, and Tollmere, the walled market town over the river. Built with [Babylon.js](https://www.babylonjs.com).
 
-It is a playable demo: two towns in two valleys, nearly a kilometre from end to end, sixty people with names and jobs, thirty-eight buildings you can walk into, four bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce. There is no story and no goal. It keeps itself in your browser, so you can come back.
+It is a playable demo: two towns in two valleys, nearly a kilometre from end to end, sixty people with names and jobs, thirty-eight buildings you can walk into, four bands of bandits in the hills, a horse called Farthing, and a law that everybody has to help enforce. There is no story and no goal. It keeps itself in your browser, so you can come back. A friend can join you in it.
 
 ## What there is to do
 
@@ -36,6 +36,18 @@ It is a playable demo: two towns in two valleys, nearly a kilometre from end to 
 - **Pay for it.** Every crime somebody lives to tell of goes on the price on your head, and that stays when the chase is over. A reeve's man who gets a good look at you starts it again, and above 40 pence hunters may find you on the road. Pay it at the reeve's door, or at the watch house in Tollmere, or hand yourself in and serve it.
 - **Or run for it.** Each town keeps its own price on your head. News takes a day to cross the river, unless the king's riders bring it, and paying at one door does not settle with the other.
 - **Live with it.** Fists only knock people out, but blades and arrows kill, and anyone can die. The dead stay dead: they get a grave in the churchyard, and in a day or two a newcomer walks in and takes the job. If you die yourself, another stranger arrives next morning, and the town remembers the last one. The claim and the map pass on. The price on your head does not. Your pence and gear lie where you fell for two days, unless you were hanged.
+
+## Playing with a friend
+
+Press **Play together**, then **Host in my valley**, and send your friend the link or the six-letter code. They open it, press **Join**, and walk in beside you with a horse of their own. Two can play at once.
+
+- **It is the host's world.** Their town, their claim, their hour of the day. The friend's own valley waits at home, untouched. What a friend earns in yours is kept for when they come back.
+- **Together in most things.** The map, raids, and the people of both towns are shared. Purses, jobs, sacks and the price on your head are your own. If both of you are wanted, the law goes for whoever it can see, so one can draw it off.
+- **Nothing waits.** Opening the map or letting go of the mouse does not stop the world, and there is no slow motion. In a duel the stranger is slower to draw instead. Either of you can sleep until morning for both, unless the other is in trouble. Dying or going to the cells does not skip the night.
+- **You cannot hurt each other** unless the host turns that on.
+- **If the host leaves, it is over.** Their page has to stay open, though it may be behind others.
+
+There is no server to run. [PeerJS's free public service](https://peerjs.com) introduces the two browsers, and then they talk directly, so each can see the other's internet address. Some office, school and mobile networks do not allow that. Both of you need the same version of the game, so refresh if it says that you do not.
 
 ## Controls
 

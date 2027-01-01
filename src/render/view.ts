@@ -181,7 +181,7 @@ export class View {
 
   /** Where a shot has to be pointed to land where the middle of the picture is. */
   aim(w: World): { yaw: number; pitch: number } {
-    const me = w.players[0], s = this.shot, from = footing(me.x, me.z) + me.up + (me.horse ? 2.35 : 1.45), list = [...w.folk, ...w.bandits, ...w.law].filter((f) => !f.inside && !f.dead); const gun = me.out && (me.arm === 'pistol' || me.arm === 'long') ? GUNS[me.arm] : null; let d = Math.hypot(s.eye[0] - me.x, s.eye[2] - me.z) + 0.9, x = 0, y = 0, z = 0;
+    const me = w.players[0], s = this.shot, from = footing(me.x, me.z) + me.up + (me.horse ? 2.35 : 1.45), list = [...(w.feud ? w.players.slice(1) : []), ...w.folk, ...w.bandits, ...w.law].filter((f) => !(f as { inside?: boolean }).inside && !f.dead); const gun = me.out && (me.arm === 'pistol' || me.arm === 'long') ? GUNS[me.arm] : null; let d = Math.hypot(s.eye[0] - me.x, s.eye[2] - me.z) + 0.9, x = 0, y = 0, z = 0;
     for (; d < (gun ? 95 : 60); d += 0.2) { x = s.eye[0] + s.fwd[0] * d; y = s.eye[1] + s.fwd[1] * d; z = s.eye[2] + s.fwd[2] * d; if (y < footing(x, z) + 0.05 || list.some((f) => Math.hypot(f.x - x, f.z - z) < 0.32 && y < footing(f.x, f.z) + (f.horse ? 2.9 : 1.9))) break; }
     // A gun is good enough to hit what it points at. With a bow the hand makes up for about half of the drop, and the rest is up to you.
     const flat = Math.hypot(x - me.x, z - me.z) || 1; return { yaw: Math.atan2(x - me.x, z - me.z), pitch: Math.atan2(y - from + (gun ? 1.5 * (flat / gun.speed) ** 2 : 2.4 * (flat / 44) ** 2), flat) };

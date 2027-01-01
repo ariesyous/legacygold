@@ -4,7 +4,8 @@ import { AIRBORNE, ARMS, BANG, BLADES, COUNTER, GUNS, HEAD, LOCK, POUCH, RAID, R
 import { BOSSES, DUEL, OUTLAW, rally, RIDERS, ROAD, stout, TAM } from './bandits';
 import { fallen } from './boss';
 import { beaten, facing, noDuel, stranger } from './duel';
-import { caught, quiet, shove, wrong } from './crime';
+import { company, sought } from './company';
+import { caught, off, quiet, shove, wrong } from './crime';
 import { act, BODY, bury, dig, live, place, rouse } from './folk';
 import { clearRoad } from './holdup';
 import { brawl, startle } from './rob';
@@ -21,7 +22,7 @@ import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
 import { beyond, footing, NORTH, placeAt, START, townOf, TOWNS } from './town';
 import { scare, strike } from './wild';
-import { type Bandit, type Body, clamp, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
+import { type Bandit, type Body, clamp, FIRST, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
 /** Wounds a player can take, and arrows to start with. */
 export const WHOLE = 10, QUIVER = 12;
@@ -33,7 +34,9 @@ export const ramming = (p: Player, kind: 'pistol' | 'long') => GUNS[kind].reload
 const isPlayer = (o: Person): o is Player => 'purse' in o;
 /** Everybody a blade could reach. */
 export const others = (w: World): Folk[] => [...w.folk, ...w.bandits, ...w.law].filter((f) => !f.inside && !f.dead);
-export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (f.mode === 'stand' && f.chat === p.id) || (w.cry.who === p.id && w.cry.blood > 0 && f.mode === 'chase');
+/** Friends, if they have agreed to fight. */
+export const rivals = (w: World, p: Player): Player[] => (w.feud ? w.players.filter((q) => q !== p && !q.dead && !q.stocks) : []);
+export const foe = (w: World, p: Player, f: Folk) => f.trade === 'bandit' || (f.mode === 'stand' && f.chat === p.id) || (sought(w, p) && w.cry.blood > 0 && f.mode === 'chase');
 
 export function makePlayer(id: number, look: number): Player {
   return {
@@ -60,9 +63,9 @@ export function wound(w: World, o: Person, by: { id: number; x: number; z: numbe
   // The guards on the gold do not wait to be introduced.
   if (p && f && ours(f)) alarm(w, p);
   o.hp -= harm; o.calm = 0; note(w, 'cut', o, harm, String(by.id));
-  if (p && f) note(w, 'hit', o, (head ? 2 : 1) + (o.hp <= 0 ? 2 : 0), String(p.id));
+  if (p) note(w, 'hit', o, (head ? 2 : 1) + (o.hp <= 0 ? 2 : 0), String(p.id));
   // Up to two seals the reeve's men want you alive, and stop when you do.
-  if (isPlayer(o) && o.hp <= 0 && w.cry.on && w.cry.who === o.id && seals(w) < 3 && w.folk.some((q) => q.id === by.id && q.trade === 'reeve')) { o.hp = 1; caught(w, o); return; }
+  if (isPlayer(o) && o.hp <= 0 && w.cry.on && sought(w, o) && seals(w) < 3 && w.folk.some((q) => q.id === by.id && q.trade === 'reeve')) { o.hp = 1; caught(w, o); return; }
   if (o.hp <= 0) shove(o, a, push * 1.5);
   if (f && f.trade === 'bandit' && !hush) rally(w, f as Bandit, p);
   if (o.hp <= 0) { slay(w, o, by.name); if (BOSSES[o.id]) fallen(w, f as Bandit, p); if (p && f && !law && !hush && !w.bandits.some((b) => !b.dead && !b.inside && (b.mode === 'chase' || b.mode === 'rob'))) note(w, 'last', o, 1, String(p.id)); if (p && f) { if (law) { p.deeds.folk++; p.deeds.victim = f.name; if (wrong(w, p, 'murder', 4, noise, f.id)) { const c = w.cry; c.blood = 2; c.kills += f.trade === 'reeve' ? 2 : f.trade === 'guard' ? 0.5 : 1; charge(w, p, victim(f.trade)); } } else p.deeds.bandits++; } return; }
@@ -102,6 +105,7 @@ function cleave(w: World, p: Player) {
     if (knife && !p.horse && !lying(f) && unaware(f, p)) { wound(w, f, p, 99, 0.1, 0, 0, false, true); continue; } // One, from behind, and nobody hears it.
     wound(w, f, p, p.horse ? 3 : b.harm[n], p.horse ? 1.2 : b.push[n], b.stun[n], b.noise);
   }
+  for (const q of rivals(w, p)) if (apart(p, q) < reach && ahead(p, q, wide) && open(p.x, p.z, q.x, q.z)) wound(w, q, p, p.horse ? 3 : b.harm[n], p.horse ? 1.2 : b.push[n], b.stun[n], b.noise);
   for (const d of [...w.deer, ...w.dogs]) if (!d.dead && apart(p, d) < reach + 0.3 && ahead(p, d, wide)) strike(w, d, 3, p.id);
 }
 /** Turn to whoever means you harm. Anybody else has to be right in front, so that bystanders are never picked out for you. */
@@ -224,6 +228,7 @@ export function stepArrows(w: World) {
     // The two in a duel can only hit each other. Everybody else has seen one before, and is behind something.
     const two = w.duel.stage === 'draw' && (a.by === w.duel.who || a.by === stranger(w).id);
     for (const o of [...w.players.filter((q) => !q.dead && !q.stocks), ...others(w)]) {
+      if (!w.feud && a.by < FIRST && isPlayer(o)) continue;
       if (two && o.id !== w.duel.who && o.id !== stranger(w).id) continue;
       if (o.id === a.by || (a.by >= 700 && o.id >= 700) || (a.by >= LAW && !isPlayer(o)) || slippery(o)) continue; const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(o.x, o.z) - o.up, low = lying(o);
       if (t < best && Math.hypot(o.x - a.x - dx * t, o.z - a.z - dz * t) < (o.horse ? 0.6 : 0.42) && up > (o.horse ? 0.9 : 0) && up < (o.horse ? 2.9 : low ? 0.5 : 1.9)) { best = t; hit = o; head = !isPlayer(o) && !low && up > (o.horse ? 2.9 : 1.9) - HEAD.tall; }
@@ -242,7 +247,7 @@ export function stepArrows(w: World) {
 /** Everything that happens between now and breakfast. `all` puts the horses back too, and otherwise yours stays where you left her. */
 export function morning(w: World, all: boolean) {
   recall(w); for (const f of w.folk) if (!f.dead && f.z > NORTH) { f.up = 0; f.post = -1; } for (const f of w.folk) if (f.horse) dismount(w, f);
-  for (const h of w.horses) if (all || !w.players.some((p) => p.id === h.owner)) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; h.mode = 'wait'; h.way = []; }
+  for (const h of w.horses) if (!w.players.some((p) => p.horse === h.id || (!all && p.id === h.owner))) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; h.mode = 'wait'; h.way = []; }
   const night = (7.4 - w.sky.hour + 24) % 24; if (w.sky.rate || !all) w.sky.hour = 7.4; w.cry = quiet(); w.arrows = []; w.thrown = [];
   for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back = Math.max(f.back - night * 20, 200); } // Nobody walks in to take over from the dead before breakfast is over.
   for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = f.stage = f.knew = 0; f.spot = -1; }
@@ -256,10 +261,12 @@ export function another(w: World, p: Player, taken: boolean) {
   const where = placeAt(p.x, p.z), at = /^[A-Z]/.test(where) && !/^(The|Back) /.test(where) ? `at ${where}` : `by ${where.replace(/^The /, 'the ').replace(/^Back/, 'the back')}`;
   const s = taken ? `Taken for the murder of ${p.deeds.victim}. The town does not wait long over such things.` : `Killed by ${p.by}, ${at}.`;
   w.tale = p.deeds.folk ? { kind: 'murder', victim: p.deeds.victim } : p.deeds.bandits > 2 ? { kind: 'hero', victim: '' } : { kind: 'none', victim: '' };
-  if (p.horse) dismount(w, p); p.jobs = []; dig(w, 'A stranger', townOf(p.x, p.z)); morning(w, true);
+  if (p.horse) dismount(w, p); p.jobs = []; dig(w, p.name === 'You' ? 'A stranger' : p.name, townOf(p.x, p.z));
+  // A friend who is still on their feet does not lose the night.
+  if (company(w)) { off(w, p, 'caught'); w.events.pop(); } else morning(w, true);
   // What they had stays where they fell, unless the law has it. Two days, and then somebody else has been past.
   if (!taken && (p.purse || p.venison || p.arrows || Object.values(p.kit).some(Boolean))) w.packs.push({ owner: p.id, x: outside(p).x, z: outside(p).z, purse: p.purse, arrows: p.arrows, shot: p.shot, venison: p.venison, kit: { ...p.kit }, left: 960 });
-  const fresh = makePlayer(p.id, p.look + 1); for (const q of w.players) if (q !== p && Math.hypot(q.x - fresh.x, q.z - fresh.z) < 1) fresh.x += 1.2; Object.assign(p, fresh); p.px = p.x; note(w, 'died', p, taken ? 1 : 0, s);
+  const fresh = { ...makePlayer(p.id, p.look + 1), name: p.name }; for (const q of w.players) if (q !== p && Math.hypot(q.x - fresh.x, q.z - fresh.z) < 1) fresh.x += 1.2; Object.assign(p, fresh); p.px = p.x; note(w, 'died', p, taken ? 1 : 0, s);
 }
 /** Mend slowly, once nobody has cut you for a while. */
 export function mend(o: Person, whole: number) { o.calm += STEP; if (o.cool > 0) o.cool = Math.max(0, o.cool - STEP); if (o.calm > 6 && o.hp < whole) o.hp = Math.min(whole, o.hp + STEP * 0.6); }

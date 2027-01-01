@@ -1,7 +1,8 @@
 /** What a player can do, one step at a time. */
 import { ahead, aloft, apart, fall, lying, settle, towards, turnTo, walk } from './bodies';
-import { bare, caught, fine, hurt, hush, wrong } from './crime';
-import { another, blade, counter, face, gunOf, holding, mend, others, pick, pouch, ranged, room, sabre, sheathe, square, WHOLE, wound } from './fight';
+import { sought } from './company';
+import { bare, caught, fine, hurt, off, wrong } from './crime';
+import { another, blade, counter, face, gunOf, holding, mend, others, pick, pouch, ranged, rivals, room, sabre, sheathe, square, WHOLE, wound } from './fight';
 import { BUTT, HEIST, RECALL, ROLL, STALK, WAGON } from './feel';
 import { act } from './folk';
 import { rally } from './bandits';
@@ -36,7 +37,7 @@ function offer(w: World, p: Player): Player['offer'] {
   const seconds = challenge(w, p); if (seconds) return seconds;
   const gold = crate(w, p) ?? cracking(w, p); if (gold) return gold;
   const near = w.folk.filter((f) => up(f) && apart(p, f) < 2).sort((a, b) => apart(p, a) - apart(p, b));
-  if (w.cry.on && w.cry.who === p.id) { const r = w.folk.find((f) => f.trade === 'reeve' && f.knows && up(f) && apart(p, f) < 4); if (r && w.cry.blood < 2 && p.purse >= fine(w)) return { use: 'fine', to: r.id, text: `Pay ${fine(w)} pence and be done` }; }
+  if (w.cry.on && sought(w, p)) { const r = w.folk.find((f) => f.trade === 'reeve' && f.knows && up(f) && apart(p, f) < 4); if (r && w.cry.blood < 2 && p.purse >= fine(w, p.id)) return { use: 'fine', to: r.id, text: `Pay ${fine(w, p.id)} pence and be done` }; }
   const gone = [...w.folk, ...w.bandits, ...w.law].find((f) => f.dead && !f.inside && f.pocket > 0 && apart(p, f) < 1.6); if (gone) return { use: 'loot', to: gone.id, text: `Take what ${gone.name} carried`, bad: gone.trade !== 'bandit' };
   const deer = w.deer.findIndex((d) => d.dead > 0 && d.back > 0 && apart(p, d) < 1.7); if (deer >= 0) return { use: 'skin', to: deer, text: 'Take the venison' };
   const n = w.nuggets.findIndex((q) => q.back <= 0 && Math.hypot(q.x - p.x, q.z - p.z) < 1.3); if (n >= 0) return { use: 'nugget', to: n, text: 'Take the gold' };
@@ -45,7 +46,7 @@ function offer(w: World, p: Player): Player['offer'] {
   if (h) return h.owner === p.id || h.owner === GANG ? { use: 'mount', to: h.id, text: `Ride ${h.name}` } : { use: 'steal', to: h.id, text: `Steal ${h.name}`, bad: true };
   // A purse can be reached from behind, by somebody who is not running.
   const mark = near.find((f) => apart(p, f) < 1.35 && f.pocket > 0 && !f.knows && !ahead(f, p, 1.75) && ahead(p, f, 1.1) && p.speed < 3); if (mark) return { use: 'pocket', to: mark.id, text: `Pick ${mark.name}'s pocket`, bad: true };
-  const bad = w.cry.on && w.cry.who === p.id ? door(w, p) : null; if (bad && bad.use !== 'info') return bad;
+  const bad = w.cry.on && sought(w, p) ? door(w, p) : null; if (bad && bad.use !== 'info') return bad;
   const trade = fencing(w, p) ?? (p.masked ? null : hiring(w, p)) ?? shopping(w, p) ?? housing(w, p) ?? inside(w, p); if (trade && trade.use !== 'info') return trade; const way = picking(w, p) ?? door(w, p), next = way && way.use !== 'info' ? way : (trade ?? way); if (next) return next;
   const c = COUNTERS.findIndex((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.35); const arrows = FLETCHERS.includes(c), keeper = arrows ? w.folk.find((f) => up(f) && f.there && f.spot === BEHIND[c]) : undefined;
   const shy = keeper && !w.cry.on ? turned(w, p, keeper.id) : null; if (shy) return shy;
@@ -89,7 +90,7 @@ function use(w: World, p: Player) {
     case 'balls': if (f && p.purse >= 4) { p.purse -= 4; p.shot = Math.min(pouch(p), p.shot + 8); note(w, 'coin', p, 1, '8 shot'); say(w, f, 'Mind which end you look down.'); f.shy = 20; } return;
     case 'amends': note(w, 'coin', p, 2, `${p.price[o.to]} pence paid. Nobody here is looking for you`); p.purse -= p.price[o.to]; settled(p, o.to); return;
     case 'serve': jail(w, p, 'Handed yourself in', o.to); return;
-    case 'fine': p.purse -= fine(w); settled(p, w.cry.town); if (f) say(w, f, 'Paid is paid. On your way.'); hush(w, 'coin'); w.events[w.events.length - 1].s = 'Fine paid'; return;
+    case 'fine': p.purse -= fine(w, p.id); settled(p, w.cry.town); if (f) say(w, f, 'Paid is paid. On your way.'); off(w, p, 'coin'); w.events[w.events.length - 1].s = 'Fine paid'; return;
     case 'lift': if (FLETCHERS.includes(o.to)) { p.arrows = Math.min(room(p), p.arrows + 3); note(w, 'coin', p, 0, '3 arrows'); } else { p.purse += 3; note(w, 'coin', p, 1, 'Worth 3 pence'); } wrong(w, p, 'thief', 1, 0); return;
     case 'pocket': if (f) {
       const got = Math.min(f.pocket, 2 + Math.floor(nextRandom(w) * 5)); f.pocket -= got; p.purse += got; note(w, 'coin', p, 1, `${got} pence`);
@@ -103,7 +104,10 @@ function use(w: World, p: Player) {
 }
 /** A blow or a push lands on whoever is in front. */
 function land(w: World, p: Player, fist: boolean) {
-  note(w, 'swish', p); const f = others(w).filter((q) => up(q) && apart(p, q) < 1.6 && ahead(p, q, 1)).sort((a, b) => apart(p, a) - apart(p, b))[0]; if (!f) return;
+  note(w, 'swish', p); const f = others(w).filter((q) => up(q) && apart(p, q) < 1.6 && ahead(p, q, 1)).sort((a, b) => apart(p, a) - apart(p, b))[0];
+  // A friend, if the two of you have agreed to fight, and nobody else is closer.
+  const q = rivals(w, p).find((o) => apart(p, o) < 1.6 && ahead(p, o, 1)); if (q && (!f || apart(p, q) < apart(p, f))) { if (p.act === 'butt') wound(w, q, p, BUTT.harm, BUTT.push, BUTT.stun, 8); else { hurt(w, q, p, fist ? 0.35 : 1.1, fist ? 1 : 0, fist ? 0.6 : 0.85); if (fist) note(w, 'hit', q, q.act === 'down' ? 0 : 1, String(p.id)); } return; }
+  if (!f) return;
   const twice = f.wary > 0 && f.act === 'hurt';
   if (p.act === 'butt') { wound(w, f, p, BUTT.harm, BUTT.push, BUTT.stun, 8); note(w, 'thud', f, 1); return; }
   // Fists only ever knock people out. That has a mark of its own, 0, so that nobody takes it for a kill.
