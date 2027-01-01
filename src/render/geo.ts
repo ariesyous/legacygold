@@ -6,7 +6,7 @@ import { T, TILE } from './textures';
 
 export type V = [number, number, number];
 /** What a surface is, as far as light is concerned. Travels to the shader in vertex alpha. */
-export const Kind = { plain: 8, metal: 6, grass: 5, leaf: 4, gold: 3, flame: 2, window: 1 } as const;
+export const Kind = { plain: 8, /** A window seen from indoors. */ pane: 7, metal: 6, grass: 5, leaf: 4, gold: 3, flame: 2, window: 1 } as const;
 /** A coat of paint: a colour, a texture to put it on with, and what kind of thing it is. */
 export interface Paint { c: number; t?: number; k?: number }
 export interface Opts { rx?: number; ry?: number; rz?: number; /** Turn the texture's grain a quarter. */ turn?: boolean; /** Shade as if curved. */ round?: boolean }

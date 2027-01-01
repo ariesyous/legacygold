@@ -7,8 +7,10 @@ import { wound } from '../src/sim/fight';
 import { FIRST, place, plan, rouse } from '../src/sim/folk';
 import { GALLOP, mount } from '../src/sim/horse';
 import { asks, brief, goal, LAIN, lostAt, newDay } from '../src/sim/jobs';
+import { hallBy } from '../src/sim/halls';
+import { through } from '../src/sim/rooms';
 import { route } from '../src/sim/paths';
-import { COUNTERS, FLETCHER, PLACES, SPOTS, spotOf, START } from '../src/sim/town';
+import { COUNTERS, FLETCHER, PLACES, spotOf, START } from '../src/sim/town';
 import { PRICE } from '../src/sim/trade';
 import type { Folk, InputFrame, Job, JobKind, World } from '../src/sim/types';
 import { createWorld, step } from '../src/sim/world';
@@ -39,7 +41,7 @@ describe('work', () => {
   });
   it('a camp is cleared at once if whoever runs it dies, and that is worth something of its own', () => { const w = busy((q) => job(q, 'bounty').to < 3), p = w.players[0], j = job(w, 'bounty'); take(w, j); const b = w.bandits.find((q) => q.camp === j.to && BOSSES[q.id])!; wound(w, b, p, 99, 0, 0); run(w, 30); expect(j.got).toBe(true); expect(p.jobs.find((q) => q.kind === 'head')!.pay).toBeGreaterThan(40); });
   it('venison goes to the tavern, for more if somebody asked', () => {
-    const w = busy(), p = w.players[0], j = job(w, 'venison'), s = SPOTS[spotOf('in3')]; take(w, j); p.venison = 2; put(p, s.x, s.z); step(w, [still]); expect(p.offer?.use).toBe('sell'); let n = p.purse; step(w, [tap]); done(w, j, n); n = p.purse; step(w, [still]); step(w, [tap]); expect(p.purse).toBe(n + PRICE.venison); expect(p.venison).toBe(0);
+    const w = busy(), p = w.players[0], j = job(w, 'venison'), h = hallBy(spotOf('in3'))!; take(w, j); p.venison = 2; through(w, p, h, true); put(p, h.counter!.x, h.counter!.z); step(w, [still]); expect(p.offer?.use).toBe('sell'); let n = p.purse; step(w, [tap]); done(w, j, n); n = p.purse; step(w, [still]); step(w, [tap]); expect(p.purse).toBe(n + PRICE.venison); expect(p.venison).toBe(0);
   });
   it('a debt is paid by asking, or by asking again once they are worried', () => {
     let nice = 0, not = 0; for (let s = 1; s < 40 && (!nice || !not); s++) { const w = noon(s), j = job(w, 'debt'); if (!j) continue; const p = w.players[0], f = take(w, j), d = w.folk.find((q) => q.id === j.to)!; meet(w, d, 2); expect(p.offer?.use).toBe('dun'); step(w, [tap]); if (j.got) nice++; else { not++; run(w, 5); step(w, [tap]); expect(j.got).toBe(false); d.wary = 20; run(w, 5); step(w, [tap]); expect(j.got).toBe(true); } const n = p.purse; meet(w, f); step(w, [tap]); done(w, j, n); } expect(nice).toBeGreaterThan(0); expect(not).toBeGreaterThan(0);
@@ -57,12 +59,12 @@ describe('things to buy', () => {
   it('are not mentioned to those who cannot pay', () => { const w = alone(), p = w.players[0]; p.purse = 3; stall(w, 0); expect(p.offer?.use).toBe('lift'); const h = w.folk.find((f) => f.trade === 'drover')!; meet(w, h); expect(p.offer?.use).toBe('greet'); });
   it('a lantern and a quiver, over the counter', () => { const w = alone(), p = w.players[0]; p.purse = 50; stall(w, 0); expect(p.offer?.text).toContain('lantern'); step(w, [tap]); expect(p.kit.lantern).toBe(true); expect(p.purse).toBe(35); stall(w, FLETCHER); step(w, [tap]); expect(p.kit.quiver).toBe(true); expect(p.purse).toBe(15); p.arrows = 30; run(w, 2); expect(p.offer?.use).toBe('buy'); step(w, [tap]); expect(p.arrows).toBe(36); });
   it('a saddle makes a faster horse', () => { const top = (saddle: boolean) => { const w = alone(), p = w.players[0]; w.folk = []; w.bandits = []; put(w.horses[0], -40, 0); p.kit.saddle = saddle; mount(w, p, w.horses[0]); let v = 0; for (let t = 0; t < 300; t++) { step(w, [{ mx: 1, mz: 0, run: true }]); v = Math.max(v, p.speed); } return v; }; expect(top(false)).toBeLessThan(GALLOP + 0.01); expect(top(true)).toBeGreaterThan(GALLOP * 1.12); });
-  it('ale mends you a little', () => { const w = alone(), p = w.players[0], s = SPOTS[spotOf('in3')]; p.hp = 4; p.calm = 0; put(p, s.x, s.z); step(w, [still]); step(w, [tap]); expect(p.hp).toBeCloseTo(7, 1); expect(p.purse).toBe(10); });
+  it('ale mends you a little', () => { const w = alone(), p = w.players[0], h = hallBy(spotOf('in3'))!; p.hp = 4; p.calm = 0; through(w, p, h, true); put(p, h.counter!.x, h.counter!.z); step(w, [still]); step(w, [tap]); expect(p.hp).toBeCloseTo(7, 1); expect(p.purse).toBe(10); });
   it('a bed lasts until morning, and everybody is where they should be', () => {
-    const w = alone(), p = w.players[0], s = SPOTS[spotOf('in6')]; w.sky.rate = 0.05; put(p, s.x, s.z); step(w, [still]); expect(p.offer?.use).toBe('info'); w.sky.hour = 21; run(w, 2); p.hp = 2; const day = w.day, farthing = { x: w.horses[0].x, z: w.horses[0].z }; expect(p.offer?.use).toBe('sleep'); step(w, [tap]); expect(w.events.some((e) => e.kind === 'slept')).toBe(true);
+    const w = alone(), p = w.players[0], h = hallBy(spotOf('in6'))!; w.sky.rate = 0.05; through(w, p, h, true); put(p, h.hire!.x, h.hire!.z); step(w, [still]); expect(p.offer?.use).toBe('info'); w.sky.hour = 21; run(w, 2); p.hp = 2; const day = w.day, farthing = { x: w.horses[0].x, z: w.horses[0].z }; expect(p.offer?.use).toBe('sleep'); step(w, [tap]); expect(w.events.some((e) => e.kind === 'slept')).toBe(true);
     expect(w.sky.hour).toBeCloseTo(7.4, 1); expect(w.day).toBe(day + 1); expect(w.jobs.length).toBeGreaterThan(3); expect(p.hp).toBeGreaterThan(9); expect(p.purse).toBe(8); expect({ x: w.horses[0].x, z: w.horses[0].z }).toEqual(farthing); for (const f of w.folk) if (f.there) expect(plan(f, w.sky.hour).includes(f.spot) || f.spot === spotOf('square0') || f.spot === spotOf('cross2'), f.name).toBe(true); run(w, 600); expect(w.day).toBe(day + 1);
   });
-  it('nobody sleeps through a hue and cry', () => { const w = alone(), p = w.players[0], s = SPOTS[spotOf('in6')]; w.sky.hour = 22; w.folk = []; w.cry.on = true; w.cry.who = p.id; put(p, s.x, s.z); step(w, [still]); expect(p.offer).toBeNull(); });
+  it('nobody sleeps through a hue and cry', () => { const w = alone(), p = w.players[0], h = hallBy(spotOf('in6'))!; w.sky.hour = 22; w.folk = []; through(w, p, h, true); w.cry.on = true; w.cry.who = p.id; put(p, h.hire!.x, h.hire!.z); step(w, [still]); expect(p.offer).toBeNull(); });
   it('a new day comes once a night by itself', () => { const w = createWorld(2), d = w.day; w.sky.hour = 23.9; run(w, 60 * 60); expect(w.day).toBe(d); w.sky.hour = 5.9; run(w, 60 * 6); expect(w.day).toBe(d + 1); });
   it('a claim can be bought, dug once a day, and built on', () => {
     const w = alone(), p = w.players[0]; w.folk = []; const go = ([x, z]: readonly number[]) => { put(p, x, z); p.stun = 0; run(w, 2); }; for (const q of [CLAIM.sign, CLAIM.dig, CLAIM.door]) { expect(clear(q[0], q[1], 0.35), q.join()).toBe(true); expect(route(START.x, START.z, q[0], q[1], false)).not.toBeNull(); }

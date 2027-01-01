@@ -1,10 +1,10 @@
 /** Things worth stealing: what each shop has, what it remembers, and who buys without asking. */
 import { apart } from './bodies';
 import { HEIST, ROB } from './feel';
-import { FIRST } from './folk';
+import { homeOf } from './folk';
 import { nextRandom, pick, range } from './rng';
 import { note, say } from './say';
-import type { Folk, Good, Player, Shop, World } from './types';
+import { FIRST, type Folk, type Good, type Player, type Shop, type World } from './types';
 
 /** What it is called, and what it is worth to somebody a long way from where it was made. */
 export const GOODS: [string, number][] = [
@@ -18,6 +18,8 @@ export const TILLS: Till[] = [
   { who: 28, pence: [18, 30], goods: [1, 2], sells: [8, 4, 1] }, { who: 29, pence: [8, 12], goods: [1, 1], sells: [2, 1] }, { who: 30, pence: [17, 28], goods: [1, 2], sells: [5, 1, 9] }, { who: 31, pence: [10, 15], goods: [1, 1], sells: [10, 4] },
   { who: 35, pence: [8, 13], goods: [1, 1], sells: [0, 9] }, { who: 36, pence: [8, 13], goods: [1, 1], sells: [2, 10] }, { who: 37, pence: [9, 15], goods: [1, 1], sells: [8, 3] },
   { who: 48, pence: [12, 20], goods: [1, 2], sells: [7, 5, 0], road: true }, { who: 49, pence: [10, 17], goods: [1, 1], sells: [6], road: true }, { who: 50, pence: [10, 17], goods: [1, 1], sells: [6], road: true },
+  // Behind the counters indoors.
+  { who: 53, pence: [14, 22], goods: [1, 2], sells: [5, 1, 11] }, { who: 54, pence: [10, 16], goods: [1, 2], sells: [0, 3, 7] }, { who: 57, pence: [16, 26], goods: [1, 2], sells: [5, 9, 1] }, { who: 58, pence: [16, 26], goods: [1, 2], sells: [8, 4] },
 ];
 const INDEX = new Map(TILLS.map((t, i) => [t.who, i])), at = (id: number) => INDEX.get(id - FIRST);
 export const makeShops = (): Shop[] => TILLS.map(() => ({ shut: 0, wary: 0, face: 0, name: '' }));
@@ -40,7 +42,7 @@ export function turned(w: World, p: Player, id: number): Player['offer'] {
 /** What they have on them just now. Taking it is what shuts the shop. */
 export function empty(w: World, f: Folk): { pence: number; goods: Good[] } {
   const i = at(f.id), s = shopOf(w, f.id), had = f.pocket; if (i === undefined || !s || s.shut > 0) { f.pocket = 0; return { pence: had, goods: [] }; }
-  const t = TILLS[i], again = s.wary > 0, pence = Math.round(range(w, t.pence[0], t.pence[1] + 1) * (again ? ROB.less : 1)), n = Math.max(0, t.goods[0] + Math.floor(nextRandom(w) * (t.goods[1] - t.goods[0] + 1)) - (again ? 1 : 0)), goods: Good[] = [], from = i < 5 ? 0 : t.road ? (f.x > 220 ? 0 : 1) : 1;
+  const t = TILLS[i], again = s.wary > 0, pence = Math.round(range(w, t.pence[0], t.pence[1] + 1) * (again ? ROB.less : 1)), n = Math.max(0, t.goods[0] + Math.floor(nextRandom(w) * (t.goods[1] - t.goods[0] + 1)) - (again ? 1 : 0)), goods: Good[] = [], from = i > 14 ? homeOf(f) : i < 5 ? 0 : t.road ? (f.x > 220 ? 0 : 1) : 1;
   for (let k = 0; k < n; k++) goods.push({ kind: pick(w, t.sells.filter((q) => t.sells.length <= n || !goods.some((g) => g.kind === q))), town: from });
   s.shut = ROB.shut; s.wary = ROB.shut + ROB.wary; s.name = f.name; s.face = 0; return { pence, goods };
 }

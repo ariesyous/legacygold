@@ -44,7 +44,8 @@ uniform vec3 eye; uniform vec3 fwd; uniform vec3 focus; uniform float persp;
 uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 skyCol; uniform vec3 dirtCol; uniform vec3 fogCol; uniform vec4 fogP;
 uniform vec4 lampP[${LAMPS}]; uniform vec3 lampC[${LAMPS}];
 uniform mat4 sunVP; uniform sampler2D sunMap; uniform float time; uniform float wet; uniform float rain; uniform float night;
-uniform vec4 peek; uniform float feet; uniform vec2 anchor;
+uniform vec4 peek; uniform float feet; uniform vec2 anchor; uniform float roofed; // the height a room is cut off at, or 0 outdoors
+uniform vec4 hollow; // the building the camera has backed into, which is left out
 layout(location = 0) out vec4 oC; layout(location = 1) out vec4 oN;
 ${HASH}
 float unpack(vec4 c){ return dot(c, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)); }
@@ -54,7 +55,7 @@ float sunlit(vec3 w, float slack){
   return unpack(texture2D(sunMap, q.xy)) + slack < q.z ? 0.0 : 1.0;
 }
 // Clouds go over and their shadows cross the town.
-float cloud(vec2 p){ float n = noise(p * 0.022 + time * vec2(0.03, 0.012)) * 0.65 + noise(p * 0.06 + time * 0.03) * 0.35; return mix(1.0, smoothstep(0.24, 0.46, n), 0.55); }
+float cloud(vec2 p){ if (roofed > 0.0) return 1.0; float n = noise(p * 0.022 + time * vec2(0.03, 0.012)) * 0.65 + noise(p * 0.06 + time * 0.03) * 0.35; return mix(1.0, smoothstep(0.24, 0.46, n), 0.55); }
 vec3 lit(vec3 alb, vec3 n, vec3 w, vec3 at, float slack, float wrap, float shine){
   float d = clamp((dot(n, sunDir) + wrap) / (1.0 + wrap), 0.0, 1.0), s = d > 0.0 ? sunlit(at, slack) * cloud(w.xz) : 0.0;
   vec3 l = mix(dirtCol, skyCol, n.y * 0.5 + 0.5) + sunCol * d * s;
@@ -75,10 +76,12 @@ vec3 haze(vec3 c, vec3 w){
 }
 // Whatever stands between you and yourself thins out to a mesh of dots.
 void clearView(vec3 w, float d, float keep){
+  if (roofed > 0.0 && w.y > roofed) discard;
+  if (w.x > hollow.x && w.z > hollow.y && w.x < hollow.z && w.z < hollow.w) discard;
   float gone = 1.0 - smoothstep(0.55, 1.0, length((gl_FragCoord.xy - peek.xy) / peek.w));
   if (persp > 0.5) gone = max(gone, 0.0);
   if (d < peek.z - keep && w.y > feet + 0.5 && gone * 0.95 > b4(gl_FragCoord.xy)) discard;
-  if (persp > 0.5 && w.y > feet + 0.3 && (1.0 - smoothstep(1.2, 3.2, d)) > b4(gl_FragCoord.xy)) discard;
+  if (persp > 0.5 && w.y > feet + 0.3 && (roofed <= 0.0 || w.y < 2.62) && (roofed > 0.0 ? 1.0 - smoothstep(1.9, 2.3, d) : 1.0 - smoothstep(1.2, 3.2, d)) > b4(gl_FragCoord.xy)) discard;
 }
 vec3 paint(vec3 c, float v){ return pow(clamp(c * v * 2.0, 0.0, 1.0), vec3(2.2)); }
 `;
@@ -96,7 +99,7 @@ void main(){
   vN = normalize(mat3(finalWorld) * normal); vC = color; vW = w.xyz; vT = tex; vS = finalWorld[3].xyz; vD = dot(w.xyz - eye, fwd); gl_Position = VP * w;
 }`;
 S.solidFragmentShader = `${LIGHT}
-uniform sampler2DArray tiles;
+uniform sampler2DArray tiles; uniform vec3 topCol;
 void main(){
   float kind = floor(vC.a * 8.0 + 0.5); vec4 t = texture(tiles, vT);
   bool leafy = kind > 3.5 && kind < 5.5;
@@ -114,7 +117,8 @@ void main(){
     c = lit(alb, n, vW, vW + n * 0.06, 0.0009, 0.0, kind > 5.5 && kind < 6.5 ? 0.6 : up * rain * 0.12);
     oN = vec4(n, vD);
     if (kind > 5.5 && kind < 6.5) wetness = 0.12;
-    if (kind < 1.5) { // glass: dark by day, and lit after dusk where somebody is awake
+    if (kind > 6.5 && kind < 7.5) { c = topCol * (0.82 + 0.18 * noise(vW.xz * 5.0 + vW.y * 7.0)); wetness = 0.0; }
+    else if (kind < 1.5) { // glass: dark by day, and lit after dusk where somebody is awake
       float home = hash(floor(vW.xz * 0.31) + floor(vW.y * 0.4)), on = step(0.38, home) * smoothstep(0.35, 0.75, night);
       vec2 q = fract(vT.xy * 26.0); float pane = step(0.12, q.x) * step(0.12, q.y);
       c = mix(c + skyCol * 0.1, vec3(1.5, 0.72, 0.28) * (0.55 + 0.55 * pane) * (0.92 + 0.08 * sin(floor(time * 7.0) + home * 40.0)), on); wetness = 0.18 * (1.0 - on);

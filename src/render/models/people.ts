@@ -65,6 +65,7 @@ export function lookOf(trade: Trade, n: number, arm: Arm = 'none'): Look {
       case 'clerk': return { tunic: 0x33363f, skirt: 'robe', skirtC: 0x2f323c, cape: from([0x5a2b3a, 0x2f4a4c, 0x4a3c5c], 7), hat: 'cap', hatC: 0x24252c, scarf: 0xcfc6b2, beard: r(8) > 0.5 };
       case 'carter': return { tunic: 0x6b5a4a, hat: 'brim', hatC: 0x5f5244, skirt: 'coat', skirtC: 0x57606a, scarf: 0x9a5a40, stout: 1.14 };
       case 'courier': return { tunic: 0x7a3f38, legs: 0x4a4038, hat: 'cap', hatC: 0x2f4a56, skirt: 'coat', skirtC: 0x2f4a56, cape: 0x2f4a56, scarf: 0xc4b89e };
+      case 'keeper': return { tunic: from([0x6a5a50, 0x5d6a5c, 0x74604a, 0x58606e], 7), apron: from([0xc0b498, 0x8d8168, 0xa89a84], 8), skirt: 'tunic', hat: from(['none', 'coif', 'cap'] as const, 9) as Look['hat'], hatC: 0xb8ae9c, scarf: from([0x8a4a36, 0x4d6a5c, 0x57506c], 10), stout: 1.1, beard: r(11) > 0.6 };
       case 'fence': return { tunic: from([0x4a3f52, 0x3f4a46], 7), hat: 'hood', hatC: from([0x2f2c38, 0x38322c], 8), cape: 0x2f2c38, skirt: 'robe', skirtC: from([0x3a3644, 0x463c34], 9), scarf: 0x7a4a5c, stout: 1.12, arms: ['pistol'] };
       case 'guard': return { tunic: 0x5b4468, legs: 0x3a3a44, hat: 'helm', hatC: 0x8a929e, cape: 0x3a2f4a, skirt: 'coat', skirtC: 0x4a3a58, scarf: 0xc8bca2, stout: 1.08, beard: r(8) > 0.5 };
       case 'driver': return { tunic: 0x6f5a44, hat: 'brim', hatC: 0x5a4636, skirt: 'coat', skirtC: 0x54443a, scarf: 0x5b4468, stout: 1.16, beard: true };
@@ -148,7 +149,7 @@ export function person(g: Geo, row: number, l: Look) {
 }
 
 /** One pose: a turn about x, y and z for each bone, and how far the hips have moved. */
-export type Pose = { r: number[]; y: number; z: number; /** Bones that are not there at the moment. */ hide?: number[] };
+export type Pose = { r: number[]; y: number; z: number; /** Bones that are not there at the moment. */ hide?: number[]; /** In bed, with nothing but the head to be seen. */ under?: boolean };
 const TAU = Math.PI * 2;
 export const FRAMES = 8;
 /** Where someone is in their stride, out of eight pictures. Runs cover more ground with each. */
@@ -253,6 +254,8 @@ export function actPose(act: Act, t: number, up: Pose, l: Look, n: number, lift 
     case 'shove': { const k = t < 0.07 ? 0 : t < 0.24 ? 1 : 0.55; set(TORSO, 0.1 + k * 0.3); for (const [a, f, s] of [[ARM_L, FORE_L, -1], [ARM_R, FORE_R, 1]]) { set(a, -0.8 - k * 0.95, 0, s * 0.05); set(f, -1.6 + k * 1.45); } set(LEG_L, -0.5); set(SHIN_L, 0.5); set(LEG_R, 0.45); set(SHIN_R, 0.1); y -= 0.06; break; }
     case 'throw': { const k = t < 0.22 ? 0 : 1; set(TORSO, k ? 0.38 : -0.22, k ? -0.35 : 0.5); set(ARM_R, k ? -0.95 : -2.9, 0, k ? 0 : 0.35); set(FORE_R, k ? -0.15 : -1.1); set(ARM_L, k ? 0.4 : -1.2, 0, -0.15); set(LEG_L, -0.4); set(SHIN_L, 0.2); set(LEG_R, 0.3); set(SHIN_R, 0.3); break; }
     case 'hurt': { set(TORSO, -0.38, 0.3); set(HEAD, -0.35, 0.35); set(ARM_L, -0.7, 0, -0.75); set(ARM_R, -0.5, 0, 0.8); set(FORE_L, -0.5); set(FORE_R, -0.6); set(LEG_L, -0.4); set(LEG_R, 0.25); set(SHIN_R, 0.3); y -= 0.05; break; }
+    // Only the head shows. The rest is under a blanket, which is in `things.ts`.
+    case 'sleep': { r.fill(0); set(HIPS, -1.35); set(HEAD, 0.1, 0.3); return { r, y: -0.74, z: 0.56, under: true }; }
     case 'down': { const k = Math.min(1, t / 0.33), e = k * k; r.fill(0); set(HIPS, -1.5 * e); set(TORSO, -0.05); set(HEAD, 0.05, 0.5 * k); set(ARM_L, -0.2, 0, -1.1 * k); set(ARM_R, -0.35, 0, 0.7 * k); set(FORE_L, -0.3); set(LEG_L, -0.12, 0, -0.18); set(LEG_R, -0.35 * k, 0, 0.12); set(SHIN_R, 0.55 * k); y = -0.72 * e; z = -0.3 * e; break; }
     case 'cower': { set(TORSO, 0.75); set(HEAD, 0.4); legs(-1.1, 1.5, 0.05); set(ARM_L, -2.2, 0, 0.2); set(ARM_R, -2.2, 0, -0.2); set(FORE_L, -1.5); set(FORE_R, -1.5); y -= 0.3; break; }
     // Bent double, with head and hands through the board.
@@ -279,6 +282,6 @@ export function solve(out: Float32Array, at: number, p: Pose, tall: number, join
     const l = [cy * cz + sy * sx * sz, -cy * sz + sy * sx * cz, sy * cx, ox, cx * sz, cx * cz, -sx, oy + (b === 0 ? p.y : 0), -sy * cz + cy * sx * sz, sy * sz + cy * sx * cz, cy * cx, oz + (b === 0 ? p.z : 0)];
     const q = parent < 0 ? [tall, 0, 0, 0, 0, tall, 0, 0, 0, 0, tall, 0] : m[parent], o: number[] = [];
     for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++) o.push(q[i * 4] * l[j] + q[i * 4 + 1] * l[4 + j] + q[i * 4 + 2] * l[8 + j] + (j === 3 ? q[i * 4 + 3] : 0));
-    m.push(o); out.set(o, at + b * 12);
+    m.push(o); if (p.under && b !== HEAD) out.fill(0, at + b * 12, at + b * 12 + 12); else out.set(o, at + b * 12);
   }
 }

@@ -9,8 +9,10 @@ import { ramming, wound } from '../src/sim/fight';
 import { FIRST, homeOf, place, rouse } from '../src/sim/folk';
 import { newDay } from '../src/sim/jobs';
 import { DOORS, owe } from '../src/sim/law';
+import { hallBy } from '../src/sim/halls';
+import { through } from '../src/sim/rooms';
 import { route } from '../src/sim/paths';
-import { BEHIND, COUNTERS, FAR_PLOTS, SPOTS, spotOf, START, STOCKS, wading } from '../src/sim/town';
+import { BEHIND, COUNTERS, FAR_PLOTS, spotOf, START, STOCKS, wading } from '../src/sim/town';
 import { PRICE } from '../src/sim/trade';
 import { travels } from '../src/sim/travel';
 import type { Folk, InputFrame, World } from '../src/sim/types';
@@ -26,7 +28,7 @@ const FIRST_FAR = 28;
 
 describe('two towns', () => {
   it('have a cast each, and a way between them by either road', () => {
-    const w = createWorld(1), far = w.folk.filter(homeOf); expect(far.filter((f) => f.trade !== 'reeve' && f.trade !== 'fence' && !travels(f)).length).toBe(16); expect(far.filter((f) => f.trade === 'reeve').length).toBe(4); expect(far.filter(travels).length).toBe(3);
+    const w = createWorld(1), far = w.folk.filter(homeOf); expect(far.filter((f) => f.trade !== 'reeve' && f.trade !== 'fence' && f.trade !== 'keeper' && !travels(f)).length).toBe(16); expect(far.filter((f) => f.trade === 'reeve').length).toBe(4); expect(far.filter(travels).length).toBe(3);
     for (const wide of [false, true]) { const way = route(START.x, START.z, 440, 2, wide)!; expect(way).not.toBeNull(); expect(Math.hypot(way[way.length - 1][0] - 440, way[way.length - 1][1] - 2)).toBeLessThan(0.6); }
     const dry = route(START.x, START.z, ARCH.x, ARCH.z, true)!, on = route(ARCH.x, ARCH.z, 440, 2, true)!; let wet = 0; for (const l of [dry, on]) for (let i = 1; i < l.length; i++) for (let k = 0; k <= 20; k++) { const x = l[i - 1][0] + ((l[i][0] - l[i - 1][0]) * k) / 20, z = l[i - 1][1] + ((l[i][1] - l[i - 1][1]) * k) / 20; if (x > 150 && wading(x, z)) wet++; } expect(wet).toBe(0);
   });
@@ -66,7 +68,7 @@ describe('work and trade on the far side', () => {
   it('has a gunsmith with a pouch and a lock', () => {
     const w = noon(), p = w.players[0], f = w.folk[FIRST_FAR]; w.jobs = []; place(w, f); p.purse = 100; const was = ramming(p, 'long'); put(p, f.x + 1.2, f.z - 0.6); p.facing = Math.atan2(f.x - p.x, f.z - p.z); step(w, [still]); expect(p.offer?.text).toContain('pouch'); step(w, [tap]); step(w, [still]); expect(p.offer?.text).toContain('lock'); step(w, [tap]); expect(p.kit).toMatchObject({ pouch: true, lock: true }); expect(p.purse).toBe(100 - PRICE.pouch - PRICE.lock); expect(ramming(p, 'long')).toBeLessThan(was * 0.7); step(w, [still]); expect(p.offer?.use).toBe('balls');
   });
-  it('pays more for venison, and has a bed after dark', () => { const w = noon(), p = w.players[0], s = SPOTS[spotOf('in21')]; w.jobs = []; w.folk = w.folk.filter((f) => !homeOf(f)); p.venison = 1; put(p, s.x, s.z); step(w, [still]); expect(p.offer?.use).toBe('sell'); const n = p.purse; step(w, [tap]); expect(p.purse).toBe(n + PRICE.farVenison); step(w, [still]); expect(p.offer?.text).toContain('ale'); w.sky.hour = 21; step(w, [still]); expect(p.offer?.use).toBe('sleep'); });
+  it('pays more for venison, and has a bed after dark', () => { const w = noon(), p = w.players[0], h = hallBy(spotOf('in21'))!; w.jobs = []; w.folk = w.folk.filter((f) => !homeOf(f)); p.venison = 1; through(w, p, h, true); put(p, h.counter!.x, h.counter!.z); step(w, [still]); expect(p.offer?.use).toBe('sell'); const n = p.purse; step(w, [tap]); expect(p.purse).toBe(n + PRICE.farVenison); step(w, [still]); expect(p.offer?.text).toContain('ale'); w.sky.hour = 21; put(p, h.hire!.x, h.hire!.z); step(w, [still]); expect(p.offer?.use).toBe('sleep'); });
   it('sells arrows from one stall there too', () => { const w = noon(), p = w.players[0], c = COUNTERS[6], f = w.folk.find((q) => q.name === 'Petra Stott')! as Folk; w.jobs = []; place(w, f); expect(f.spot).toBe(BEHIND[6]); put(p, c.x, c.z); p.facing = Math.PI; p.purse = 10; step(w, [still]); expect(p.offer?.use).toBe('buy'); });
 });
 

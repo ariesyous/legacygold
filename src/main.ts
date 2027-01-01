@@ -44,6 +44,8 @@ function start() {
       else if (e.kind === 'hit' && e.s === String(me.id)) { view.shake = Math.max(view.shake, e.n > 1 ? 0.08 : 0.05); stop = Math.max(stop, e.n > 1 ? 0.075 : 0.045); }
       else if ((e.kind === 'counter' || e.kind === 'last') && e.s === String(me.id)) { slow = SLOW.kill; if (e.kind === 'counter') { stop = 0.09; view.shake = 0.12; } }
       else if (e.kind === 'bang' && e.who === me.id) { const g = GUNS[me.arm as 'pistol']; view.kick = Math.max(view.kick, 0.055 * (g?.kick ?? 0.5)); view.shake = Math.max(view.shake, 0.05 * (g?.kick ?? 0.5)); }
+      // Through a door the picture goes dark for a moment. With the button you are turned to face the room, and on foot you already do.
+      else if (e.kind === 'door' && e.who === me.id) { if (e.n) { view.look.yaw = me.facing; level(); } const f = $('fade'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
       else if (e.kind === 'splat' && e.who === me.id) view.shake = 0.07;
       else if (e.kind === 'duel' && !e.n && e.who === me.id) { view.look.yaw = me.facing; level(); } else if (e.kind === 'duel' && e.n === 2 && e.who === me.id) view.shake = 0.25;
     }

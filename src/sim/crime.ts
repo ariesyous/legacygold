@@ -7,6 +7,8 @@ import { dismount, driveTo, horseOf, mount } from './horse';
 import { NOTED, PRICE_OF } from './feel';
 import { charge, cold, jail, LAW, owe, seals, settled, sniffs, spots } from './law';
 import { go } from './paths';
+import { gap, hallAt, outside } from './halls';
+import { ROOM } from './feel';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
 import { BEHIND, footing, outOf, STOCKS, townOf } from './town';
@@ -23,7 +25,7 @@ const awake = (f: Folk) => !f.inside && !lying(f);
 const PETTY = 20, MEMORY = 480;
 /** Something wrong was done. The first small thing in a day only gets you told off. After that, or for anything serious, whoever saw it, or stood close enough to hear it, will shout once it has sunk in. True if anybody did. `blind` is somebody who has not noticed, and `sure` is somebody who certainly has. */
 export function wrong(w: World, p: Player, what: string, heat: number, noise: number, blind = 0, sure = 0): boolean {
-  let any = false, rode = false; const small = heat < 2, saw = w.folk.filter((f) => f.id !== blind && f.trade !== 'fence' && f.mode !== 'yield' && awake(f) && (f.id === sure || apart(f, p) < noise || (sees(w, f, p) && (!small || apart(f, p) < PETTY))));
+  let any = false, rode = false; const small = heat < 2, saw = w.folk.filter((f) => f.id !== blind && f.trade !== 'fence' && f.mode !== 'yield' && awake(f) && (f.id === sure || gap(f, p) < noise || (sees(w, f, p) && (!small || apart(f, p) < PETTY))));
   if (small && saw.length && !w.cry.on && p.slip <= 0 && !w.folk.some((f) => f.hear > 0)) {
     p.slip = MEMORY; for (const f of saw) f.wary = 120; note(w, 'note', p, 0, 'Seen. Next time they will shout');
     for (const f of saw.filter((q) => q.sayT <= 0 && q.stun <= 0).sort((a, b) => apart(a, p) - apart(b, p)).slice(0, 2)) say(w, f, line(w, 'scold'), true); return true;
@@ -44,7 +46,7 @@ export function named(w: World, p: Player) { const c = w.cry; if (c.known) retur
 /** A shout carries only so far, and everyone it reaches is bound to pass it on. */
 export function spread(w: World, f: Folk, r = EARSHOT) {
   const far = r * (1 - 0.25 * w.sky.rain) * (w.cry.blood > 1 ? 1.6 : 1);
-  for (const o of w.folk) if (!o.knows && !lying(o) && o.mode !== 'yield' && o.trade !== 'fence' && apart(o, f) < (o.inside ? far * 0.5 : far)) { o.knows = true; o.hear = range(w, 0.4, 1.3); }
+  for (const o of w.folk) if (!o.knows && !lying(o) && o.mode !== 'yield' && o.trade !== 'fence' && gap(o, f) < (o.inside ? far * 0.5 : far)) { o.knows = true; o.hear = range(w, 0.4, 1.3); }
 }
 const strong = (f: Folk) => f.trade === 'reeve' || f.bold;
 /** It has sunk in. Shout, and then do whatever this sort of person does. */
@@ -54,7 +56,7 @@ export function takeUp(w: World, f: Folk) {
   if (travels(f)) { f.hear = 0; f.wary = 60; say(w, f, line(w, 'join'), true); spread(w, f); return; }
   if (f.mode === 'stand') { f.hear = 0; if (f.sayT <= 0) say(w, f, line(w, 'thief'), true); spread(w, f); return; }
   rouse(f); f.chatT = 0; f.hear = 0; f.modeT = range(w, 6, 11);
-  const law = w.folk.filter((o) => o.trade === 'reeve' && !o.knows && !lying(o) && apart(o, f) < 150).sort((a, b) => apart(a, f) - apart(b, f))[0];
+  const law = w.folk.filter((o) => o.trade === 'reeve' && !o.knows && !lying(o) && gap(o, f) < 150).sort((a, b) => gap(a, f) - gap(b, f))[0];
   // Past a certain point it is no longer a matter for greengrocers. Nor does anybody grab a robber with a weapon in their hand, unless they are paid to.
   const you = w.players.find((q) => q.id === c.who), armed = c.what === 'rob' && !!you?.out && f.trade !== 'reeve';
   if (seals(w) > 2 && f.trade !== 'reeve') { f.mode = 'flee'; f.modeT = 5; } else if (strong(f) && !armed) f.mode = 'chase';
@@ -77,6 +79,8 @@ export function stepCry(w: World) {
   const p = w.players.find((q) => q.id === c.who)!; c.t += STEP;
   if (w.folk.some((f) => f.knows && f.hear <= 0 && awake(f) && sees(w, f, p, 1.5)) || w.law.some((o) => o.mode === 'chase' && spots(w, o, p)) || sniffs(w, p)) { c.x = p.x; c.z = p.z; c.lost = 0; }
   else { const was = c.lost; c.lost += STEP * (seals(w) < 3 && outOf(p.x, p.z) > 80 ? 1.6 : 1); if (was < 4 && c.lost >= 4) { const f = [...w.folk, ...w.law].filter((q) => q.mode === 'chase' && !q.inside && !q.dead).sort((a, b) => apart(a, p) - apart(b, p))[0]; if (f) say(w, f, line(w, 'lost'), true); } }
+  // Nobody searches one room for ever.
+  if (c.lost > ROOM.gives && hallAt(c)) { const q = outside(c); c.x = q.x; c.z = q.z; }
   if (c.lost > cold(w)) hush(w, 'away');
 }
 
@@ -90,7 +94,7 @@ export function uproar(w: World, f: Folk) {
     if (f.sayT <= 0 && nextRandom(w) < STEP / 6) say(w, f, line(w, q.out ? 'warn' : 'veil')); act(f, 'none'); if (go(w, f, q.x, q.z, 2.6, 3.2, 1.5)) turnTo(f, towards(f, q)); return;
   }
   if (f.mode === 'cry') { turnTo(f, towards(f, c)); walk(f, 0, 0, 0); act(f, 'cry'); if ((f.modeT -= STEP) <= 0) live(f); return; }
-  if (f.mode === 'flee') { act(f, 'none'); const q = w.players.reduce((m, o) => (apart(o, f) < apart(m, f) ? o : m)), a = towards(q, f); walk(f, Math.sin(a), Math.cos(a), f.knows ? 4.2 : 2.9); if ((f.modeT -= STEP) <= 0) live(f); return; }
+  if (f.mode === 'flee') { act(f, 'none'); const q = w.players.reduce((m, o) => (apart(o, f) < apart(m, f) ? o : m)), a = towards(outside(q), f), h = hallAt(f); if (h) go(w, f, h.sill.x, h.sill.z, 4.2); else walk(f, Math.sin(a), Math.cos(a), f.knows ? 4.2 : 2.9); if ((f.modeT -= STEP) <= 0) live(f); return; }
   if (f.mode === 'fetch') {
     const o = w.folk.find((q) => q.id === f.chat)!; act(f, 'none'); f.modeT -= STEP; if (o.knows || lying(o) || f.modeT <= 0) { live(f); return; }
     if (go(w, f, o.x, o.z, 3.9, 3, 2.5)) { o.knows = true; o.hear = 0.35; say(w, f, line(w, homeOf(f) ? 'watch' : 'fetch'), true); live(f); } return;
@@ -106,6 +110,7 @@ function chase(w: World, f: Folk, p: Player, saw: boolean) {
   // A bare blade keeps ordinary people at a distance. It only makes the reeve's men reach for theirs.
   if (!reeve && p.out && saw && d < 4.6) { turnTo(f, towards(f, p)); const a = towards(p, f); walk(f, 0, 0, 0); if (d < 3) { f.x += Math.sin(a) * STEP * 2; f.z += Math.cos(a) * STEP * 2; settle(f); } act(f, 'cry'); return; }
   if (reeve && steel && !h && (saw || f.act === 'strike') && assail(w, f, p, p.horse ? 2.5 : 2.2, 2.5, 0.4)) return;
+  if (h && hallAt(c)) { const q = outside(c); if (apart(f, q) > 8) driveTo(w, h, q.x, q.z, 8, 5); else { driveTo(w, h, h.x, h.z, 0, 9); if (h.speed < 3) { dismount(w, f); rouse(f); } } if (h.wayT > 4) { dismount(w, f); rouse(f); } return; }
   if (h) {
     if (p.horse && d < 2.6) { if (steel && saw) { if (f.cool <= 0) { f.cool = 1.6; note(w, 'slash', f); wound(w, p, f, 2, 0, 0); } } else p.held += STEP * 1.05; } // Alongside, with a hand on the bridle.
     if (!p.horse && saw && d < 6.5) { driveTo(w, h, h.x, h.z, 0, 9); if (h.speed < 3) { dismount(w, f); rouse(f); } return; }
@@ -119,7 +124,7 @@ function chase(w: World, f: Folk, p: Player, saw: boolean) {
   act(f, 'none');
   // A reeve's man with a horse near by would sooner ride than run.
   const own = reeve ? w.horses.find((q) => q.owner === f.id && !q.rider) : undefined;
-  if (own && (p.horse || c.heat >= 2 || c.t > 25) && d > 14 && apart(f, own) < d + 25 && apart(f, own) < 60) { if (go(w, f, own.x, own.z, 4.6, 1.7, 2.5)) { mount(w, f, own); f.way = []; } return; }
+  if (own && !hallAt(c) && (p.horse || c.heat >= 2 || c.t > 25) && d > 14 && apart(f, own) < d + 25 && apart(f, own) < 60) { if (go(w, f, own.x, own.z, 4.6, 1.7, 2.5)) { mount(w, f, own); f.way = []; } return; }
   if (f.modeT > 90) { f.modeT -= STEP; if (go(w, f, f.jx, f.jz, 3, 1, 1.5) || f.modeT <= 90) f.modeT = 0; if (!saw) return; f.modeT = 0; f.way = []; }
   // Everybody gets winded, so a long run is worth it.
   const lead = saw ? Math.min(0.5, d * 0.05) * p.speed : 0, tx = saw ? p.x + Math.sin(p.facing) * lead : c.x, tz = saw ? p.z + Math.cos(p.facing) * lead : c.z;

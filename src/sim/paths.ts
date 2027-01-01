@@ -1,6 +1,8 @@
 /** Finding the way. Both valleys are cut into half-metre squares once, and people look for the cheapest line across them. */
 import { clear, RADIUS, walk } from './bodies';
-import { offRoad, ROADS, wading } from './town';
+import { type Hall, hallAt } from './halls';
+import { doorway } from './rooms';
+import { NORTH, offRoad, ROADS, wading } from './town';
 import { type Folk, STEP, type World } from './types';
 
 /** `N` squares to a row, and `M` rows. The first valley's middle is `HALF` from the west and the south. */
@@ -44,6 +46,7 @@ const STEPS: [number, number][] = [[1, 1], [-1, 1], [N, 1], [-N, 1], [N + 1, Mat
 
 /** The turns to take from one place to another, ending exactly where you asked if that is somewhere you can stand. Null if there is no way. */
 export function route(x: number, z: number, tx: number, tz: number, wide = false): [number, number][] | null {
+  if (z > NORTH) { const h = hallAt({ x, z }); return h && h === hallAt({ x: tx, z: tz }) ? chamber(h, x, z, tx, tz) : null; }
   if (Math.hypot(tx - x, tz - z) > FAR) { const r = journey(x, z, tx, tz, wide); if (r) return r; }
   return across(x, z, tx, tz, wide);
 }
@@ -95,9 +98,21 @@ function journey(x: number, z: number, tx: number, tz: number, wide: boolean): [
   return leg(px, pz, tx, tz) ? out : null;
 }
 
+/** Across a room, round the furniture. Rooms are small, so this looks at all of it. */
+function chamber(h: Hall, x: number, z: number, tx: number, tz: number): [number, number][] | null {
+  const s = 0.25, n = Math.ceil((h.x1 - h.x0) / s) + 1, m = Math.ceil((h.z1 - h.z0) / s) + 1, px = (c: number) => h.x0 + (c % n) * s, pz = (c: number) => h.z0 + ((c / n) | 0) * s, ok = new Int8Array(n * m).fill(-1), fits = (c: number) => { if (ok[c] < 0) ok[c] = +clear(px(c), pz(c), RADIUS + 0.03); return ok[c] > 0; };
+  const close = (ax: number, az: number) => { let best = -1, far = 1e9; for (let c = 0; c < n * m; c++) { const d = Math.hypot(px(c) - ax, pz(c) - az); if (d < far && d < 2.2 && fits(c)) { far = d; best = c; } } return best; };
+  const a = close(x, z), b = close(tx, tz); if (a < 0 || b < 0) return null; const back = new Int32Array(n * m).fill(-2), line = [b]; back[b] = -1;
+  // From the far end, so that the way comes out in the right order.
+  for (let i = 0; i < line.length && back[a] === -2; i++) { const c = line[i], u = c % n; for (const [d, e] of [[1, 1], [-1, -1], [n, 0], [-n, 0]]) { const q = c + d; if (u + e < 0 || u + e >= n || q < 0 || q >= n * m || back[q] !== -2 || !fits(q)) continue; back[q] = c; line.push(q); } }
+  if (back[a] === -2) return null; const all: [number, number][] = []; for (let c = a; c >= 0; c = back[c]) all.push([px(c), pz(c)]); if (clear(tx, tz, RADIUS - 0.02)) all[all.length - 1] = [tx, tz];
+  const out: [number, number][] = []; let at: [number, number] = [x, z]; for (let i = 0; i < all.length; ) { let j = all.length - 1; while (j > i && !reach(at, all[j])) j--; out.push((at = all[j])); i = j + 1; } return out;
+}
+const reach = (a: [number, number], b: [number, number]) => { const k = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.12); for (let i = 1; i < k; i++) if (!clear(a[0] + ((b[0] - a[0]) * i) / k, a[1] + ((b[1] - a[1]) * i) / k, RADIUS - 0.01)) return false; return true; };
+
 /** Whether you could walk there in a straight line without wading. */
 export function plain(x: number, z: number, tx: number, tz: number, wide = false): boolean {
-  wide_ = wide;
+  if (z > NORTH) return reach([x, z], [tx, tz]); wide_ = wide;
   const a = cell(z, M) * N + cell(x), b = cell(tz, M) * N + cell(tx); if (!at(a) || !at(b)) return false;
   const l = Math.hypot(tx - x, tz - z), s = straight(a, b); return s >= 0 && s < l * 2.6 + 2;
 }
@@ -109,6 +124,7 @@ export function seek(x: number, z: number, tx: number, tz: number, wide = false)
 /** Move somebody toward a place, round whatever is in the way. True once they are within `tol` of it. */
 export function go(w: World, f: Folk, tx: number, tz: number, pace: number, tol = 0.35, slack = 1.5): boolean {
   if (Math.hypot(tx - f.x, tz - f.z) < tol) { walk(f, 0, 0, 0); f.stuck = 0; return true; }
+  if ((f.z > NORTH || tz > NORTH) && doorway(w, f, tx, tz, pace)) return false;
   const end = f.way[f.way.length - 1];
   if (!end || Math.hypot(end[0] - tx, end[1] - tz) > slack) {
     if (plain(f.x, f.z, tx, tz)) f.way = [[tx, tz]];

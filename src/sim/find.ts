@@ -1,5 +1,6 @@
 /** What has been seen of the valley. The map starts blank, and belongs to the town, so it outlives whoever drew it. */
 import { TOLL } from './east';
+import { outside } from './halls';
 import { note } from './say';
 import { CAMPS, PLACES } from './town';
 import type { World } from './types';
@@ -13,5 +14,5 @@ export function look(w: World, x: number, z: number, far = SIGHT) { for (let j =
 export const NAMED = [...PLACES.map((p) => ({ id: p.id, name: p.name, x: p.x, z: p.z, r: p.flat + 5, word: p.word })), { id: TOLL.id, name: TOLL.name, x: TOLL.x, z: TOLL.z, r: 52, word: TOLL.word }, ...CAMPS.map((c, i) => ({ id: `camp${i}`, name: c.name, x: c.x, z: c.z, r: 15, word: 'You are not the first to find it' }))];
 export function find(w: World) {
   if (w.tick % 15) return;
-  for (const p of w.players) if (!p.dead && !p.stocks) { look(w, p.x, p.z); for (const s of NAMED) if (!w.found.includes(s.id) && Math.hypot(s.x - p.x, s.z - p.z) < s.r) { w.found.push(s.id); note(w, 'found', p, 1, `${s.name}|${s.word}`); } }
+  for (const p of w.players) if (!p.dead && !p.stocks) { const q = outside(p); look(w, q.x, q.z); for (const s of NAMED) if (!w.found.includes(s.id) && Math.hypot(s.x - q.x, s.z - q.z) < s.r) { w.found.push(s.id); note(w, 'found', p, 1, `${s.name}|${s.word}`); } }
 }

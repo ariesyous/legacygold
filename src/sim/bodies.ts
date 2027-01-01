@@ -1,5 +1,6 @@
 /** How bodies get about: bumping into things, walking, and what can be seen from where. */
-import { beyond, BLOCKS, fence, footing, outOf, POSTS, TALL, wading } from './town';
+import { FURNITURE, hallAt, inHall } from './halls';
+import { beyond, BLOCKS, fence, footing, NORTH, outOf, POSTS, roomAt, TALL, wading } from './town';
 import { type Body, clamp, type Person, smooth, STEP, type World, wrap } from './types';
 
 export const RADIUS = 0.32;
@@ -11,7 +12,7 @@ function put(x0: number, x1: number, z0: number, z1: number, f: (c: { b: typeof 
     const k = key(i, j); if (!near.has(k)) near.set(k, { b: [], p: [] }); f(near.get(k)!);
   }
 }
-for (const b of BLOCKS) put(b.x0, b.x1, b.z0, b.z1, (c) => c.b.push(b));
+for (const b of [...BLOCKS, ...FURNITURE]) put(b.x0, b.x1, b.z0, b.z1, (c) => c.b.push(b));
 for (const q of POSTS) put(q.x - q.r, q.x + q.r, q.z - q.r, q.z + q.r, (c) => c.p.push(q));
 
 /** Push a circle out of whatever it has walked into, apart from anything it is above. */
@@ -55,7 +56,7 @@ export const aloft = (b: Body) => b.vy !== 0;
 
 /** Whether a circle could stand here without touching anything. */
 export function clear(x: number, z: number, r: number): boolean {
-  if (beyond(x, z) > -1) return false;
+  if (beyond(x, z) > -1) return false; if (z > NORTH) { const h = hallAt({ x, z }); if (!h || !inHall(h, x, z)) return false; }
   const c = near.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); if (!c) return true;
   return !c.b.some((b) => Math.hypot(x - clamp(x, b.x0, b.x1), z - clamp(z, b.z0, b.z1)) < r) && !c.p.some((q) => Math.hypot(x - q.x, z - q.z) < r + q.r);
 }
@@ -91,6 +92,7 @@ export const ahead = (a: Body, b: { x: number; z: number }, wide: number) => Mat
 
 /** Nothing solid between two points. */
 export function open(ax: number, az: number, bx: number, bz: number): boolean {
+  if (az > NORTH || bz > NORTH) return roomAt(ax, az) === roomAt(bx, bz); // One room has nothing in it to hide behind, and two have a wall between them.
   const dx = bx - ax, dz = bz - az;
   for (const b of TALL) {
     let t0 = 0, t1 = 1;
@@ -111,11 +113,11 @@ export function shot(a: { x: number; z: number }, b: { x: number; z: number }): 
 export const dark = (hour: number) => clamp(1 - smooth(5.4, 7, hour) + smooth(17.6, 19.4, hour), 0, 1);
 /** How far off somebody can be made out just now. Darkness, fog and trees all hide you. */
 export function sight(w: World, at: { x: number; z: number }) {
-  const s = w.sky, deep = smooth(72, 92, outOf(at.x, at.z));
+  if (at.z > NORTH) return 30; const s = w.sky, deep = smooth(72, 92, outOf(at.x, at.z));
   return 30 * (1 - 0.5 * dark(s.hour)) * (1 - 0.55 * s.fog) * (1 - 0.25 * s.rain) * (1 - 0.45 * deep);
 }
 /** On the ground, for now or for good. */
-export const lying = (a: Person) => a.act === 'down' || a.act === 'dead';
+export const lying = (a: Person) => a.act === 'down' || a.act === 'dead' || a.act === 'sleep';
 export function sees(w: World, a: Person, b: { x: number; z: number }, wide = 1.75) {
   const d = apart(a, b); return d < sight(w, b) && !lying(a) && (d < 2.2 || ahead(a, b, wide)) && open(a.x, a.z, b.x, b.z);
 }

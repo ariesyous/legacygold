@@ -12,7 +12,7 @@ export interface Body {
   /** Height above the ground or floor, and how fast it is changing. */ up: number; vy: number;
 }
 /** What somebody is busy doing, which is mostly what they look like. */
-export type Act = 'none' | 'talk' | 'swing' | 'stoop' | 'drink' | 'sit' | 'punch' | 'shove' | 'hurt' | 'down' | 'cower' | 'cry' | 'stocks' | 'throw' | 'ride' | 'draw' | 'slash' | 'strike' | 'aim' | 'dead' | 'stab' | 'roll' | 'butt' | 'hands' | 'reach' | 'pick' | 'load';
+export type Act = 'none' | 'talk' | 'swing' | 'stoop' | 'drink' | 'sit' | 'punch' | 'shove' | 'hurt' | 'down' | 'cower' | 'cry' | 'stocks' | 'throw' | 'ride' | 'draw' | 'slash' | 'strike' | 'aim' | 'dead' | 'stab' | 'roll' | 'butt' | 'hands' | 'reach' | 'pick' | 'load' | 'sleep';
 export type Arm = 'none' | 'sword' | 'club' | 'bow' | 'spear' | 'knife' | 'pistol' | 'long';
 export interface Person extends Body {
   name: string;
@@ -26,7 +26,7 @@ export interface Person extends Body {
   /** Which face and clothes they have. */ look: number;
   /** The last thing they said, and how long it still hangs in the air. */ said: string; sayT: number;
 }
-export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle' | 'loot' | 'buy' | 'skin' | 'work' | 'take' | 'give' | 'find' | 'dun' | 'squeeze' | 'settle' | 'info' | 'ware' | 'sell' | 'sleep' | 'dig' | 'pack' | 'balls' | 'amends' | 'serve' | 'yield' | 'sacks' | 'duel' | 'rob' | 'fence' | 'powder' | 'lock' | 'keg' | 'light' | 'load' | 'crate';
+export type Use = 'mount' | 'steal' | 'dismount' | 'greet' | 'pocket' | 'lift' | 'nugget' | 'fine' | 'struggle' | 'loot' | 'buy' | 'skin' | 'work' | 'take' | 'give' | 'find' | 'dun' | 'squeeze' | 'settle' | 'info' | 'ware' | 'sell' | 'sleep' | 'dig' | 'pack' | 'balls' | 'amends' | 'serve' | 'yield' | 'sacks' | 'duel' | 'rob' | 'fence' | 'powder' | 'lock' | 'keg' | 'light' | 'load' | 'crate' | 'enter' | 'leave' | 'bath' | 'chest' | 'swipe';
 /** Something stolen: what it is, and which town it came from. */
 export interface Good { kind: number; town: number }
 /** What a shop remembers: seconds it stays shut, seconds it stays wary, whose face they saw, and who was behind the counter. */
@@ -79,6 +79,7 @@ export interface Folk extends Person {
   /** For the dead: seconds until somebody takes their place. */ back: number;
   /** Being held up: how frightened, 0 to 1, how far it has got (1 asked, 2 handing over, 3 all gone), what they have decided (1 to give in, 2 to refuse, 3 to fight) and seconds until the next thing. */ fear: number; stage: number; nerve: number; due: number;
   /** Seconds for which a mask does not fool them. */ knew: number;
+  /** Which place they have in the room they are in, or -1. */ post: number;
 }
 /** A deer: where it lives, and where it is wandering to. */
 export interface Deer extends Body { hp: number; dead: number; back: number; mode: 'graze' | 'bolt'; modeT: number; hx: number; hz: number; gx: number; gz: number; stag: boolean }
@@ -105,14 +106,14 @@ export interface Officer extends Gunner { }
 export interface Arrow { x: number; y: number; z: number; vx: number; vy: number; vz: number; harm: number; by: number; name: string; /** Seconds it will go on lying there, or 0 in flight. */ rest: number; /** A ball from a gun, how hard it throws people, and for how long it stops them. */ ball: boolean; push: number; stun: number }
 export interface Grave { name: string; x: number; z: number }
 export interface Horse extends Body { name: string; /** 0 for one tied up in the street, a player's id, or a reeve's man's id. */ owner: number; rider: number; mode: 'wait' | 'come'; way: [number, number][]; wayT: number; hx: number; hz: number; hf: number; coat: number }
-export type EventKind = 'step' | 'hoof' | 'splash' | 'whistle' | 'neigh' | 'swish' | 'thud' | 'fall' | 'shout' | 'bell' | 'coin' | 'throw' | 'splat' | 'say' | 'clink' | 'caught' | 'free' | 'away' | 'note' | 'steel' | 'slash' | 'cut' | 'slain' | 'pull' | 'loose' | 'stuck' | 'bang' | 'ram' | 'ready' | 'click' | 'hit' | 'counter' | 'roll' | 'stab' | 'last' | 'glint' | 'died' | 'found' | 'job' | 'slept' | 'jailed' | 'wanted' | 'horn' | 'bark' | 'bite' | 'tocsin' | 'raid' | 'duel' | 'mask' | 'fuse' | 'blast';
+export type EventKind = 'step' | 'hoof' | 'splash' | 'whistle' | 'neigh' | 'swish' | 'thud' | 'fall' | 'shout' | 'bell' | 'coin' | 'throw' | 'splat' | 'say' | 'clink' | 'caught' | 'free' | 'away' | 'note' | 'steel' | 'slash' | 'cut' | 'slain' | 'pull' | 'loose' | 'stuck' | 'bang' | 'ram' | 'ready' | 'click' | 'hit' | 'counter' | 'roll' | 'stab' | 'last' | 'glint' | 'died' | 'found' | 'job' | 'slept' | 'jailed' | 'wanted' | 'horn' | 'bark' | 'bite' | 'tocsin' | 'raid' | 'duel' | 'mask' | 'fuse' | 'blast' | 'door';
 /** Something that happened during a step, for eyes and ears. `n` is a strength or a choice, and `s` is words for the screen. */
 export interface Ev { kind: EventKind; x: number; z: number; n: number; s: string; who: number }
 export interface Thrown { x: number; y: number; z: number; vx: number; vy: number; vz: number; kind: number }
 /** The hue and cry. In law everyone who hears it must take it up, so it goes from mouth to mouth instead of appearing from nowhere. */
 export interface Cry { on: boolean; /** Whose blood is up for. */ who: number; heat: number; t: number; /** Seconds since anyone in it could see you. */ lost: number; x: number; z: number; voices: number; what: string; /** 1 once steel has drawn blood, 2 once it has killed. */ blood: number; /** Killings that somebody lived to tell of. One of the reeve's men counts twice. */ kills: number; /** Seals: 0 for none, up to 5. It only climbs while a chase lasts, and one at a time. */ level: number; /** Seconds until it may climb again. */ rise: number; /** Seconds until more of them turn up. */ next: number; /** What will go on the price, once anybody has shouted it. */ owed: number; /** Whose law was broken: 0 for Cutpurse Creek, 1 for Tollmere. */ town: number; /** They know who you are. If not, `hid` is what goes on the price should they find out. */ known: boolean; hid: number }
 export interface Nugget { x: number; z: number; y: number; back: number }
-export type Trade = 'digger' | 'merchant' | 'reeve' | 'monk' | 'washer' | 'smith' | 'lady' | 'drover' | 'bandit' | 'hermit' | 'fisher' | 'posse' | 'hunter' | 'rider' | 'farmer' | 'clerk' | 'carter' | 'courier' | 'fence' | 'guard' | 'driver';
+export type Trade = 'digger' | 'merchant' | 'reeve' | 'monk' | 'washer' | 'smith' | 'lady' | 'drover' | 'bandit' | 'hermit' | 'fisher' | 'posse' | 'hunter' | 'rider' | 'farmer' | 'clerk' | 'carter' | 'courier' | 'fence' | 'guard' | 'driver' | 'keeper';
 
 export type Weather = 'clear' | 'rain' | 'fog';
 export interface Sky {
@@ -122,9 +123,11 @@ export interface Sky {
   /** 0 to 1. Rain and fog ease in and out; wet lags behind rain, so puddles outlast it. */
   rain: number; fog: number; wet: number;
 }
-export interface World { seed: number; rng: number; tick: number; sky: Sky; players: Player[]; folk: Folk[]; horses: Horse[]; bandits: Bandit[]; deer: Deer[]; /** Those the law can send for, and what they hunt with. */ law: Officer[]; dogs: Deer[]; /** Seconds until hunters may find you on the road again. */ hunt: number; /** What has been seen: a row of the map to each number, a bit to each square. And the places found. */ seen: number[]; found: string[]; /** Mornings so far, and whether today's has come. */ day: number; risen: boolean; /** Work on offer. */ jobs: Job[]; packs: Pack[]; /** The plot by the creek: 0 for sale, 1 a tent, 2 a cabin. And the day it was last dug. */ claim: { stage: number; dug: number }; /** Seconds until the next trouble on the road, and the next raid. */ trouble: { road: number; raid: number }; raid: Raid; stash: Stash | null; holdup: Holdup; hunted: Hunted; /** Seconds each camp will go on being empty, because of what happened to whoever ran it. */ quiet: number[]; /** You have read the posters, so the map knows. */ posted: boolean; /** What each shop remembers. And you have heard that there are people who buy such things. */ shops: Shop[]; fenced: boolean; /** Seconds until each door is worth trying again, the two strongrooms, and the gold on the road. */ locks: number[]; vaults: Vault[]; wagon: Wagon; duel: Duel; arrows: Arrow[]; graves: Grave[]; /** What the last stranger is remembered for. */ tale: { kind: 'none' | 'murder' | 'hero'; victim: string }; cry: Cry; thrown: Thrown[]; nuggets: Nugget[]; /** Cleared at the start of every step. */ events: Ev[] }
+export interface World { seed: number; rng: number; tick: number; sky: Sky; players: Player[]; folk: Folk[]; horses: Horse[]; bandits: Bandit[]; deer: Deer[]; /** Those the law can send for, and what they hunt with. */ law: Officer[]; dogs: Deer[]; /** Seconds until hunters may find you on the road again. */ hunt: number; /** What has been seen: a row of the map to each number, a bit to each square. And the places found. */ seen: number[]; found: string[]; /** Mornings so far, and whether today's has come. */ day: number; risen: boolean; /** Work on offer. */ jobs: Job[]; packs: Pack[]; /** The plot by the creek: 0 for sale, 1 a tent, 2 a cabin. And the day it was last dug. */ claim: { stage: number; dug: number }; /** Seconds until the next trouble on the road, and the next raid. */ trouble: { road: number; raid: number }; raid: Raid; stash: Stash | null; holdup: Holdup; hunted: Hunted; /** Seconds each camp will go on being empty, because of what happened to whoever ran it. */ quiet: number[]; /** You have read the posters, so the map knows. */ posted: boolean; /** What each shop remembers. And you have heard that there are people who buy such things. */ shops: Shop[]; fenced: boolean; /** Seconds until each door is worth trying again, the two strongrooms, and the gold on the road. */ locks: number[]; /** And until there is anything in each building worth taking again. */ chests: number[]; vaults: Vault[]; wagon: Wagon; duel: Duel; arrows: Arrow[]; graves: Grave[]; /** What the last stranger is remembered for. */ tale: { kind: 'none' | 'murder' | 'hero'; victim: string }; cry: Cry; thrown: Thrown[]; nuggets: Nugget[]; /** Cleared at the start of every step. */ events: Ev[] }
 
 export const STEP = 1 / 60;
 export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+/** The id of the first of the townsfolk. Kept down here because half the rules count from it before anything else has loaded. */
+export const FIRST = 100;

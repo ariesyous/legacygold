@@ -44,4 +44,12 @@ export const FLAMES: { c: V; reach: number; flutter: number }[] = [
   { c: [2.0, 0.98, 0.38], reach: 10.5, flutter: 0.06 }, { c: [1.5, 0.62, 0.2], reach: 7.5, flutter: 0.05 }, { c: [2.3, 0.82, 0.22], reach: 10, flutter: 0.2 }, { c: [2.9, 0.85, 0.2], reach: 9.5, flutter: 0.22 },
   // A gun going off.
   { c: [6.5, 3.9, 1.9], reach: 17, flutter: 0 },
+  // Day coming in at a window.
+  { c: [1.25, 1.2, 1.1], reach: 7.5, flutter: 0 },
 ];
+
+/** The light in a room: no weather, a soft glow from overhead to give everybody a shadow, and whatever the windows let in. `topCol` is how the windows themselves look. */
+export function roomLight(l: Light): Light {
+  const day = 1 - l.night, tint = (k: number, c: V): V => [k * c[0], k * c[1], k * c[2]], g = Math.max(...l.fogCol, 0.02);
+  return { ...l, sunDir: [0.24, 0.94, -0.24], sunCol: [0.26 + day * 0.24, 0.2 + day * 0.24, 0.13 + day * 0.24], skyCol: [0.085 + day * 0.06, 0.08 + day * 0.075, 0.1 + day * 0.085], dirtCol: [0.055 + day * 0.04, 0.045 + day * 0.04, 0.05 + day * 0.045], fogCol: [0, 0, 0], topCol: day > 0.4 ? tint((0.8 + day * 0.5) / g, l.fogCol) : [l.fogCol[0] * 1.6 + 0.02, l.fogCol[1] * 1.6 + 0.03, l.fogCol[2] * 1.6 + 0.06], fogP: [1e4, 0, 0, 0.9], night: 1, dull: 0, lift: [0.5, 0.3, 0.25], gust: 0, expose: 1.16 };
+}

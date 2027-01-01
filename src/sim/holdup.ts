@@ -8,12 +8,12 @@ import { from } from './gunmen';
 import { calm } from './raid';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
-import { CAMPS, offRoad, outOf, PLACES } from './town';
+import { CAMPS, NORTH, offRoad, outOf, PLACES } from './town';
 import { travels } from './travel';
 import { type Bandit, type Holdup, type Person, type Player, STEP, type World } from './types';
 
 export const clearRoad = (): Holdup => ({ stage: 'none', who: 0, t: 0, x: 0, z: 0 });
-const lonely = (q: { x: number; z: number }) => outOf(q.x, q.z) > 80 && offRoad(q.x, q.z) < 9 && [...CAMPS, ...PLACES].every((c) => Math.hypot(c.x - q.x, c.z - q.z) > 42);
+const lonely = (q: { x: number; z: number }) => q.z < NORTH && outOf(q.x, q.z) > 80 && offRoad(q.x, q.z) < 9 && [...CAMPS, ...PLACES].every((c) => Math.hypot(c.x - q.x, c.z - q.z) > 42);
 const ready = (w: World) => w.bandits.filter((b) => b.camp === ROAD && b.inside && !b.dead);
 const those = (w: World) => w.bandits.filter((b) => b.camp === ROAD && !b.inside && !b.dead);
 export const asked = (p: Player) => Math.min(p.purse, Math.max(HOLDUP.least, Math.ceil(p.purse * HOLDUP.share)));

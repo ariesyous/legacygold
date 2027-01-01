@@ -26,6 +26,8 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/sim/east.ts` | The far valley as data: Tollmere, its walls and people's places, the river, the farms and both roads |
 | `src/sim/settle.ts` | Puts everything that lives in the far valley into a world, new or loaded |
 | `src/sim/travel.ts` | The carter and the two riders between the towns |
+| `src/sim/halls.ts` | What is behind the doors, as data: each room's walls, furniture, beds, counter, chest and places to be |
+| `src/sim/rooms.ts` | Going in and out, who is at home, keepers, locks at night, and what can be bought or taken in there |
 | `src/sim/bodies.ts` | Walking, bumping into things, and who can see what |
 | `src/sim/paths.ts` | Finding the way (`route`) and following it (`go`) |
 | `src/sim/folk.ts` | The cast and their days. `day` is an ordinary moment in one |
@@ -55,6 +57,7 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 | `src/render/view.ts` | Each frame, in order: shadows, photographs of people, the scene, finishing |
 | `src/render/shaders.ts` | The light and all the finishing steps |
 | `src/render/actors.ts`, `models/` | Bodies: how they are built (`person`, `horse`) and posed (`pose`, `actPose`, `horsePose`) |
+| `src/render/models/rooms.ts` | What rooms and furniture look like |
 | `src/render/looks/` | One short file per look. `behind.ts` is the one that matters |
 | `src/render/sparks.ts` | Blood, powder smoke and flashes |
 | `src/input/input.ts` | The locked cursor, keys, fingers and gamepads |
@@ -68,7 +71,7 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 - `src/sim` never imports from `render`, `ui`, `audio` or `input`. Those only read the world, and learn what happened from `w.events`, which is emptied at the start of every step.
 - `players` is a list. Never assume there is only one inside `src/sim`.
 
-**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, `joined` carries 4 over to 5, `posted` carries 5 over to 6, `crooked` carries 6 over to 7, and `barred` carries 7 over to 8. `tests/save3.json` to `tests/save7.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
+**Raise `VERSION` in `save.ts`** whenever anything on `World` changes shape or meaning, or people's old games will load wrong. Missing and extra fields are caught, but a changed meaning is not. `brought` carries version 3 over to 4, `joined` carries 4 over to 5, `posted` carries 5 over to 6, `crooked` carries 6 over to 7, `barred` carries 7 over to 8, and `welcomed` carries 8 over to 9. `tests/save3.json` to `tests/save8.json` are real games from those versions: keep them as they are, and try to bring the next version along as well.
 
 **There are two towns.** `TOWNS` lists them, and town 0 is Cutpurse Creek. `STOCKS`, `DOORS`, `price` and `faces` have one entry for each, `homeOf(f)` says where somebody belongs, and `w.cry.town` says whose chase it is. Never measure "in town" from the middle of the map: ask `outOf`. The cast is in one list, so new people go at the end, and `FIRST` + index is their id.
 
@@ -90,7 +93,15 @@ Run `npm test` and `npm run build` before calling a change finished. There is no
 
 **Holding somebody up** puts them in mode `yield`, with `chat` as the robber and `p.mark` pointing back. `stage` is 0 until `demand`, so aiming alone is no crime. Every way out goes through `loosen`, `brawl` or `lower`, and nobody may be left in `yield` or `stand`. `TILLS` has one entry for everybody with something worth taking, and `w.shops` runs beside it: add to the end. Fences are `trade` `fence`. They see nothing, tell nobody and are never given work.
 
-**Nobody goes inside.** A lock or a strongroom is a place to stand and a picture of a door. `LOCKS` is worked out from `BUILDINGS`, and `w.locks` runs beside it, so changing which kinds of door have something `BEHIND` them changes the save. `mended` passes time for both, and `morning` calls it for the night. The blast never takes anybody below 1, except whoever lit it and stayed.
+**Indoors is a long way north.** Every closed building has one room, on a grid beyond `NORTH` (z 900), so nothing in either town had to move. `hallAt(p)` says which room a point is in, or null outdoors.
+- Somebody with `inside` set is at home but not in the room. `fill` puts them in it when a player walks in, and `rooms` puts them away once no player is there.
+- Never measure from a person to the street with plain `Math.hypot` if either may be indoors. Use `gap`, which goes by way of the door, or `outside`, which gives the door they are behind. Two people in different rooms can look 40 m apart.
+- `go` walks people through doors by itself (`doorway`). Horses and dogs stay out.
+- `furnish` lays rooms out. `tests/rooms.test.ts` walks into all of them and checks that everything in them can be reached, so a new kind of building is covered as soon as it has a layout.
+- The seven keepers, trade `keeper`, are at the end of the cast. They never leave, and are never given work.
+- Walls are single sheets that only show from inside, and `view.ts` leaves out any the camera is behind. Outdoors, `hollow` leaves out the building the camera has backed into.
+
+**A lock or a strongroom** is a place to stand and a picture of a door. `LOCKS` is worked out from `BUILDINGS`, and `w.locks` runs beside it, so changing which kinds of door have something `BEHIND` them changes the save. `mended` passes time for both, and `morning` calls it for the night. The blast never takes anybody below 1, except whoever lit it and stayed.
 
 **The gold wagon** is four officers of trade `guard` and a `driver`, at the end of `w.law`, with their horses, owned by `ESCORT`, at the end of `w.horses`. They are not the law's: `muster`, `recall` and `hush` leave them alone, and with nobody to chase they are in mode `escort`. `calm` is false while it is rolling, so no raid starts. Every trip must end in `clearWagon`, whoever is dead. After changing it, check that trips left alone arrive from both ends, and that an attack can go either way.
 

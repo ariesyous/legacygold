@@ -1,5 +1,6 @@
 /** Houses, built along the front (x), back from it (z), with the front door at +z and the floor at 0. */
 import type { Building } from '../../sim/town';
+import { doorU } from '../../sim/town';
 import { TOWERS, WALL } from '../../sim/east';
 import { type Geo, Kind, type Paint, rand, tone } from '../geo';
 import { T } from '../textures';
@@ -88,23 +89,23 @@ const PLASTER = [0xc2b194, 0xb5a78f, 0xc4ad88, 0xa99c8a, 0xb8a08a];
 
 function planFor(b: Building, i: number): Plan {
   const pl: Paint = { c: PLASTER[i % PLASTER.length], t: T.plaster }, wood: Paint = { c: [0x7d6550, 0x6f5d50, 0x8a6a4c][i % 3], t: T.boards };
-  const base: Plan = { wall: pl, low: pl, roof: { c: THATCH, t: T.thatch }, rise: b.d * 0.52, ridge: 'x', floors: 1, frame: BEAM, jetty: 0, porch: false, chimney: [b.w / 2 - 1.2, -b.d / 5], door: 0, trim: 0x5d6a58 };
+  const base: Plan = { wall: pl, low: pl, roof: { c: THATCH, t: T.thatch }, rise: b.d * 0.52, ridge: 'x', floors: 1, frame: BEAM, jetty: 0, porch: false, chimney: [b.w / 2 - 1.2, -b.d / 5], door: doorU(b, i), trim: 0x5d6a58 };
   const grey = [0x918b84, 0x88837b, 0x99907f][i % 3], ashlar = { wall: { c: grey, t: T.stone } as Paint, low: { c: tone(grey, 0.95), t: T.stone } as Paint, frame: null, roof: { c: SLATE, t: T.shingle } as Paint };
   switch (b.kind) {
-    case 'tavern': return { ...base, floors: 2, jetty: 0.55, roof: { c: TILE, t: T.shingle }, rise: 4.6, porch: true, chimney: [b.w / 2 - 1.4, -1.5, -b.w / 2 + 1.6, 1], door: -1.6, trim: 0x7a3b2c, low: { c: 0x8b8378, t: T.stone } };
-    case 'reeve': return { ...base, floors: 2, wall: { c: 0x8d8a86, t: T.stone }, low: { c: 0x858280, t: T.stone }, frame: null, roof: { c: SLATE, t: T.shingle }, rise: 4, door: 0, trim: 0x33435c };
+    case 'tavern': return { ...base, floors: 2, jetty: 0.55, roof: { c: TILE, t: T.shingle }, rise: 4.6, porch: true, chimney: [b.w / 2 - 1.4, -1.5, -b.w / 2 + 1.6, 1], door: doorU(b, i), trim: 0x7a3b2c, low: { c: 0x8b8378, t: T.stone } };
+    case 'reeve': return { ...base, floors: 2, wall: { c: 0x8d8a86, t: T.stone }, low: { c: 0x858280, t: T.stone }, frame: null, roof: { c: SLATE, t: T.shingle }, rise: 4, door: doorU(b, i), trim: 0x33435c };
     case 'assay': return { ...base, floors: 1, wall: { c: 0x989189, t: T.stone }, low: { c: 0x989189, t: T.stone }, frame: null, roof: { c: SLATE, t: T.shingle }, rise: 3.4, ridge: 'z', trim: 0x33435c };
-    case 'store': return { ...base, floors: 2, ridge: 'z', rise: 3.9, roof: { c: WOODROOF, t: T.shingle }, wall: wood, low: wood, porch: true, door: 1.4, trim: 0x3f5f5a };
-    case 'lodging': return { ...base, floors: 2, jetty: 0.5, ridge: 'x', rise: 4.2, roof: { c: 0x7d5140, t: T.shingle }, porch: true, door: 2, trim: 0x57506c };
+    case 'store': return { ...base, floors: 2, ridge: 'z', rise: 3.9, roof: { c: WOODROOF, t: T.shingle }, wall: wood, low: wood, porch: true, door: doorU(b, i), trim: 0x3f5f5a };
+    case 'lodging': return { ...base, floors: 2, jetty: 0.5, ridge: 'x', rise: 4.2, roof: { c: 0x7d5140, t: T.shingle }, porch: true, door: doorU(b, i), trim: 0x57506c };
     case 'bath': return { ...base, ridge: 'z', rise: 3, roof: { c: WOODROOF, t: T.shingle }, wall: wood, low: wood, frame: PALE, trim: 0x48707a, chimney: [2, -2, -2, -2] };
-    case 'cooper': return { ...base, floors: 1, ridge: 'x', rise: 3.8, roof: { c: WOODROOF, t: T.shingle }, wall: wood, low: wood, porch: true, door: -2, trim: 0x6a4a34 };
+    case 'cooper': return { ...base, floors: 1, ridge: 'x', rise: 3.8, roof: { c: WOODROOF, t: T.shingle }, wall: wood, low: wood, porch: true, door: doorU(b, i), trim: 0x6a4a34 };
     // Tollmere builds in stone, because it has been burned down twice.
     case 'guild': return { ...base, ...ashlar, floors: 2, rise: 5.6, chimney: [b.w / 2 - 1.4, -2, -b.w / 2 + 1.4, -2], trim: 0x6a2f3a };
-    case 'inn': return { ...base, floors: 2, jetty: 0.5, low: { c: 0x8b8378, t: T.stone }, wall: { c: 0xbfae93, t: T.plaster }, roof: { c: 0x6b4a40, t: T.shingle }, rise: 4.6, door: 0, trim: 0x3e5a4a };
-    case 'gunsmith': return { ...base, ...ashlar, floors: 2, ridge: 'z', rise: 3.8, roof: { c: 0x5c5048, t: T.shingle }, door: -1.6, trim: 0x54342c };
+    case 'inn': return { ...base, floors: 2, jetty: 0.5, low: { c: 0x8b8378, t: T.stone }, wall: { c: 0xbfae93, t: T.plaster }, roof: { c: 0x6b4a40, t: T.shingle }, rise: 4.6, door: doorU(b, i), trim: 0x3e5a4a };
+    case 'gunsmith': return { ...base, ...ashlar, floors: 2, ridge: 'z', rise: 3.8, roof: { c: 0x5c5048, t: T.shingle }, door: doorU(b, i), trim: 0x54342c };
     case 'watch': return { ...base, ...ashlar, floors: 2, wall: { c: 0x7c7a78, t: T.stone }, low: { c: 0x74716f, t: T.stone }, rise: 3.4, trim: 0x33435c };
-    case 'town': { const top = i % 3 === 0; return { ...base, ...ashlar, floors: 2, jetty: top ? 0 : 0.4, wall: top ? { c: [0x96908a, 0x8d877e, 0xa09684][i % 3 ? 1 : (i >> 1) % 3], t: T.stone } : pl, frame: top ? null : BEAM, ridge: i % 2 ? 'x' : 'z', rise: 3.6 + (i % 3) * 0.5, roof: { c: [SLATE, 0x6b4a40, 0x59606a, 0x75503f][i % 4], t: T.shingle }, door: [-1.4, 0, 1.4][i % 3], trim: [0x5d6a58, 0x6a2f3a, 0x33435c, 0x57506c][(i * 3) % 4] }; }
-    case 'farm': return { ...base, low: { c: 0x8d877e, t: T.stone }, wall: { c: 0x8d877e, t: T.stone }, frame: null, rise: 3.8, door: -1, trim: 0x4c5b70 };
+    case 'town': { const top = i % 3 === 0; return { ...base, ...ashlar, floors: 2, jetty: top ? 0 : 0.4, wall: top ? { c: [0x96908a, 0x8d877e, 0xa09684][i % 3 ? 1 : (i >> 1) % 3], t: T.stone } : pl, frame: top ? null : BEAM, ridge: i % 2 ? 'x' : 'z', rise: 3.6 + (i % 3) * 0.5, roof: { c: [SLATE, 0x6b4a40, 0x59606a, 0x75503f][i % 4], t: T.shingle }, door: doorU(b, i), trim: [0x5d6a58, 0x6a2f3a, 0x33435c, 0x57506c][(i * 3) % 4] }; }
+    case 'farm': return { ...base, low: { c: 0x8d877e, t: T.stone }, wall: { c: 0x8d877e, t: T.stone }, frame: null, rise: 3.8, door: doorU(b, i), trim: 0x4c5b70 };
     default: return { ...base, ridge: i % 3 ? 'x' : 'z', rise: 2.9, trim: [0x5d6a58, 0x6d4a3a, 0x4c5b70][i % 3] };
   }
 }

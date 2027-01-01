@@ -8,7 +8,9 @@ import { BOSS, DUELS } from '../src/sim/feel';
 import { WHOLE, wound } from '../src/sim/fight';
 import { DOORS } from '../src/sim/law';
 import { sound } from '../src/sim/raid';
-import { TOWNS } from '../src/sim/town';
+import { hallBy } from '../src/sim/halls';
+import { through } from '../src/sim/rooms';
+import { spotOf, TOWNS } from '../src/sim/town';
 import type { InputFrame, World } from '../src/sim/types';
 import { createWorld, step } from '../src/sim/world';
 import { pack, unpack } from '../src/save';
@@ -30,8 +32,8 @@ describe('whoever runs a camp', () => {
     } expect(BOSS.empty / 480).toBe(5);
   });
   it('sends no raids while the camp is empty', () => { const w = noon(); w.quiet[4] = 100; expect(sound(w, 1)).toBe(false); for (let i = 0; i < 12; i++) { w.quiet = [100, 0, 0, 100, 0]; expect(sound(w, 0)).toBe(true); expect(w.raid.den).toBe(1); } });
-  it('is paid for at either door, once', () => {
-    for (const door of DOORS) { const w = noon(2), b = kill(w, TAM), p = w.players[0], n = worth(b); expect(p.jobs.at(-1)).toMatchObject({ kind: 'head', name: 'Tam Cinder', pay: n }); w.bandits.forEach((q) => { q.inside = true; }); put(p, door[0], door[1]); const was = p.purse; run(w, 1); expect(p.offer?.text).toContain('Claim'); run(w, 1, () => tap); expect(p.purse).toBe(was + n); run(w, 25, () => tap); expect(p.purse).toBe(was + n); expect(w.cry.on).toBe(false); expect(w.posted).toBe(true); }
+  it('is paid for at either door, or at the desk inside, once', () => {
+    for (const [i, door] of DOORS.entries()) for (const desk of [false, true]) { const w = noon(2), b = kill(w, TAM), p = w.players[0], n = worth(b); expect(p.jobs.at(-1)).toMatchObject({ kind: 'head', name: 'Tam Cinder', pay: n }); w.bandits.forEach((q) => { q.inside = true; }); if (desk) { const h = hallBy(spotOf(i ? 'in24' : 'in1'))!; through(w, p, h, true); put(p, h.counter!.x, h.counter!.z); } else put(p, door[0], door[1]); const was = p.purse; run(w, 1); expect(p.offer?.text).toContain('Claim'); run(w, 1, () => tap); expect(p.purse).toBe(was + n); run(w, 20); if (!desk) expect(w.posted).toBe(true); run(w, 1, () => tap); expect(p.purse).toBe(was + n); expect(w.cry.on).toBe(false); }
   });
   /** A swordsman who runs straight in, on his own against each of them. */
   it('can be beaten, and can beat somebody who only stands there', () => {

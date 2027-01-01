@@ -5,17 +5,25 @@ import { nextRandom } from './rng';
 import { type Act, clamp, smooth, wrap } from './types';
 
 export type P = [number, number];
+/** Further north than this there are only the insides of buildings, each on a square of its own. See `halls.ts`. */
+export const NORTH = 900;
+const ROW = 16, APART = 40, ROOMS = 1000;
+/** Which building's inside a point is in, or -1 for out of doors. And the middle of each. */
+export const roomAt = (x: number, z: number) => (z < NORTH ? -1 : Math.round(x / APART) + ROW * Math.round((z - ROOMS) / APART));
+export const roomMid = (i: number) => ({ x: (i % ROW) * APART, z: ROOMS + Math.floor(i / ROW) * APART });
 export const EDGE = 268;
 /** How far outside the world a point is. Below zero is inside, so -5 is five metres from the edge. */
-export const beyond = (x: number, z: number) => (x < 180 ? Math.hypot(x, z) - EDGE : Math.min(...VALES.map((v) => Math.hypot(x - v.x, z - v.z) - v.r)));
+export const beyond = (x: number, z: number) => (z > NORTH ? -9 : x < 180 ? Math.hypot(x, z) - EDGE : Math.min(...VALES.map((v) => Math.hypot(x - v.x, z - v.z) - v.r)));
 export const inside = (x: number, z: number, by = 0) => beyond(x, z) < -by;
 /** Bring something that has wandered out back to the edge. */
 export function fence(o: { x: number; z: number }) { if (beyond(o.x, o.z) <= 0) return; const v = VALES.reduce((a, b) => (Math.hypot(o.x - b.x, o.z - b.z) - b.r < Math.hypot(o.x - a.x, o.z - a.z) - a.r ? b : a)), d = Math.hypot(o.x - v.x, o.z - v.z); o.x = v.x + ((o.x - v.x) * v.r) / d; o.z = v.z + ((o.z - v.z) * v.r) / d; }
 /** The two towns, and which one a point belongs to. */
 export const TOWNS = [{ x: 0, z: 0, name: 'Cutpurse Creek' }, { x: TOLL.x, z: TOLL.z, name: TOLL.name }] as const;
-export const townOf = (x: number, z: number) => (Math.hypot(x, z) < Math.hypot(x - TOLL.x, z - TOLL.z) ? 0 : 1);
+export const townOf = (x: number, z: number): number => (z > NORTH ? home(x, z, townOf) : Math.hypot(x, z) < Math.hypot(x - TOLL.x, z - TOLL.z) ? 0 : 1);
 /** Metres from the middle of the nearer town. The far one is smaller, but its walls make up for it. */
-export const outOf = (x: number, z: number) => Math.min(Math.hypot(x, z), Math.hypot(x - TOLL.x, z - TOLL.z));
+/** What is true of the building is true of the room behind its door. */
+function home(x: number, z: number, ask: (x: number, z: number) => number): number { const b = BUILDINGS[roomAt(x, z)]; return b ? ask(b.x, b.z) : 0; }
+export const outOf = (x: number, z: number): number => z > NORTH ? home(x, z, outOf) : Math.min(Math.hypot(x, z), Math.hypot(x - TOLL.x, z - TOLL.z));
 
 export type BuildingKind = 'tavern' | 'assay' | 'reeve' | 'chapel' | 'store' | 'lodging' | 'bath' | 'cooper' | 'smithy' | 'stable' | 'cottage' | 'guild' | 'inn' | 'church' | 'gunsmith' | 'watch' | 'town' | 'farm' | 'mill';
 /** `face` is the way the front door looks, in quarter turns: 0 north, 1 east, 2 south, 3 west. `w` runs along the front, `d` goes back. */
@@ -139,6 +147,7 @@ for (const r of ROADS) for (let i = 1; i < r.pts.length; i++) {
 }
 /** Metres from a point to the nearest road's edge, as far as twelve. Below zero is on the road. */
 export function offRoad(x: number, z: number): number {
+  if (z > NORTH) return -1;
   const l = lots.get(lot(x) * 128 + lot(z)); let best = FAR; if (!l) return best;
   for (let i = 0; i < l.length; i += 5) { const ax = l[i], az = l[i + 1], dx = l[i + 2] - ax, dz = l[i + 3] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t) - l[i + 4]); }
   return best;
@@ -163,7 +172,7 @@ function river(x: number, z: number): number {
   if (e < 30) d = Math.min(d, Math.max(CREEK + (0.47 - noise(x * 0.12, z * 0.12)) * 18, e + CREEK)); return Math.max(0, d);
 }
 /** The same for any water at all. Under the width of the creek is wet. */
-export function shore(x: number, z: number): number { const d = Math.hypot(x - POND.x, z - POND.z) - POND.r; return d < 30 ? Math.min(tide(x, z), Math.max(0, d + CREEK)) : tide(x, z); }
+export function shore(x: number, z: number): number { if (z > NORTH) return 99; const d = Math.hypot(x - POND.x, z - POND.z) - POND.r; return d < 30 ? Math.min(tide(x, z), Math.max(0, d + CREEK)) : tide(x, z); }
 
 function hills(x: number, z: number): number {
   const r = Math.hypot(x, z * 1.05), off = tide(x, z);
@@ -184,6 +193,7 @@ export const PLACES = [...SITES, ...EAST_SITES].map((s) => ({ ...s, y: hills(s.x
 const LEVELS = [...CAMPS, ...PLACES], WEST = LEVELS.filter((c) => c.x < EAST + 40), FARTHER = LEVELS.filter((c) => c.x > EAST - 40);
 /** Height of the ground. Flat in town, hills all round, a bed cut for the creek, and level places to camp. */
 export function ground(x: number, z: number): number {
+  if (z > NORTH) return 0;
   let h = hills(x, z), r2 = x * x + z * z; if (r2 > 8100) for (const c of x > EAST ? FARTHER : WEST) { const dx = x - c.x, dz = z - c.z, m = c.flat + c.edge; if (dx * dx + dz * dz < m * m) h += (c.y - h) * (1 - smooth(c.flat, m, Math.hypot(dx, dz))); }
   // A bank of earth under the fort's fence, and the hill that the old shaft goes into.
   if (r2 > 30000) {
@@ -238,6 +248,8 @@ const FLOORS: (Block & { y: number })[] = BUILDINGS.flatMap((b) => {
 });
 FLOORS.push({ x0: JETTY.x - JETTY.half, x1: JETTY.x + JETTY.half, z0: JETTY.z0, z1: JETTY.z1, y: JETTY.y });
 /** The smithy and the stable stand open at the front. */
+/** How far along the front the door is, from the middle. */
+export const doorU = (b: Building, i: number) => ({ tavern: -1.6, store: 1.4, lodging: 2, cooper: -2, gunsmith: -1.6, farm: -1, town: [-1.4, 0, 1.4][i % 3] } as Partial<Record<BuildingKind, number>>)[b.kind] ?? 0;
 export const isOpen = (b: Building) => b.kind === 'smithy' || b.kind === 'stable';
 const walls = (b: Building): Block[] => {
   if (!isOpen(b)) return [footprint(b)];
@@ -407,7 +419,9 @@ function farPlace(x: number, z: number): string {
   if (Math.hypot(x - THIEVES.x, z - THIEVES.z) < 17) return THIEVES.name; if (onArch(x, z)) return 'Saint Tolliver\'s Bridge'; if (Math.hypot((x - SLOUGH.x) / SLOUGH.rx, (z - SLOUGH.z) / SLOUGH.rz) < 1.1) return 'Ebbing Slough';
   if (Math.abs(x - riverX(z)) < 16) return 'The Toll river'; if (Math.hypot(x - TOLL.x, z - TOLL.z) < 68) return 'Under the walls'; return x < 312 ? 'The pass' : z > 70 ? 'The barley fields' : z < -50 ? 'The low pastures' : x > 500 ? 'The far hills' : 'The toll road';
 }
+const CALLED: Partial<Record<BuildingKind, string>> = { cottage: 'A cottage', farm: 'A farmhouse', mill: 'Goose Mill', town: 'A house in Tollmere' };
 export function placeAt(x: number, z: number): string {
+  if (z > NORTH) { const b = BUILDINGS[roomAt(x, z)]; return b ? b.name || (CALLED[b.kind] ?? 'Somebody\'s house') : ''; }
   for (const s of PLACES) if (Math.hypot(x - s.x, z - s.z) < s.flat + 8 || (s.id === 'lake' && Math.hypot((x - LAKE.x) / (LAKE.rx + 8), (z - LAKE.z) / (LAKE.rz + 8)) < 1)) return s.name;
   if (Math.hypot(x - CLAIM.x, z - CLAIM.z) < 8) return 'The claim'; let best = '', near = 13; for (const b of BUILDINGS) if (b.name) { const d = Math.hypot(b.x - x, b.z - z) - b.w / 2; if (d < near - 7) { near = d + 7; best = b.name; } }
   if (best) return best; if (x > EAST) return farPlace(x, z); for (const c of CAMPS) if (Math.hypot(x - c.x, z - c.z) < 17) return c.name; if (Math.hypot(x + 12, z + 15) < 12) return 'The square'; if (Math.hypot(x - MINE.x, z - MINE.z) < 18) return 'The Saint Ore mine'; if (onBridge(x, z)) return 'Penny Bridge';

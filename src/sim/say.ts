@@ -7,6 +7,7 @@ export function say(w: World, p: Person, s: string, loud = false) { p.said = s; 
 
 const HELLO: Record<Trade, string[]> = {
 guard: ['Move along.', 'Nothing to see here.'], driver: ['Mind the wheels.', 'It is only turnips. Heavy ones.'],
+  keeper: ['Wipe your boots.', 'Shut the door behind you.', 'What will it be?', 'Warmer in here, at least.', 'You break it, you have bought it.'],
   fence: ['You did not see me, and I did not see you.', 'Full price for anything from across the river.', 'I buy. I do not ask.', 'Heavy sack? I can help with that.'],
   digger: ['Mind my pans.', 'Any luck? No, me neither.', 'Found a speck. Only a speck.', 'Dig, sleep, dig.', 'You have clean boots. New, are you?'],
   merchant: ['Fresh in, barely stolen.', 'Finest onions this side of the creek.', 'You look like a buyer.', 'Look with your eyes, friend.'],
@@ -52,6 +53,7 @@ const LINES = {
   blast: ['What in heaven was that?', 'The strongroom! They have blown the strongroom!', 'Powder! Somebody fetch everybody!'],
   wagon: ['Away from the gold!', 'Shoot for the hat!', 'Close up! Keep them off the box!', 'You picked the wrong wagon!'],
   driver: ['Take it! I only drive it!', 'They do not pay me enough for this.', 'It is not my gold!'],
+  late: ['Out. It is the middle of the night.', 'Who let you in? Out!', 'This is my house. Leave it.'],
   keg: ['Keep it dry, and keep it away from me.', 'Count to seven. Count quickly.', 'You did not get that here.'],
   freeze: ['Easy! Easy!', 'Mind where you point that.', 'What? What did I do?', 'Is that loaded?'], robbed0: ['You cannot be serious.', 'Here? In daylight?', 'All right. All right!', 'Do not do anything sudden.'],
   meek: ['Take it! Just take it!', 'It is only money. Here.', 'My hands are up! Look!', 'Anything you like!'], all: ['That is all I have!', 'There is no more!'], bare_: ['That is the whole till!', 'You have cleaned me out!'],

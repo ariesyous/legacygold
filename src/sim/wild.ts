@@ -3,6 +3,7 @@ import { apart, clear, settle, turnTo } from './bodies';
 import { GLADES } from './country';
 import { EAST_GLADES } from './east';
 import { range } from './rng';
+import { NORTH } from './town';
 import { note } from './say';
 import { type Body, clamp, type Deer, STEP, type World, wrap } from './types';
 
@@ -33,7 +34,7 @@ export function run(d: Deer, tx: number, tz: number, pace: number) {
 }
 function one(w: World, d: Deer) {
   if (d.dead) { d.dead += STEP; d.back -= STEP; if (d.dead > 400 && d.back <= 0 && w.players.every((p) => apart(p, d) > 90 && Math.hypot(p.x - d.hx, p.z - d.hz) > 90)) fresh(w, d, herd(d.id - DEER)); return; }
-  let p: Body | null = null, near = 150; for (const q of w.players) if (!q.dead && apart(q, d) < near) { near = apart(q, d); p = q; } if (!p) return;
+  let p: Body | null = null, near = 150; for (const q of w.players) if (!q.dead && q.z < NORTH && apart(q, d) < near) { near = apart(q, d); p = q; } if (!p) return;
   // Creeping up on them works, for a while. Hooves never do.
   const ears = p.speed > 6 ? 38 : p.speed > 3.2 ? 27 : p.speed > 0.3 ? 15 : 8;
   if (d.mode !== 'bolt' && (near < ears || w.arrows.some((a) => a.rest > 89.5 && Math.hypot(a.x - d.x, a.z - d.z) < 7))) { for (const o of w.deer) if (!o.dead && o.hx === d.hx && apart(o, d) < 25) flee(o, range(w, 3.5, 6)); }

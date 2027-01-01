@@ -15,9 +15,11 @@ import { newDay } from './jobs';
 import { dismount, horseOf } from './horse';
 import { charge, LAW, recall, seals, tidings, victim } from './law';
 import { overnight } from './raid';
+import { hallAt, outside } from './halls';
+import { fill } from './rooms';
 import { nextRandom, range } from './rng';
 import { line, note, say } from './say';
-import { beyond, footing, placeAt, START, townOf, TOWNS } from './town';
+import { beyond, footing, NORTH, placeAt, START, townOf, TOWNS } from './town';
 import { scare, strike } from './wild';
 import { type Bandit, type Body, clamp, type Folk, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
@@ -223,7 +225,7 @@ export function stepArrows(w: World) {
     const two = w.duel.stage === 'draw' && (a.by === w.duel.who || a.by === stranger(w).id);
     for (const o of [...w.players.filter((q) => !q.dead && !q.stocks), ...others(w)]) {
       if (two && o.id !== w.duel.who && o.id !== stranger(w).id) continue;
-      if (o.id === a.by || (a.by >= 700 && o.id >= 700) || (a.by >= LAW && !isPlayer(o)) || slippery(o)) continue; const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(o.x, o.z) - o.up, low = o.act === 'down';
+      if (o.id === a.by || (a.by >= 700 && o.id >= 700) || (a.by >= LAW && !isPlayer(o)) || slippery(o)) continue; const t = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / l2, 0, 1), up = a.y + (y - a.y) * t - footing(o.x, o.z) - o.up, low = lying(o);
       if (t < best && Math.hypot(o.x - a.x - dx * t, o.z - a.z - dz * t) < (o.horse ? 0.6 : 0.42) && up > (o.horse ? 0.9 : 0) && up < (o.horse ? 2.9 : low ? 0.5 : 1.9)) { best = t; hit = o; head = !isPlayer(o) && !low && up > (o.horse ? 2.9 : 1.9) - HEAD.tall; }
     }
     if (!hit) {
@@ -239,14 +241,14 @@ export function stepArrows(w: World) {
 
 /** Everything that happens between now and breakfast. `all` puts the horses back too, and otherwise yours stays where you left her. */
 export function morning(w: World, all: boolean) {
-  recall(w); for (const f of w.folk) if (f.horse) dismount(w, f);
+  recall(w); for (const f of w.folk) if (!f.dead && f.z > NORTH) { f.up = 0; f.post = -1; } for (const f of w.folk) if (f.horse) dismount(w, f);
   for (const h of w.horses) if (all || !w.players.some((p) => p.id === h.owner)) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; h.mode = 'wait'; h.way = []; }
   const night = (7.4 - w.sky.hour + 24) % 24; if (w.sky.rate || !all) w.sky.hour = 7.4; w.cry = quiet(); w.arrows = []; w.thrown = [];
   for (const f of w.folk) if (f.dead) { if (!f.inside) bury(w, f); f.back = Math.max(f.back - night * 20, 200); } // Nobody walks in to take over from the dead before breakfast is over.
   for (const f of w.folk) if (!f.dead) { live(f); f.knows = false; f.hear = f.stun = f.sayT = 0; f.hp = BODY[f.trade] ?? 4; f.wary = f.stage = f.knew = 0; f.spot = -1; }
-  for (const f of w.folk) if (!f.dead) place(w, f);
+  for (const f of w.folk) if (!f.dead) place(w, f); for (const p of w.players) { const h = hallAt(p); if (h) fill(w, h); }
   for (const b of w.bandits) { b.back -= b.dead ? night * 20 : 0; if (b.dead || b.camp === ROAD || b.camp === RIDERS || b.camp === DUEL) b.inside = true; b.mode = 'live'; b.modeT = 0; b.out = false; b.stun = 0; if (!b.dead) { b.act = 'none'; b.hp = stout(b); } }
-  overnight(w, night * 20); pass(w, night * 20); mended(w, night * 20); clearWagon(w); for (const v of w.vaults) v.keg = v.fuse = 0; for (const p of w.players) { p.mark = 0; p.loot = []; } w.holdup = clearRoad(); w.duel = noDuel(w.duel.day); w.quiet = w.quiet.map((q) => Math.max(0, q - night * 20)); for (const p of w.players) tidings(w, p, night * 20); for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
+  overnight(w, night * 20); pass(w, night * 20); w.chests = w.chests.map((n) => Math.max(0, n - night * 20)); mended(w, night * 20); clearWagon(w); for (const v of w.vaults) v.keg = v.fuse = 0; for (const p of w.players) { p.mark = 0; p.loot = []; } w.holdup = clearRoad(); w.duel = noDuel(w.duel.day); w.quiet = w.quiet.map((q) => Math.max(0, q - night * 20)); for (const p of w.players) tidings(w, p, night * 20); for (const q of w.packs) q.left -= night * 20; for (const n of w.nuggets) n.back -= n.back > 0 ? night * 20 : 0; newDay(w);
 }
 
 /** The end of one stranger and the arrival of the next, some time the following morning. */
@@ -256,7 +258,7 @@ export function another(w: World, p: Player, taken: boolean) {
   w.tale = p.deeds.folk ? { kind: 'murder', victim: p.deeds.victim } : p.deeds.bandits > 2 ? { kind: 'hero', victim: '' } : { kind: 'none', victim: '' };
   if (p.horse) dismount(w, p); p.jobs = []; dig(w, 'A stranger', townOf(p.x, p.z)); morning(w, true);
   // What they had stays where they fell, unless the law has it. Two days, and then somebody else has been past.
-  if (!taken && (p.purse || p.venison || p.arrows || Object.values(p.kit).some(Boolean))) w.packs.push({ owner: p.id, x: p.x, z: p.z, purse: p.purse, arrows: p.arrows, shot: p.shot, venison: p.venison, kit: { ...p.kit }, left: 960 });
+  if (!taken && (p.purse || p.venison || p.arrows || Object.values(p.kit).some(Boolean))) w.packs.push({ owner: p.id, x: outside(p).x, z: outside(p).z, purse: p.purse, arrows: p.arrows, shot: p.shot, venison: p.venison, kit: { ...p.kit }, left: 960 });
   const fresh = makePlayer(p.id, p.look + 1); for (const q of w.players) if (q !== p && Math.hypot(q.x - fresh.x, q.z - fresh.z) < 1) fresh.x += 1.2; Object.assign(p, fresh); p.px = p.x; note(w, 'died', p, taken ? 1 : 0, s);
 }
 /** Mend slowly, once nobody has cut you for a while. */

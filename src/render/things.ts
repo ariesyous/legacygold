@@ -2,6 +2,7 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import type { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { hallAt } from '../sim/halls';
 import { footing, ground } from '../sim/town';
 import { lostAt } from '../sim/jobs';
 import { stashAt } from '../sim/raid';
@@ -49,7 +50,9 @@ export class Things {
     hole.box(0, 1.05, 0, 1.3, 2.1, 0.05, char); for (const [x, y, a] of [[-0.66, 1.3, 0.14], [0.68, 0.9, -0.1], [-0.5, 2.06, 1.3], [0.4, 2.1, 1.75]]) hole.box(x, y, 0.05, 0.13, 1.1, 0.09, stave, { rz: a }); for (const [x, z, a] of [[-0.9, 0.9, 0.4], [0.7, 1.3, 1.9], [0.1, 1.8, 2.8]]) hole.box(x, 0.05, z, 0.9, 0.07, 0.16, stave, { ry: a }); hole.ball(0, 0.02, 0.9, 1.1, 0.03, 0.8, char, { n: 9, rough: 0.3 });
     planks.box(0, 1.05, 0, 1.3, 2.1, 0.04, char); for (let i = 0; i < 5; i++) planks.box(0, 0.25 + i * 0.42, 0.06, 1.6, 0.3, 0.05, { c: 0x8a6a4c, t: T.planks }, { rz: [0.05, -0.08, 0.1, -0.04, 0.07][i] });
     chest.box(0, 0, 0, 0.9, 0.5, 0.6, { c: 0x4a3a34, t: T.planks }); for (const x of [-0.34, 0, 0.34]) chest.box(x, 0, 0, 0.07, 0.53, 0.63, iron); chest.box(0, 0.06, 0.31, 0.16, 0.18, 0.04, iron);
-    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak, cart, board, sheet, keg, hole, planks, chest].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
+    // Somebody asleep, as far as anybody can tell.
+    const quilt = new Geo(), wool = { c: 0x75664f, t: T.cloth }; quilt.ball(0, 0, -0.16, 0.36, 0.2, 0.46, wool, { n: 9 }); quilt.ball(0.02, 0, 0.3, 0.27, 0.15, 0.56, wool, { n: 9 }); quilt.box(0, 0.06, -0.52, 0.74, 0.14, 0.14, { c: 0x94866a, t: T.cloth });
+    this.meshes = [cabbage, turnip, egg, gold, arrow, sweep, grave, sack, lantern, streak, cart, board, sheet, keg, hole, planks, chest, quilt].map((g, i) => { const m = g.build('thing' + i, scene); m.material = mat; return m; });
     this.at = this.meshes.map((m) => { const a = new Float32Array(MOST * 16); m.thinInstanceSetBuffer('matrix', a, 16, false); return a; });
   }
   /** `k` is how far we are between the last step and this one. */
@@ -81,6 +84,7 @@ export class Things {
     lay(13, [...door((v) => v.keg > 0, 0.55, 0.16), ...w.players.filter((p) => p.keg && !p.dead).map((p) => ({ x: p.x - Math.sin(p.facing) * (p.horse ? 0.75 : 0.42), z: p.z - Math.cos(p.facing) * (p.horse ? 0.75 : 0.42), y: footing(p.x, p.z) + p.up + (p.horse ? 1.5 : 0.85), yaw: p.facing, pitch: 0, roll: 0, k: 0.6 }))]); lay(14, door(gaping, 0.1)); lay(15, door((v) => v.back > 0 && !gaping(v), 0.1));
     const carts: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number }[] = [], slope = (x: number, z: number, yaw: number) => Math.atan2(footing(x + Math.sin(yaw), z + Math.cos(yaw)) - footing(x - Math.sin(yaw), z - Math.cos(yaw)), 2), G = w.wagon;
     if (rolling(w)) { const q = w.horses.find((o) => o.id === TEAM)!, back = (1 - k) * Math.hypot(q.x - q.px, q.z - q.pz), x = G.x - Math.sin(G.yaw) * back, z = G.z - Math.cos(G.yaw) * back; carts.push({ x, z, y: footing(x, z), yaw: G.yaw, pitch: slope(x, z, G.yaw), roll: 0 }); }
+    const here = hallAt(w.players[0]); lay(17, here ? w.folk.filter((f) => f.act === 'sleep' && !f.inside && hallAt(f) === here).map((f) => ({ x: f.x - Math.sin(f.facing) * 0.14, z: f.z - Math.cos(f.facing) * 0.14, y: 0.49, yaw: f.facing, pitch: 0, roll: 0 })) : []);
     lay(16, G.left ? carts.map((c) => ({ ...c, y: c.y + 1.2, yaw: c.yaw + Math.PI })) : []);
     // The cart goes where it is pulled, and cuts the corners.
     const h = w.horses.find((q) => q.id === CARTER); if (h) {

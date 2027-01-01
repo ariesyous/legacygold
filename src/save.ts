@@ -3,13 +3,14 @@ import { clearRoad } from './sim/holdup';
 import { peace } from './sim/raid';
 import { noDuel } from './sim/duel';
 import { makeShops } from './sim/loot';
+import { makeChests } from './sim/rooms';
 import { makeLocks, makeVaults } from './sim/heist';
 import { idleWagon } from './sim/wagon';
-import { settleBosses, settleEast, settleFences, settleGang, settleWagon, troubles } from './sim/settle';
+import { settleBosses, settleEast, settleFences, settleGang, settleKeepers, settleWagon, troubles } from './sim/settle';
 import type { Job, Kit, World } from './sim/types';
 
 /** Raise this whenever anything on `World` changes shape or meaning. Older games are then dropped, never half loaded, unless `brought` knows how to bring them along. */
-export const VERSION = 8;
+export const VERSION = 9;
 const KEY = 'legacy-gold';
 
 export const pack = (w: World) => JSON.stringify({ v: VERSION, w: { ...w, events: [] } });
@@ -35,10 +36,12 @@ function crooked(w: World): World {
 }
 /** And from before there was anything worth blowing a door off for. */
 function barred(w: World): World { for (const p of w.players) p.keg = p.door = p.work = p.noise = p.loud = 0; settleWagon(w); return w; }
+/** And from before anybody could go in. */
+function welcomed(w: World): World { for (const l of [w.folk, w.bandits, w.law]) for (const f of l) f.post = -1; while (w.shops.length < makeShops().length) w.shops.push(makeShops()[w.shops.length]); settleKeepers(w); return w; }
 /** The world in a save, or null if it is damaged, from another version, or not the shape a world has now. */
 export function unpack(s: string | null): World | null {
   try {
-    const q = JSON.parse(s ?? '') as { v: number; w: World }; if (![3, 4, 5, 6, 7, VERSION].includes(q.v)) return null; if (q.v < 8) { q.w.locks = makeLocks(); q.w.vaults = makeVaults(); q.w.wagon = idleWagon(); } if (q.v < 7) q.w.shops = makeShops(); if (q.v < 6) q.w.quiet = [0, 0, 0, 0, 0]; /* Everything below draws up work, and asks. */ if (q.v < 4) brought(q.w); if (q.v < 5) joined(q.w); if (q.v < 6) posted(q.w); if (q.v < 7) crooked(q.w); if (q.v < 8) barred(q.w); const a = q.w, b = createWorld(1);
+    const q = JSON.parse(s ?? '') as { v: number; w: World }; if (![3, 4, 5, 6, 7, 8, VERSION].includes(q.v)) return null; if (q.v < 9) q.w.chests = makeChests(); if (q.v < 8) { q.w.locks = makeLocks(); q.w.vaults = makeVaults(); q.w.wagon = idleWagon(); } if (q.v < 7) q.w.shops = makeShops(); if (q.v < 6) q.w.quiet = [0, 0, 0, 0, 0]; /* Everything below draws up work, and asks. */ if (q.v < 4) brought(q.w); if (q.v < 5) joined(q.w); if (q.v < 6) posted(q.w); if (q.v < 7) crooked(q.w); if (q.v < 8) barred(q.w); if (q.v < 9) welcomed(q.w); const a = q.w, b = createWorld(1);
     if (keys(a) !== keys(b) || keys(a.sky) !== keys(b.sky) || !a.players.length || keys(a.players[0]) !== keys(b.players[0]) || !Number.isFinite(a.players[0].x + a.players[0].z + a.sky.hour)) return null;
     for (const k of ['folk', 'horses', 'bandits', 'deer', 'law', 'dogs'] as const) if (a[k].length !== b[k].length || a[k].some((o, i) => keys(o) !== keys(b[k][i]))) return null;
     return a;

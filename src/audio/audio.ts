@@ -1,8 +1,9 @@
 /** Every sound is made here out of noise and simple waves. Nothing is recorded, and nothing is downloaded. */
 import { BUILDINGS, CREEK, footing, outOf, PROPS, shore } from '../sim/town';
+import { hallAt, HALLS, outside, within } from '../sim/halls';
 import { clamp, type Ev, type World } from '../sim/types';
 
-const TAVERN = BUILDINGS.find((b) => b.kind === 'tavern')!, FIRES = PROPS.filter((p) => p.kind === 'brazier');
+const TAVERN = BUILDINGS.find((b) => b.kind === 'tavern')!, ROOM = BUILDINGS.indexOf(TAVERN), FIRES = PROPS.filter((p) => p.kind === 'brazier'), HEARTHS = HALLS.map((h) => { const p = h?.pieces.find((q) => q.kind === 'hearth'); return h && p ? within(h, p.u, p.v) : null; });
 interface Ears { x: number; z: number; /** Where the camera looks. */ yaw: number }
 interface Bed { gain: GainNode; pan?: StereoPannerNode }
 
@@ -23,6 +24,8 @@ export class Audio {
   }
 
   /** How loud something is from here, and on which side. */
+  /** The same, but through a door if one of you is indoors and the other is not. */
+  private heard(e: { x: number; z: number }, far: number) { const at = this.ears; if (hallAt(e) === hallAt(at)) return this.place(e.x, e.z, far); const q = outside(e), o = outside(at); this.ears = { ...at, x: o.x, z: o.z }; const r = this.place(q.x, q.z, far); this.ears = at; return { k: r.k * 0.3, p: r.p }; }
   private place(x: number, z: number, far: number) { const dx = x - this.ears.x, dz = z - this.ears.z, d = Math.hypot(dx, dz); return { k: clamp(1 - d / far, 0, 1) ** 2, p: d < 0.5 ? 0 : clamp((dx * Math.cos(this.ears.yaw) - dz * Math.sin(this.ears.yaw)) / Math.max(d, 4), -1, 1) * 0.8 }; }
   private to(k: number, p: number) { const c = this.c!, g = c.createGain(), s = c.createStereoPanner(); g.gain.value = k; s.pan.value = p; g.connect(s).connect(this.out); return g; }
   /** A wave that slides from one pitch to another and dies away. */
@@ -45,13 +48,15 @@ export class Audio {
 
   /** Something happened. */
   hear(e: Ev, w: World) {
-    if (!this.c || this.muted || this.c.state !== 'running') return; const far = { shout: 70, bell: 160, horn: 400, tocsin: 700, bark: 80, bite: 20, whistle: 90, neigh: 80, hoof: 45, clink: 48, say: 13, thud: 26, fall: 26, splat: 30, cut: 34, slash: 22, stab: 18, steel: 26, bang: 260, ram: 20, ready: 20, click: 20, counter: 40, roll: 20, glint: 16, loose: 34, stuck: 30, slain: 40 }[e.kind as string] ?? 24, { k, p } = this.place(e.x, e.z, far); if (k < 0.004 && !['caught', 'jailed', 'wanted', 'free', 'away', 'coin', 'died', 'hit', 'last', 'raid', 'tocsin'].includes(e.kind)) return; const r = 0.92 + Math.random() * 0.16;
+    if (!this.c || this.muted || this.c.state !== 'running') return; const far = { shout: 70, bell: 160, horn: 400, tocsin: 700, bark: 80, bite: 20, whistle: 90, neigh: 80, hoof: 45, clink: 48, say: 13, thud: 26, fall: 26, splat: 30, cut: 34, slash: 22, stab: 18, steel: 26, bang: 260, ram: 20, ready: 20, click: 20, counter: 40, roll: 20, glint: 16, loose: 34, stuck: 30, slain: 40 }[e.kind as string] ?? 24, { k, p } = this.heard(e, far); if (k < 0.004 && !['caught', 'jailed', 'wanted', 'free', 'away', 'coin', 'died', 'hit', 'last', 'raid', 'tocsin'].includes(e.kind)) return; const r = 0.92 + Math.random() * 0.16;
     switch (e.kind) {
       case 'step': { const g = this.to(k * (0.12 + e.n * 0.16), p), boards = footing(e.x, e.z) > 0.12 && outOf(e.x, e.z) < 75; if (boards) this.tone(g, 'sine', 170 * r, 90, 0.07, 1.2); this.puff(g, 'lowpass', (boards ? 1500 : 800) * r, 200, 0.09, 1); break; }
       case 'hoof': { const g = this.to(k * (0.25 + e.n * 0.5), p); this.tone(g, 'sine', 150 * r, 55, 0.09, 1.1); this.puff(g, 'lowpass', 1300 * r, 260, 0.07, 0.7); this.tone(g, 'sine', 135 * r, 55, 0.08, 0.8, 0.075 + Math.random() * 0.02); break; }
       case 'splash': { const g = this.to(k * 0.5, p); this.puff(g, 'bandpass', 1500 * r, 500, 0.22, 1); this.puff(g, 'highpass', 2600, 1800, 0.12, 0.3, 0.05); break; }
       case 'whistle': { const g = this.to(k * 0.22, p); this.tone(g, 'sine', 1500, 2350, 0.18, 1, 0, 0.03); this.tone(g, 'sine', 2300, 1650, 0.32, 1, 0.24, 0.03); this.puff(g, 'bandpass', 2000, 2200, 0.45, 0.25, 0, 6); break; }
       case 'neigh': { const c = this.c, g = this.to(k * 0.32 * e.n, p), b = c.createBiquadFilter(); b.type = 'bandpass'; b.frequency.value = 1250; b.Q.value = 1.4; b.connect(g); const o = this.tone(b, 'sawtooth', 880 * r, 360, 0.95, 1, 0, 0.06), v = c.createOscillator(), d = c.createGain(); v.frequency.value = 13; d.gain.value = 95; v.connect(d).connect(o.frequency); v.start(); v.stop(c.currentTime + 1); this.puff(g, 'bandpass', 700, 420, 0.3, 0.5, 0.85); break; }
+      // A latch, a creak, and it shuts behind.
+      case 'door': { const g = this.to(k * 0.34, p); this.puff(g, 'bandpass', 2300, 1500, 0.03, 1, 0, 3); for (let i = 0; i < 5; i++) this.tone(g, 'sawtooth', (210 + i * 26) * r, (232 + i * 26) * r, 0.05, 0.16, 0.05 + i * 0.045, 0.01); this.tone(g, 'sine', 120 * r, 55, 0.13, 1.1, 0.3); this.puff(g, 'lowpass', 900, 220, 0.1, 0.8, 0.3); break; }
       case 'swish': case 'throw': this.puff(this.to(k * 0.22, p), 'bandpass', 500, 1700, 0.13, 1, 0, 1.2); break;
       case 'thud': { const g = this.to(k * e.n * 0.75, p); this.tone(g, 'sine', 170 * r, 48, 0.14, 1.2); this.puff(g, 'lowpass', 1400, 240, 0.08, 0.8); break; }
       case 'fall': { const g = this.to(k * 0.7, p); this.tone(g, 'sine', 95, 38, 0.24, 1.2, 0.16); this.puff(g, 'lowpass', 700, 160, 0.26, 0.9, 0.15); break; }
@@ -106,17 +111,17 @@ export class Audio {
   private every(name: string, secs: number, f: () => void) { const t = this.c!.currentTime; if (t < (this.next[name] ?? 0)) return; this.next[name] = t + secs * (0.6 + Math.random() * 0.8); f(); }
   /** What the place sounds like when nothing in particular is happening. */
   around(w: World, ears: Ears) {
-    this.ears = ears; if (!this.c || this.muted) return; const c = this.c, s = w.sky, { x, z } = ears, me = w.players[0];
+    this.ears = ears; if (!this.c || this.muted) return; const hall = hallAt(ears), dull = hall ? 0.22 : 1; if (hall) ears = { ...ears, ...outside(ears) }; const c = this.c, s = w.sky, { x, z } = ears, me = w.players[0];
     const set = (n: string, k: number, p = 0) => { this.beds[n].gain.gain.setTargetAtTime(k, c.currentTime, 0.25); this.beds[n].pan!.pan.setTargetAtTime(p, c.currentTime, 0.2); };
-    const out = clamp((outOf(x, z) - 55) / 60, 0, 1), light = clamp((s.hour - 5.2) * 0.8, 0, 1) * clamp((19.5 - s.hour) * 0.8, 0, 1), day = light * (1 - s.rain) * (1 - s.fog * 0.6);
-    set('wind', 0.05 + out * 0.09 + s.rain * 0.05 - s.fog * 0.03); set('rain', s.rain * 0.075); set('roof', s.rain * 0.05); const wet = Math.max(0, shore(x, z) - CREEK), gx = shore(x + 1, z) - shore(x - 1, z), gz = shore(x, z + 1) - shore(x, z - 1), gl = Math.hypot(gx, gz) || 1, cr = this.place(x - (gx / gl) * wet, z - (gz / gl) * wet, 34); set('creek', cr.k * 0.13, cr.p);
+    const out = clamp((outOf(x, z) - 55) / 60, 0, 1), light = clamp((s.hour - 5.2) * 0.8, 0, 1) * clamp((19.5 - s.hour) * 0.8, 0, 1), day = dull * light * (1 - s.rain) * (1 - s.fog * 0.6);
+    set('wind', (0.05 + out * 0.09 + s.rain * 0.05 - s.fog * 0.03) * dull); set('rain', s.rain * 0.075 * dull); set('roof', s.rain * (hall ? 0.1 : 0.05)); const wet = Math.max(0, shore(x, z) - CREEK), gx = shore(x + 1, z) - shore(x - 1, z), gz = shore(x, z + 1) - shore(x, z - 1), gl = Math.hypot(gx, gz) || 1, cr = this.place(x - (gx / gl) * wet, z - (gz / gl) * wet, 34); set('creek', cr.k * 0.13 * dull, cr.p);
     set('rush', me.horse ? clamp((me.speed - 5) / 6, 0, 1) * 0.11 : 0);
-    const fire = FIRES.map((f) => ({ f, ...this.place(f.x, f.z, 13) })).sort((a, b) => b.k - a.k)[0]; set('fire', fire.k * 0.1, fire.p); if (fire.k > 0.03) this.every('crackle', 0.16, () => this.puff(this.to(fire.k * 0.4, fire.p), 'bandpass', 1500 + Math.random() * 2200, 1200, 0.025, 1, 0, 2));
+    const near = hall ? HEARTHS[hall.i] : null, fire = (near ? [near] : hall ? [{ x: 1e5, z: 0 }] : FIRES).map((f) => ({ f, ...this.place(f.x, f.z, 13) })).sort((a, b) => b.k - a.k)[0]; set('fire', fire.k * 0.1, fire.p); if (fire.k > 0.03) this.every('crackle', 0.16, () => this.puff(this.to(fire.k * 0.4, fire.p), 'bandpass', 1500 + Math.random() * 2200, 1200, 0.025, 1, 0, 2));
     // The tavern fills up in the evening, and somebody in there owns a lute.
-    const tv = this.place(TAVERN.x, TAVERN.z - 6, 36), busy = w.folk.filter((f) => f.inside && Math.hypot(f.x - TAVERN.x, f.z - TAVERN.z) < 9).length, merry = clamp(busy / 4, 0, 1); set('room', tv.k * merry * 0.11 * (0.8 + Math.random() * 0.4), tv.p);
+    const tv = hall ? { k: hall.i === ROOM ? 1 : 0, p: 0 } : this.place(TAVERN.x, TAVERN.z - 6, 36), busy = w.folk.filter((f) => !f.dead && (hallAt(f)?.i === ROOM || (f.inside && Math.hypot(f.x - TAVERN.x, f.z - TAVERN.z) < 9))).length, merry = clamp(busy / 4, 0, 1); set('room', tv.k * merry * 0.11 * (0.8 + Math.random() * 0.4), tv.p);
     if (merry > 0.2 && tv.k > 0.01) { const t = c.currentTime; if (!this.next.lute || this.next.lute < t - 1) this.next.lute = t + 0.05; while (this.next.lute < t + 0.25) { this.lute(this.next.lute - t, tv.k, tv.p); this.next.lute += 0.23; } }
     if (day > 0.4) this.every('bird', 3.4 - out * 1.8, () => { const g = this.to(0.02 + Math.random() * 0.03 + out * 0.02, Math.random() * 1.6 - 0.8), f = 2300 + Math.random() * 1900; for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) this.tone(g, 'sine', f * (1 + (i % 2) * 0.16), f * (1.1 - (i % 2) * 0.2), 0.09, 1, i * 0.12, 0.015); });
-    if (light < 0.2 && s.rain < 0.3) { this.every('cricket', 0.62, () => { const g = this.to(0.012 + out * 0.012, -0.5 + Math.random()); for (let i = 0; i < 3; i++) this.tone(g, 'triangle', 4300, 4280, 0.035, 1, i * 0.05, 0.005); }); this.every('owl', 19, () => { const g = this.to(0.05, Math.random() * 1.6 - 0.8); this.tone(g, 'sine', 390, 350, 0.3, 1, 0, 0.06); this.tone(g, 'sine', 400, 330, 0.6, 1, 0.5, 0.08); }); }
+    if (!hall && light < 0.2 && s.rain < 0.3) { this.every('cricket', 0.62, () => { const g = this.to(0.012 + out * 0.012, -0.5 + Math.random()); for (let i = 0; i < 3; i++) this.tone(g, 'triangle', 4300, 4280, 0.035, 1, i * 0.05, 0.005); }); this.every('owl', 19, () => { const g = this.to(0.05, Math.random() * 1.6 - 0.8); this.tone(g, 'sine', 390, 350, 0.3, 1, 0, 0.06); this.tone(g, 'sine', 400, 330, 0.6, 1, 0.5, 0.08); }); }
   }
   /** Two bars of nothing much in the old Dorian mode, over and over, wandering a little each time. */
   private lute(at: number, k: number, p: number) {

@@ -4,6 +4,7 @@ import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { hallAt } from '../sim/halls';
 import { footing, SPOTS } from '../sim/town';
 import { type Body, type Folk, type Person, type Player, type World, wrap } from '../sim/types';
 import { Geo } from './geo';
@@ -14,7 +15,7 @@ import { BONE_W } from './shaders';
 import type { Shot } from './shot';
 
 /** One sheet of photographs: how many bodies it can hold, how many squares across, and pixels to a square. */
-export const SHEET = { rows: 182, across: 14, cell: 128 };
+export const SHEET = { rows: 190, across: 14, cell: 128 };
 /** Below the ground, where nothing is drawn. */
 const AWAY = -60;
 
@@ -53,12 +54,12 @@ export class Actors {
   update(w: World, k: number, style: Style, s: Shot) {
     // Somebody new has come to town. The mesh stays, because half the renderer knows it by name, but its shape is built again.
     if (this.who(w) !== this.key) { const m = this.bodies(w); m.geometry!.applyToMesh(this.solid); m.dispose(); }
-    const people: Person[] = [...w.players, ...w.folk, ...w.bandits, ...w.law], n = people.length;
+    const people: Person[] = [...w.players, ...w.folk, ...w.bandits, ...w.law], n = people.length, here = hallAt(w.players[0]);
     const put = (i: number, b: Body, ways: number, picture: number, shown: boolean, y = 0) => {
-      const x = b.px + (b.x - b.px) * k, z = b.pz + (b.z - b.pz) * k, face = b.pf + wrap(b.facing - b.pf) * k, turn = (Math.PI * 2) / ways;
+      const bed = (b as Partial<Person>).act === 'sleep' ? 0.82 : 0, x = b.px + (b.x - b.px) * k - Math.sin(b.facing) * bed, z = b.pz + (b.z - b.pz) * k - Math.cos(b.facing) * bed, face = b.pf + wrap(b.facing - b.pf) * k, turn = (Math.PI * 2) / ways;
       // Bodies face only so many ways, as if somebody had drawn each one. Flat pictures are chosen by where you see them from.
       const from = s.persp ? Math.atan2(x - s.eye[0], z - s.eye[2]) : style.yaw, rel = Math.round(wrap(face - from) / turn) * turn;
-      y += Math.max(0, b.up - b.vy * (1 - k) / 60); const near = shown && Math.hypot(x - s.eye[0], z - s.eye[2]) < Math.min(240, s.far * 0.7); this.shown[i] = near ? 1 : 0;
+      y += Math.max(0, b.up - b.vy * (1 - k) / 60); const near = shown && hallAt(b) === here && Math.hypot(x - s.eye[0], z - s.eye[2]) < Math.min(240, s.far * 0.7); this.shown[i] = near ? 1 : 0;
       this.data.set([x, near ? footing(x, z) + y : AWAY, z, style.flat ? face : Math.round(face / turn) * turn, rel, near ? 1 : 0, picture, near && picture === i ? 1 : 0], i * BONE_W * 4 + BONES * 12);
     };
     people.forEach((b, i) => {

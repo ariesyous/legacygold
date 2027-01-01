@@ -1,8 +1,9 @@
 /** Horses: heavy, quick, and slow to turn once they are going. */
 import { apart, clear, settle } from './bodies';
+import { gap, outside } from './halls';
 import { plain, seek } from './paths';
 import { note } from './say';
-import { FAR_STANDS, footing, STANDS, wading } from './town';
+import { FAR_STANDS, footing, NORTH, STANDS, wading } from './town';
 import { clamp, type Horse, type InputFrame, type Person, type Player, STEP, type World, wrap } from './types';
 
 export const TROT = 4.2, GALLOP = 10.6;
@@ -34,6 +35,7 @@ export function drive(w: World, h: Horse, dx: number, dz: number, want: number) 
 }
 /** Take a horse to a place. True once it is there. */
 export function driveTo(w: World, h: Horse, tx: number, tz: number, want: number, tol: number): boolean {
+  if (tz > NORTH) { const q = outside({ x: tx, z: tz }); tx = q.x; tz = q.z; } // Horses wait at the door.
   if (Math.hypot(tx - h.x, tz - h.z) < tol) { drive(w, h, 0, 0, 0); h.wayT = 0; return true; }
   const end = h.way[h.way.length - 1];
   if (!end || Math.hypot(end[0] - tx, end[1] - tz) > 4) { if (plain(h.x, h.z, tx, tz, true)) h.way = [[tx, tz]]; else { const r = seek(h.x, h.z, tx, tz, true); if (r) h.way = r; else if (!end) { drive(w, h, 0, 0, 0); return false; } } }
@@ -56,15 +58,15 @@ export function dismount(w: World, p: Person) {
 /** A rider with reins in hand. */
 export function steer(w: World, h: Horse, f: InputFrame) { const l = Math.min(1, Math.hypot(f.mx, f.mz)); drive(w, h, f.mx, f.mz, l * (f.run ? GALLOP * (w.players.find((p) => p.id === h.rider && h.owner === p.id)?.kit.saddle ? 1.16 : 1) : TROT)); }
 export function whistle(w: World, p: Player) {
-  note(w, 'whistle', p); const h = w.horses.find((q) => q.owner === p.id); if (!h || h.rider) return;
+  note(w, 'whistle', p); const h = w.horses.find((q) => q.owner === p.id), at = outside(p); if (!h || h.rider) return;
   // However far off she was left, she turns up. If nobody could see her set out, she has already done most of the way.
-  if (apart(p, h) > 110) for (let i = 0; i < 24; i++) { const a = p.facing + Math.PI + (i % 2 ? 1 : -1) * i * 0.13, r = 75 - i, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (clear(x, z, 1.2) && !wading(x, z)) { h.x = h.px = x; h.z = h.pz = z; h.facing = h.pf = wrap(a + Math.PI); h.speed = 0; break; } }
+  if (gap(p, h) > 110) for (let i = 0; i < 24; i++) { const a = p.facing + Math.PI + (i % 2 ? 1 : -1) * i * 0.13, r = 75 - i, x = at.x + Math.sin(a) * r, z = at.z + Math.cos(a) * r; if (clear(x, z, 1.2) && !wading(x, z)) { h.x = h.px = x; h.z = h.pz = z; h.facing = h.pf = wrap(a + Math.PI); h.speed = 0; break; } }
   h.mode = 'come'; h.way = []; h.wayT = 0; note(w, 'neigh', h);
 }
 /** Horses with nobody on them. */
 export function idle(w: World, h: Horse) {
   if (h.rider) return; const you = w.players.find((p) => p.id === h.owner);
-  if (h.mode === 'come' && you) { const d = apart(h, you); if (driveTo(w, h, you.x, you.z, d > 18 ? 9 : d > 8 ? 4.6 : 2.2, 2.3) || h.wayT > 5) { h.mode = 'wait'; h.way = []; } return; }
+  if (h.mode === 'come' && you) { const d = gap(h, you); if (driveTo(w, h, you.x, you.z, d > 18 ? 9 : d > 8 ? 4.6 : 2.2, 2.3) || h.wayT > 5) { h.mode = 'wait'; h.way = []; } return; }
   drive(w, h, 0, 0, 0); if (h.id >= 530) return; // The gang and the wagon see to their own.
   // Somebody else's horse finds its own way home once nobody is looking.
   if (!you && Math.hypot(h.x - h.hx, h.z - h.hz) > 4 && w.players.every((p) => apart(p, h) > 70 && Math.hypot(p.x - h.hx, p.z - h.hz) > 45)) { h.x = h.px = h.hx; h.z = h.pz = h.hz; h.facing = h.pf = h.hf; h.speed = 0; }

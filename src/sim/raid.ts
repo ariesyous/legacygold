@@ -4,18 +4,19 @@ import { apart, lying, towards, turnTo, walk } from './bodies';
 import { RAID, TROUBLE } from './feel';
 import { facing } from './duel';
 import { assail } from './fight';
-import { act, FIRST, homeOf, live, plan, rouse } from './folk';
+import { act, homeOf, live, plan, rouse } from './folk';
 import { disband, riders, sally } from './gang';
 import { from } from './gunmen';
 import { dismount } from './horse';
 import { settled } from './law';
 import { go } from './paths';
+import { isKeeper } from './rooms';
 import { nextRandom, pick, range } from './rng';
 import { line, note, say } from './say';
 import { COUNTERS, outOf, SPOTS, spotOf, TOWNS, townOf } from './town';
 import { travels } from './travel';
 import { rolling } from './wagon';
-import { type Folk, type Job, type Player, type Raid, type Stash, STEP, type World } from './types';
+import { FIRST, type Folk, type Job, type Player, type Raid, type Stash, STEP, type World } from './types';
 
 export const peace = (): Raid => ({ stage: 'none', town: 0, den: 0, t: 0, marks: [], sent: 0, slain: 0, took: 0, saved: 0, helped: [] });
 /** What is worth stealing in each town: the assay office or the guild, and two stalls. */
@@ -40,7 +41,7 @@ export const hiding = (w: World, f: Folk) => { if (!raided(w) || homeOf(f) !== w
 function recruit(w: World) {
   let bold = w.folk.filter((f) => f.mode === 'guard' && f.trade !== 'reeve').length;
   for (const f of w.folk) {
-    if (f.dead || lying(f) || f.stun > 0 || homeOf(f) !== w.raid.town || travels(f) || !['live', 'nag', 'flee'].includes(f.mode) || outOf(f.x, f.z) > 85) continue; if (f.trade !== 'reeve') { if (!f.bold || f.trade === 'farmer' || f.trade === 'hermit' || bold >= RAID.bold || f.hp < 3) continue; bold++; }
+    if (f.dead || lying(f) || isKeeper(f) || f.stun > 0 || homeOf(f) !== w.raid.town || travels(f) || !['live', 'nag', 'flee'].includes(f.mode) || outOf(f.x, f.z) > 85) continue; if (f.trade !== 'reeve') { if (!f.bold || f.trade === 'farmer' || f.trade === 'hermit' || bold >= RAID.bold || f.hp < 3) continue; bold++; }
     if (f.horse) dismount(w, f); rouse(f); f.mode = 'guard'; f.cool = range(w, 0, 0.6); if (nextRandom(w) < 0.5) say(w, f, line(w, 'guard'), true);
   }
 }

@@ -1,16 +1,18 @@
 /** The people of both towns: who they are, where they ought to be at any hour, and what they do when nothing is wrong. */
-import { ahead, apart, clear, towards, turnTo, walk } from './bodies';
+import { ahead, apart, clear, lying, settle, towards, turnTo, walk } from './bodies';
 import { dismount, driveTo, horseOf, TROT } from './horse';
 import { go } from './paths';
 import { hiding } from './raid';
 import { closed } from './loot';
+import { hallAt, hallBy } from './halls';
+import { indoors } from './rooms';
 import { nextRandom, pick, range } from './rng';
 import { chatter, hello, line, note, say } from './say';
-import { FAR_PLOTS, PLOTS, SPOTS, spotOf, townOf } from './town';
+import { FAR_PLOTS, NORTH, PLOTS, SPOTS, spotOf, townOf } from './town';
 import { saddle, travel, travels } from './travel';
-import { type Act, type Body, type Folk, type Person, STEP, type Trade, type World } from './types';
+import { type Act, type Body, FIRST, type Folk, type Person, STEP, type Trade, type World } from './types';
 
-export const FIRST = 100;
+export { FIRST } from './types';
 /** Name, trade, whether they will stand up to you, and the day: an hour, then places to choose from. The last entry is bed, and lasts until morning. */
 const CAST: [string, Trade, boolean, string][] = [
   ['Aldous Finch', 'merchant', false, '7 stall0; 17.8 square0|ale0|in3; 21.4 in6'],
@@ -68,11 +70,19 @@ const CAST: [string, Trade, boolean, string][] = [
   // And two who would rather not be mentioned.
   ['Mother Slack', 'fence', true, '0 fence0'],
   ['Crooked Ned', 'fence', true, '0 fence1'],
+  // Seven who mind a counter all day, and are only ever seen by people who come in.
+  ['Ned Tapper', 'keeper', true, '0 in3'],
+  ['Prue Hallow', 'keeper', false, '0 in2'],
+  ['Ib Soaper', 'keeper', false, '0 in5'],
+  ['Clerk Amory', 'keeper', false, '0 in1'],
+  ['Dorcas Pell', 'keeper', true, '0 in21'],
+  ['Wystan Locke', 'keeper', true, '0 in23'],
+  ['Constance Vane', 'keeper', false, '0 in24'],
 ];
 /** How many of them belong to the first town. */
-const OLD = 28, EASTERN = 51;
+const OLD = 28, EASTERN = 51, MINDERS = 53;
 /** Which town somebody belongs to: 0 for Cutpurse Creek and 1 for Tollmere. */
-export const homeOf = (f: { id: number }) => (f.id < FIRST + OLD || f.id === FIRST + EASTERN ? 0 : 1);
+export const homeOf = (f: { id: number }) => (f.id < FIRST + OLD || f.id === FIRST + EASTERN || (f.id >= FIRST + MINDERS && f.id < FIRST + MINDERS + 4) ? 0 : 1);
 /** The watch wear green, and so does whoever comes after them. */
 const WATCH = 20000;
 const PLANS = CAST.map(([, , , day]) => day.split(';').map((s) => { const [h, where] = s.trim().split(' '); return { h: +h, spots: where.split('|').map(spotOf) }; }));
@@ -87,7 +97,7 @@ export function plan(f: Folk, hour: number): number[] {
 const free = (w: World, f: Folk, i: number) => SPOTS[i].inside || SPOTS[i].loose || !w.folk.some((o) => o !== f && !o.dead && o.spot === i);
 export function act(p: Person, a: Act) { if (p.act !== a) { p.act = a; p.t = 0; } }
 /** Get up and stop whatever it was. */
-export function rouse(f: Folk) { if (f.there) { const s = SPOTS[f.spot]; if (s.seat || f.inside) { f.x = s.x; f.z = s.z; } } f.there = f.inside = false; f.way = []; f.stuck = 0; f.sx = f.x; f.sz = f.z; f.chatT = 0; act(f, 'none'); }
+export function rouse(f: Folk) { if (f.z > NORTH) { f.up = 0; f.post = -1; settle(f); } else if (f.there) { const s = SPOTS[f.spot]; if (s.seat || f.inside) { f.x = s.x; f.z = s.z; } } f.there = f.inside = false; f.way = []; f.stuck = 0; f.sx = f.x; f.sz = f.z; f.chatT = 0; act(f, 'none'); }
 export function live(f: Folk) { f.mode = 'live'; f.modeT = 0; f.way = []; f.stuck = 0; act(f, 'none'); }
 
 /** Somebody new, not yet anywhere. */
@@ -95,7 +105,7 @@ export function somebody(w: World, id: number, name: string, trade: Trade, bold:
   return {
     id, name, trade, bold, look, x: 0, z: 0, px: 0, pz: 0, facing: 0, pf: 0, speed: 0, gone: 0, up: 0, vy: 0, act: 'none', t: range(w, 0, 5), grit: trade === 'reeve' ? 4 : 3, stun: 0, horse: 0, said: '', sayT: 0,
     hp: BODY[trade] ?? 4, calm: 99, arm: trade === 'reeve' ? 'spear' : 'none', out: false, cool: 0, dead: 0, vx: 0, vz: 0, back: 0,
-    pace: range(w, 1.35, 1.8), pocket: Math.floor(range(w, 2, trade === 'digger' ? 6 : 13)), mode: 'live', modeT: range(w, 10, 50), spot: 0, way: [], there: true, inside: false, stuck: 0, sx: 0, sz: 0, chat: 0, chatT: 0, shy: range(w, 0, 8), hear: 0, knows: false, wary: 0, jx: 0, jz: 0, fear: 0, stage: 0, nerve: 0, due: 0, knew: 0,
+    pace: range(w, 1.35, 1.8), pocket: Math.floor(range(w, 2, trade === 'digger' ? 6 : 13)), mode: 'live', modeT: range(w, 10, 50), spot: 0, way: [], there: true, inside: false, stuck: 0, sx: 0, sz: 0, chat: 0, chatT: 0, shy: range(w, 0, 8), hear: 0, knows: false, wary: 0, jx: 0, jz: 0, fear: 0, stage: 0, nerve: 0, due: 0, knew: 0, post: -1,
   };
 }
 /** What it takes to kill them, for those who are harder to kill than most. */
@@ -110,7 +120,7 @@ export function place(w: World, f: Folk) {
   f.px = f.sx = f.x; f.pz = f.sz = f.z; f.facing = f.pf = s.face; f.there = true; f.inside = !!s.inside; f.act = s.act; f.speed = 0; f.mode = 'live'; f.way = []; f.chatT = 0;
 }
 function arrive(w: World, a: number, b: number) { CAST.slice(a, b).forEach(([name, trade, bold], k) => { const i = a + k, f = somebody(w, FIRST + i, name, trade, bold, trade === 'reeve' && i >= OLD ? WATCH + i : i); w.folk.push(f); f.spot = -1; place(w, f); }); }
-export const makeFolk = (w: World) => arrive(w, 0, OLD), eastFolk = (w: World) => arrive(w, OLD, EASTERN), fenceFolk = (w: World) => arrive(w, EASTERN, CAST.length);
+export const makeFolk = (w: World) => arrive(w, 0, OLD), eastFolk = (w: World) => arrive(w, OLD, EASTERN), fenceFolk = (w: World) => arrive(w, EASTERN, MINDERS), keepers = (w: World) => arrive(w, MINDERS, CAST.length);
 
 const GIVEN = ['Alys', 'Barnaby', 'Cecily', 'Drogo', 'Edith', 'Fulk', 'Gundred', 'Hawis', 'Isaac', 'Juliana', 'Kit', 'Lettice', 'Milo', 'Orla', 'Perkin', 'Rohese', 'Simkin', 'Thea', 'Ulric', 'Wymond'], FAMILY = ['Ashdown', 'Blackthorn', 'Clay', 'Dray', 'Eastwick', 'Fenn', 'Gall', 'Holloway', 'Ironmonger', 'Kettle', 'Larkin', 'Mould', 'Nettle', 'Oakes', 'Pinch', 'Quarrel', 'Rush', 'Slate', 'Turnpenny', 'Weir'];
 /** The dead lie where they fell for a while, then have a grave. Some days later a stranger walks in and takes up the work. */
@@ -160,7 +170,7 @@ export function day(w: World, f: Folk) {
     if (next !== f.spot) { if (wet && !here.dry && f.sayT <= 0 && nextRandom(w) < 0.35) say(w, f, line(w, 'rain')); rouse(f); f.spot = next; }
     f.modeT = range(w, 22, 55);
   }
-  const s = SPOTS[f.spot];
+  const s = SPOTS[f.spot]; if (!f.inside && f.z > NORTH && hallAt(f) === hallBy(f.spot)) { f.there = true; indoors(w, f); return; }
   if (!f.there) {
     const hurry = hide ? 4.3 : wet || w.sky.rain > 0.45 ? 3.4 : f.pace;
     if (go(w, f, s.x, s.z, hurry, s.loose ? 1.2 : 0.35)) { f.there = true; f.inside = !!s.inside; if (s.seat) { f.x = s.seat[0]; f.z = s.seat[1]; f.facing = s.face; } act(f, 'none'); return; }
@@ -184,7 +194,7 @@ function meet(w: World, f: Folk) {
 }
 /** Notice a stranger who comes close. */
 export function greet(w: World, f: Folk) {
-  if (f.mode !== 'live' || f.inside || f.horse || f.sayT > 0) return; if (f.there) f.shy -= STEP; if (f.shy > 0) return;
+  if (f.mode !== 'live' || f.inside || lying(f) || f.horse || f.sayT > 0) return; if (f.there) f.shy -= STEP; if (f.shy > 0) return;
   const p = w.players.find((q) => !q.horse && !q.dead && q.stocks <= 0 && apart(q, f) < 2.7 && ahead(f, q, 1.5)); if (!p) return;
   f.shy = range(w, 25, 60); if (nextRandom(w) < 0.7) say(w, f, hello(w, f));
 }

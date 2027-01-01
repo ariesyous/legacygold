@@ -3,21 +3,23 @@ import { apart } from './bodies';
 import { CLAIM } from './country';
 import { morning, pouch, room, WHOLE } from './fight';
 import { POUCH } from './feel';
-import { act, FIRST } from './folk';
+import { act } from './folk';
+import { hallBy } from './halls';
 import { keeper, TABLES } from './jobs';
 import { turned } from './loot';
 import { nextRandom, range } from './rng';
 import { note, say } from './say';
-import { COUNTERS, FLETCHERS, SPOTS, spotOf, townOf } from './town';
-import type { Pack, Player, World } from './types';
+import { COUNTERS, FLETCHERS, spotOf, townOf } from './town';
+import { FIRST, type Pack, type Player, type World } from './types';
 
-export const PRICE = { ale: 2, bed: 4, lantern: 15, quiver: 20, saddle: 40, claim: 60, cabin: 90, venison: 6, farVenison: 11, pouch: 30, lock: 45 };
-/** Doors with beds behind them: one in each town. */
-const BEDDED = ['in6', 'in21'];
+export const PRICE = { ale: 2, bed: 4, lantern: 15, quiver: 20, saddle: 40, claim: 60, cabin: 90, venison: 6, farVenison: 11, pouch: 30, lock: 45, bath: 1 };
+/** Where there are beds for hire: one house in each town. And who pours the ale. */
+const BEDDED = ['in6', 'in21'], TAPS = [FIRST + 53, FIRST + 57];
+const NOWHERE = [1e9, 1e9] as const, spot = (id: string, k: 'counter' | 'hire') => { const q = hallBy(spotOf(id))?.[k]; return q ? ([q.x, q.z] as const) : NOWHERE; };
 /** Aldous Finch sells lamps, Hamo Thackeray knows horses, and Hobb Fenn knows guns. Whoever has their place has their trade. */
 const LAMPS = FIRST, HAMO = FIRST + 7, FENN = FIRST + 28, TANSY = FIRST + 14, GOOSE = FIRST + 30;
 const beside = (w: World, p: Player, id: number) => { const f = w.folk.find((q) => q.id === id); return f && !f.dead && !f.inside && f.mode === 'live' && apart(p, f) < 2 ? f : null; };
-const by = (p: Player, [x, z]: readonly number[], r = 1.5) => Math.hypot(p.x - x, p.z - z) < r, door = (id: string) => { const s = SPOTS[spotOf(id)]; return [s.x, s.z] as const; };
+const by = (p: Player, [x, z]: readonly number[], r = 1.5) => Math.hypot(p.x - x, p.z - z) < r;
 const late = (w: World) => w.sky.hour >= 17 || w.sky.hour < 5;
 /** Nobody sleeps with the street up, or with a bandit at the door. */
 const safe = (w: World, p: Player) => !w.cry.on && !w.bandits.some((b) => !b.dead && !b.inside && b.mode === 'chase' && apart(b, p) < 40);
@@ -40,10 +42,9 @@ export function shopping(w: World, p: Player): Player['offer'] {
 export function housing(w: World, p: Player): Player['offer'] {
   const pack = w.packs.findIndex((q) => q.owner === p.id && Math.hypot(q.x - p.x, q.z - p.z) < 1.5); if (pack >= 0) return { use: 'pack', to: pack, text: 'Take up the last stranger\'s things' };
   if (w.cry.on) return null;
-  const table = TABLES.findIndex((q) => by(p, door(q.door), 1.4)), bed = BEDDED.some((q) => by(p, door(q)));
-  const host = bed ? (by(p, door(BEDDED[0])) ? TANSY : GOOSE) : table === 1 ? GOOSE : 0, shy = host ? turned(w, p, host) : p.masked && table >= 0 ? { use: 'info' as const, to: 0, text: 'Nobody serves a mask' } : null; if (shy) return shy;
-  // The Goose has one door for everything, so after dark it is beds first.
-  if (table >= 0 && !(bed && late(w) && !p.venison && safe(w, p) && p.purse >= PRICE.bed)) {
+  const table = TABLES.findIndex((q) => by(p, spot(q.door, 'counter'), 1.4)), bed = BEDDED.some((q) => by(p, spot(q, 'hire'), 1.2));
+  const host = bed ? (by(p, spot(BEDDED[0], 'hire'), 1.2) ? TANSY : GOOSE) : table >= 0 ? TAPS[table] : 0, shy = host ? turned(w, p, host) : null; if (shy) return shy;
+  if (table >= 0) {
     if (p.venison) { const j = p.jobs.find((q) => q.kind === 'venison' && q.to === table); return j ? { use: 'sell', to: j.id, text: `Hand over the venison, ${j.pay} pence` } : { use: 'sell', to: 0, text: `Sell the venison, ${table ? PRICE.farVenison : PRICE.venison} pence` }; }
     if (p.purse >= PRICE.ale) return { use: 'ware', to: 0, text: `A cup of ale, ${PRICE.ale} pence` };
   }

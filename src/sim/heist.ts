@@ -6,6 +6,7 @@ import { act, homeOf, rouse } from './folk';
 import { GOODS, isFence } from './loot';
 import { brawl } from './rob';
 import { charge, rise } from './law';
+import { HALLS } from './halls';
 import { nextRandom, pick, range } from './rng';
 import { line, note, say } from './say';
 import { BUILDINGS, type BuildingKind, facing, SPOTS, spotOf, townOf } from './town';
@@ -21,7 +22,7 @@ const BEHIND: Partial<Record<BuildingKind, [number, number, number[]]>> = {
 export const LOCKS = BUILDINGS.map((b, i) => ({ i, x: SPOTS[spotOf(`in${i}`)].x, z: SPOTS[spotOf(`in${i}`)].z, kind: b.kind, name: b.name })).filter((l) => BEHIND[l.kind]);
 export const makeLocks = () => LOCKS.map(() => 0);
 export const late = (hour: number) => hour >= 22 || hour < 5;
-const near = (w: World, p: Player) => (late(w.sky.hour) ? LOCKS.findIndex((l) => Math.hypot(l.x - p.x, l.z - p.z) < 1.7) : -1);
+const near = (w: World, p: Player) => (late(w.sky.hour) ? LOCKS.findIndex((l) => !HALLS[l.i]?.open && Math.hypot(l.x - p.x, l.z - p.z) < 1.7) : -1);
 
 /** The Use button, at somebody's door in the middle of the night. */
 export function picking(w: World, p: Player): Player['offer'] {

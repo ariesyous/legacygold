@@ -12,6 +12,7 @@ import { EAST_SIGNS } from '../sim/east';
 import { homeOf } from '../sim/folk';
 import { HOLD } from '../sim/hero';
 import { brief } from '../sim/jobs';
+import { outside } from '../sim/halls';
 import { footing, placeAt, townOf, TOWNS } from '../sim/town';
 import type { Ev, Person, World } from '../sim/types';
 import { clock } from './panel';
@@ -79,7 +80,7 @@ export class Hud {
   frame(k: number, dt: number, key: string, strike = 'F') {
     const w = this.world, me = w.players[0], s = this.view.shot;
     if ((this.noteT -= dt) < 0) $('note').classList.remove('on');
-    const R = w.raid, al = $('alarm'); if (R.stage !== 'none') { if (al.hidden) this.alarm(1, ''); const c = TOWNS[R.town], near = Math.hypot(me.x - c.x, me.z - c.z) < 120, n = R.marks.filter((q) => q.left > 0).length, up = w.bandits.filter((b) => b.camp === RIDERS && !b.dead && !b.inside).length; text($('alarmText'), R.stage === 'warn' ? `Riders reach ${c.name} in ${Math.ceil(R.t)}` : R.stage === 'out' ? `${up} riding for ${near ? 'camp' : 'home'}` : near ? `${up} riders, ${n} of ${R.marks.length} safe` : `Riders in ${c.name}`); } else if (!al.hidden && (this.alarmT > 1e6 || (this.alarmT -= dt) < 0)) al.hidden = true; al.classList.toggle('low', w.cry.on || me.stocks > 0);
+    const at = outside(me), R = w.raid, al = $('alarm'); if (R.stage !== 'none') { if (al.hidden) this.alarm(1, ''); const c = TOWNS[R.town], near = Math.hypot(at.x - c.x, at.z - c.z) < 120, n = R.marks.filter((q) => q.left > 0).length, up = w.bandits.filter((b) => b.camp === RIDERS && !b.dead && !b.inside).length; text($('alarmText'), R.stage === 'warn' ? `Riders reach ${c.name} in ${Math.ceil(R.t)}` : R.stage === 'out' ? `${up} riding for ${near ? 'camp' : 'home'}` : near ? `${up} riders, ${n} of ${R.marks.length} safe` : `Riders in ${c.name}`); } else if (!al.hidden && (this.alarmT > 1e6 || (this.alarmT -= dt) < 0)) al.hidden = true; al.classList.toggle('low', w.cry.on || me.stocks > 0);
     const o = $('offer'); o.hidden = !me.offer; if (me.offer) { text($('offerK'), key); text($('offerT'), me.offer.bad ? `Hold to ${me.offer.text[0].toLowerCase()}${me.offer.text.slice(1)}` : me.offer.text); o.classList.toggle('bad', !!me.offer.bad); o.style.setProperty('--held', `${me.offer.bad ? Math.min(100, (me.hold / HOLD) * 100) : 0}%`); }
     const hurt = me.hp < WHOLE && !me.dead; $('health').hidden = !hurt; if (hurt) { $('healthBar').style.transform = `scaleX(${Math.max(0, me.hp / WHOLE)})`; $('health').classList.toggle('low', me.hp < 3.5); }
     // A dot for where a shot from the hip goes, and a cross that closes in while you aim.
@@ -96,7 +97,7 @@ export class Hud {
     const list = [...w.folk, ...w.bandits, ...w.law].filter((f) => !f.inside || f.sayT > 0).map((f) => ({ f: f as Person, d: Math.hypot(f.x - me.x, f.z - me.z), loud: f.mode !== 'live' })).filter((q) => (q.f.sayT > 0 && q.d < (q.loud ? 30 : 15)) || q.d < (q.f.dead ? 1.5 : 3)).sort((a, b) => +(b.f.sayT > 0) - +(a.f.sayT > 0) || a.d - b.d);
     const used: { x: number; y: number; w: number; h: number }[] = []; let i = 0;
     for (const { f, d } of list) {
-      if (i >= this.tags.length) break; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + f.up + (f.horse ? 2.95 : f.act === 'sit' ? 1.75 : f.act === 'down' || f.dead ? 1 : 2.15), z]); if (p.d < 0.5 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.1) continue;
+      if (i >= this.tags.length) break; const x = f.px + (f.x - f.px) * k, z = f.pz + (f.z - f.pz) * k, p = s.project([x, footing(x, z) + f.up + (f.horse ? 2.95 : f.act === 'sit' ? 1.75 : f.act === 'down' || f.dead ? 1 : f.act === 'sleep' ? 0.75 : 2.15), z]); if (p.d < 0.5 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.1) continue;
       const t = this.tags[i++]; text(t.name, d >= 4.5 ? '' : f.act === 'down' && !f.dead ? `${f.name}, out cold` : f.dead ? `${f.name}, dead` : f.name); text(t.words, f.sayT > 0 ? f.said : ''); t.box.hidden = false; const now = `${t.name.textContent}|${t.words.textContent}`; if (now !== t.was || !t.w) { t.was = now; t.w = t.box.offsetWidth; t.h = t.box.offsetHeight; } const bw = t.w, bh = t.h;
       const cx = Math.min(innerWidth - bw / 2 - 8, Math.max(bw / 2 + 8, (p.x * 0.5 + 0.5) * innerWidth)); let y = (0.5 - p.y * 0.5) * innerHeight;
       for (let n = 0; n < 4; n++) { const hit = used.find((u) => Math.abs(u.x - cx) < (u.w + bw) / 2 + 4 && y > u.y - u.h - 3 && y - bh < u.y + 3); if (!hit) break; y = hit.y - hit.h - 4; } if (y - bh < 4) { t.box.hidden = true; continue; } used.push({ x: cx, y, w: bw, h: bh });

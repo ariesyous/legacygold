@@ -2,15 +2,17 @@
 import { ahead, apart, lying } from './bodies';
 import { GLADES } from './country';
 import { posting } from './wagon';
+import { outside } from './halls';
+import { isKeeper } from './rooms';
 import { nextRandom, pick, range } from './rng';
 import { note, say } from './say';
-import { FIRST, homeOf } from './folk';
-import { DOORS, settled } from './law';
+import { homeOf } from './folk';
+import { atDesk, DOORS, settled } from './law';
 import { sacks, stashAt } from './raid';
 import { BEHIND, CAMPS, COUNTERS, PLACES, SPOTS, spotOf, TOWNS } from './town';
 import { travels } from './travel';
 import { EAST_GLADES } from './east';
-import { type Folk, type Job, type JobKind, type Player, type World } from './types';
+import { FIRST, type Folk, type Job, type JobKind, type Player, type World } from './types';
 import { wrong } from './crime';
 import { purses } from './loot';
 
@@ -37,12 +39,12 @@ const pence = (n: number) => `${n} ${n === 1 ? 'penny' : 'pence'}`;
 export function newDay(w: World) { w.day++; w.risen = true; w.jobs = []; purses(w); drawUp(w, 0); drawUp(w, 1); posting(w); }
 export function drawUp(w: World, town: number) {
   const busy = new Set(w.players.flatMap((p) => p.jobs.map((j) => j.from)));
-  const list = w.folk.filter((f) => !f.dead && homeOf(f) === town && !yonder(f) && !travels(f) && f.trade !== 'fence'), kinds: JobKind[] = ['parcel', 'bounty', 'lost', 'venison', 'debt'];
+  const list = w.folk.filter((f) => !f.dead && homeOf(f) === town && !yonder(f) && !travels(f) && f.trade !== 'fence' && !isKeeper(f)), kinds: JobKind[] = ['parcel', 'bounty', 'lost', 'venison', 'debt'];
   const some = (ok: (f: Folk) => boolean) => { const all = list.filter((f) => !busy.has(f.id) && ok(f)); if (!all.length) return null; const f = pick(w, all); busy.add(f.id); return f; };
   kinds.forEach((kind, i) => {
     const f = some((q) => (q.trade === 'reeve') === (kind === 'bounty')); if (!f) return;
     const j: Job = { id: w.day * 10 + i + town * 5, kind, from: f.id, giver: f.name, to: 0, name: '', what: '', pay: 0, owed: 0, got: false, asked: false };
-    if (kind === 'parcel') { const far = nextRandom(w) < 0.6, over = nextRandom(w) < 0.4, to = pick(w, w.folk.filter((q) => !q.dead && q !== f && !travels(q) && q.trade !== 'fence' && (over ? homeOf(q) !== town && !yonder(q) : homeOf(q) === town && !!yonder(q) === far))); if (!to) return; j.to = to.id; j.name = to.name; j.pay = Math.floor(over ? range(w, 26, 36) : far ? range(w, 13, 20) : range(w, 4, 8)); }
+    if (kind === 'parcel') { const far = nextRandom(w) < 0.6, over = nextRandom(w) < 0.4, to = pick(w, w.folk.filter((q) => !q.dead && q !== f && !travels(q) && q.trade !== 'fence' && !isKeeper(q) && (over ? homeOf(q) !== town && !yonder(q) : homeOf(q) === town && !!yonder(q) === far))); if (!to) return; j.to = to.id; j.name = to.name; j.pay = Math.floor(over ? range(w, 26, 36) : far ? range(w, 13, 20) : range(w, 4, 8)); }
     else if (kind === 'bounty') { const c = (town ? [4] : [0, 1]).filter((n) => w.quiet[n] <= 0 && w.bandits.filter((b) => b.camp === n && !b.dead).length > 1); if (!c.length) return; j.to = pick(w, c); j.name = camp(j.to); j.pay = Math.floor(range(w, 22, 32)); }
     else if (kind === 'lost') { j.to = Math.floor(nextRandom(w) * 6) + town * 6; j.name = PLACES[j.to].name; j.what = pick(w, GOODS); j.pay = Math.floor(j.to === 5 ? range(w, 30, 40) : range(w, 13, 21)); }
     else if (kind === 'venison') { j.to = town; j.name = TABLES[town].name; j.pay = Math.floor(town ? range(w, 18, 26) : range(w, 13, 19)); }
@@ -79,7 +81,7 @@ export function brief(w: World, p: Player, j: Job): string {
 }
 /** Where to go about it. */
 export function goal(w: World, p: Player, j: Job): { x: number; z: number; text: string } | null {
-  const at = (o: { x: number; z: number } | undefined, text: string) => (o ? { x: o.x, z: o.z, text } : null), home = homeOf({ id: j.from });
+  const at = (o: { x: number; z: number } | undefined, text: string) => (o ? { x: outside(o).x, z: outside(o).z, text } : null), home = homeOf({ id: j.from });
   switch (j.kind) {
     case 'parcel': return at(person(w, j.to), j.name);
     case 'head': { if (!j.got) return at(PLACES[5], 'Bounty'); const [x, z] = [...DOORS].sort((a, b) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(b[0] - p.x, b[1] - p.z))[0]; return { x, z, text: 'Bounty to claim' }; }
@@ -100,7 +102,7 @@ export function handing(w: World, p: Player): Player['offer'] {
   for (const j of p.jobs) if (j.kind === 'lost' && !j.got) { const q = lostAt(j); if (Math.hypot(q.x - p.x, q.z - p.z) < 1.5) return { use: 'find', to: j.id, text: `Pick up ${the(j.what)}` }; }
   if (w.stash) { const q = stashAt(w.stash); if (Math.hypot(q.x - p.x, q.z - p.z) < 1.8) return { use: 'sacks', to: 0, text: `Pick up the gold stolen from ${TOWNS[w.stash.town].name}` }; }
   if (!p.jobs.length) return null;
-  if (DOORS.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 1.8)) { const j = p.jobs.find((q) => q.kind === 'head' && q.got); if (j) return { use: 'give', to: j.id, text: `Claim ${pence(j.pay)} for ${j.name}` }; }
+  if (DOORS.some(([x, z], i) => Math.hypot(x - p.x, z - p.z) < 1.8 || atDesk(p, i))) { const j = p.jobs.find((q) => q.kind === 'head' && q.got); if (j) return { use: 'give', to: j.id, text: `Claim ${pence(j.pay)} for ${j.name}` }; }
   for (const j of p.jobs) if (j.kind === 'debt' && !j.got && j.asked) { const f = person(w, j.to); if (f && f.act === 'down' && !f.dead && apart(p, f) < 1.7) return { use: 'squeeze', to: j.id, text: `Take the ${pence(j.owed)} ${j.name} owes`, bad: true }; }
   for (const f of faced(w, p)) for (const j of p.jobs) {
     if (j.kind === 'parcel' && f.id === j.to) return { use: 'give', to: j.id, text: `Give ${f.name} the parcel` };
